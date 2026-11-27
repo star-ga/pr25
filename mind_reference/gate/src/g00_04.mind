@@ -83,7 +83,7 @@ fn g00_exists(dirfd: i64, p: i64) -> i64 {
 
 // G0 (precondition, not counted): the SHA-256 of the file at the mindc path equals the
 // digest at the start of line 2 of mind_reference/expected/compiler.txt of the
-// repository (also for a tree).
+// repository (also for a tree): 64 hex digits, then a space.
 pub fn g00_g00_run(ctx: i64) -> i64 {
     print("== G0: SHA-256 of the mindc file equals line 2 of expected/compiler.txt (precondition) ==\n");
     let p: i64 = run_add_mr(io_new(64));
@@ -110,7 +110,7 @@ pub fn g00_g00_run(ctx: i64) -> i64 {
         return 0;
     }
     let mut ok: i64 = 0;
-    if i + 64 <= n && io_first_diff(got, 64, a + i, 64) < 0 {
+    if i + 64 < n && io_first_diff(got, 64, a + i, 64) < 0 && io_byte(a, i + 64) == 32 {
         ok = 1;
     }
     if ok == 1 {
