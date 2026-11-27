@@ -508,14 +508,18 @@ fn g05_partb_control(ctx: i64) -> i64 {
         d = g05_block_cmp(io_blob_addr(ib), io_blob_len(ib), g05_rname(1), rfd);
         __mind_sys_close(rfd)
     }
+    let mut ok: i64 = 0;
     if d == 22 {
+        ok = 1;
+    }
+    if ok == 1 {
         print("  PASS  ");
     } else {
         print("  FAIL  ");
     }
     print("negative control, base.tbl of mind_reference/gate/fixtures/spec/one_row against its part B block: first difference at line ");
     g05_dec(d);
-    if d == 22 {
+    if ok == 1 {
         print(" (expected)\n");
         return 1;
     }
