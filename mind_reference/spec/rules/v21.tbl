@@ -1,0 +1,2 @@
+# Variant 21 (added in v0.5, INTERFACE.md B4): discard drops an ACTIVE permit with no output.
+=b07 6 1,2 * * 0 0 0 P141

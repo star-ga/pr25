@@ -1,0 +1,2 @@
+# Variant 17 (added in v0.5, INTERFACE.md B4): issue does not test the nine conditions.
+=b01 0 0,3 * * 1 1 0 P141

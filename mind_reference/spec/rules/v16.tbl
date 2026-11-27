@@ -1,0 +1,3 @@
+# Variant 16 (added in v0.5, INTERFACE.md B4): a restore makes a READY binding fresh.
+# A restore of one of flags 0..8 that leaves the nine conditions true makes the binding of a READY permit fresh.
++v16a 8,10,12,14,16,18,20,22,24 1 N511 * = 1 0 P141

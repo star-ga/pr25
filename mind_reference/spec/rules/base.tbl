@@ -1,0 +1,25 @@
+# PR-25 rule rows, variant 0 (the baseline model). Row language: FORMAT.txt.
+# Fields: id events permit-guard condition-guard binding-guard permit-effect binding-effect output source
+# Derived from model_step, lines R59-143 of mind_reference/src/pr25_reference.mind.
+# issue: a NONE or CONSUMED permit becomes READY and fresh when the nine conditions hold.
+b01 0 0,3 N511 * 1 1 0 R67-71
+# start: a READY permit with the nine conditions and a fresh binding becomes ACTIVE, output NORMAL.
+b02 1 1 N511 1 2 = 1 R74-85
+# continue: an ACTIVE permit with the nine conditions and a fresh binding gives NORMAL.
+b03 2 2 N511 1 = = 1 R88-94
+# finish: an ACTIVE permit becomes CONSUMED.
+b04 3 2 * * 3 = 0 R96-99
+# replay: no row in variant 0 (R101-105); step 4 of FORMAT.txt keeps the state, output 0.
+# protect: the binding becomes stale and a held permit becomes CONSUMED; the output is protection().
+b05 5 1,2,3 * * 3 0 P256 R107-112
+b06 5 0 * * = 0 P256 R107-112
+# discard: a READY permit is dropped.
+b07 6 1 * * 0 0 0 R114-118
+# invalidate one of flags 0..8: the binding becomes stale (R124-126).
+# An ACTIVE permit without the nine conditions after the event becomes CONSUMED; output protection().
+b08 7,9,11,13,15,17,19,21,23 2 !N511 * 3 0 P256 R120-134
+b09 7,9,11,13,15,17,19,21,23 2 N511 * = 0 0 R124-126
+b10 7,9,11,13,15,17,19,21,23 0,1,3 * * = 0 0 R124-126
+# restore of flags 0..9 and invalidate of flag 9 (logging): the binding is unchanged.
+# An ACTIVE permit without the nine conditions after the event becomes CONSUMED; output protection().
+b11 8,10,12,14,16,18,20,22,24,25,26 2 !N511 * 3 = P256 R127-134

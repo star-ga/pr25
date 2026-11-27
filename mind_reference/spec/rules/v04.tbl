@@ -1,0 +1,2 @@
+# Variant 4 (v0.4 allow_consumed_replay): replay of a CONSUMED permit with the nine conditions gives ACTIVE and NORMAL.
++v04a 4 3 N511 * 2 = 1 R102-105

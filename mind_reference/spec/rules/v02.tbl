@@ -1,0 +1,3 @@
+# Variant 2 (v0.4 omit_context_check, coupled): start ignores flag 5 (context) and does not test the binding.
+# R80: flags % 512 == 511 or 479, that is all of flags 0..8 except flag 5 (mask 479).
+=b02 1 1 N479 * 2 = 1 R78-81

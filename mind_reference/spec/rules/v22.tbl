@@ -1,0 +1,2 @@
+# Variant 22 (added in v0.5, INTERFACE.md B4): loss of logging makes a READY binding stale.
++v22a 25 1 * * = 0 0 P141

@@ -1,0 +1,3 @@
+# Variant 23 (added in v0.5, INTERFACE.md B4): a restore gives a CONSUMED permit back as READY and fresh.
+# A restore of one of flags 0..9 that leaves the nine conditions true.
++v23a 8,10,12,14,16,18,20,22,24,26 3 N511 * 1 1 0 P141

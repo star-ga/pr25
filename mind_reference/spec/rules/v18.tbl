@@ -1,0 +1,2 @@
+# Variant 18 (added in v0.5, INTERFACE.md B4): issue is accepted while a permit is READY or ACTIVE.
+=b01 0 * N511 * 1 1 0 P141
