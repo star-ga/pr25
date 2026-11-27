@@ -101,7 +101,7 @@ Flag action: events 0 to 6 change no flag. Event e in 7..26 sets flag (e - 7) / 
 
 model_step(s, e, k) = 4 * next + output (R13, R142). next is a valid state and output is a code of A5, so 0 <= result <= 32767; next = result / 4 and output = result % 4 (R149-150). k is the variant: 0 is the baseline model.
 
-The result is -1 when s is outside 0..8191, e is outside 0..26 or k is outside the variant range (R13, R60-61). In v0.4 the variant range is 0..15 (R60). The v0.5 model adds the variants 16 to 23 (Part B, B3), so its range is 0..23.
+The result is -1 when s is outside 0..8191, e is outside 0..26 or k is outside the variant range (R13, R60-61). In v0.4 the variant range is 0..15 (R60). The v0.5 model adds the variants 16 to 23 (Part B, B4), so its range is 0..23.
 
 ### A7. Initial state
 
