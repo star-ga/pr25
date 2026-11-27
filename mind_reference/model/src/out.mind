@@ -68,3 +68,11 @@ pub fn end_line(o: i64) -> i64 {
     put_byte(o, 10);
     return 0;
 }
+
+// A new buffered writer on standard output (the same form that main.mind sets up for the export).
+pub fn new_writer() -> i64 {
+    let o: i64 = __mind_alloc(16);
+    __mind_store_i64(o, __mind_alloc(1048576 + 64));
+    __mind_store_i64(o + 8, 0);
+    return o;
+}

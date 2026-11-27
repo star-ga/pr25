@@ -19,6 +19,7 @@ import props;
 import variants;
 import pins;
 import out;
+import modes;
 
 // Breadth-first enumeration from the initial state 1023, events in ascending order.
 // Fills queue, depth, parent encoding and parent event; returns the state count.
@@ -167,7 +168,8 @@ fn table_digest(vis: i64, idx: i64, which: i64) -> i64 {
     return h;
 }
 
-fn main() -> i64 {
+// The export of the no-argument run.
+fn export_all() -> i64 {
     let checks: i64 = run_reference_checks();
     if checks != 0 {
         return 3;
@@ -256,4 +258,13 @@ fn main() -> i64 {
         return 6;
     }
     return 0;
+}
+
+// No argument: the export. Any argument: a mode of modes.mind.
+fn main() -> i64 {
+    let argc: i64 = __mind_argc();
+    if argc == 1 {
+        return export_all();
+    }
+    return run_mode(argc);
 }

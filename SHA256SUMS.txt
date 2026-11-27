@@ -26,9 +26,9 @@ bcb5f8ea950be65e4fc8b96972ebdd9f17dbe305b4d0f06113e99e2ea97e10ac  ./reference_mo
 bf84be6c136795ae0349d7fca8cf9dd0334e0010e3bf3eb357bcf155540a00e1  ./mind_reference/model/README.md
 dfa6d2f551d44d91aa62e93fcab066dcfdbde35424b8ca60940387f0221d7755  ./mind_reference/model/TOKEN_COPY_RECEIPT.txt
 83be6e6804a6a1cb09992f28311c98bb2ce6c259de12fbba148625f978ab1781  ./mind_reference/model/mkpins.sh
-1925702f7daaeca775f692b315b19c5de664db4126eccfb7b384d1cea85d6db5  ./mind_reference/model/src/main.mind
+01e2e70985f558a6648ee6d47dae8c13c098f297114ef71d8e71c4c95b7fee77  ./mind_reference/model/src/main.mind
 d074d7c3d30bb971901b2db1b7e77664413e5a1a360fa7e6312907e795ba1a48  ./mind_reference/model/src/model.mind
-ad9a27fe13fd747bb4de209aba17f03872f88f852f26dec5fdf48e10d0ea922f  ./mind_reference/model/src/out.mind
+2d611fa3084e038c2693096d35f7f08f0586757ffdfc5be34b71dafa5d4af1dd  ./mind_reference/model/src/out.mind
 954bc69c1adb98bb9bcab202df13dcf9141b646a439437d23dde4180d831707f  ./mind_reference/model/src/pins.mind
 557a974d4f47b857bdc07da004e8249bb8a2cb6e8310e145cc0ddac4f745a2b8  ./mind_reference/model/src/props.mind
 e6a6d0cbb56e962823d9348cc7bad2f4375f314109a550e39392a1555381601e  ./mind_reference/model/src/variants.mind
@@ -47,3 +47,4 @@ eb9defccd19d839cd5756ea7f86ee1c56775732e930456710cec26561a1910a4  ./mind_referen
 cf580b14331ff495c0eeca44d3633bec247ef8c1a6d47f2d9696c52e877cdccc  ./mind_reference/model/artifact/README.md
 5740c76a961dbcadd5af0310b47d267c4790d9fb32cfcce7258245cd6d759b53  ./mind_reference/expected/compiler.txt
 f25be4d513e67c0fd8860877312d7791298e072565a42aa7fd528ea650c7f58a  ./mind_reference/expected/w0_digests.txt
+b6f35c32dfc4bdac1affa65a40e1d29a691cab9d0ec313e249dff54f0458ac1c  ./mind_reference/model/src/modes.mind
