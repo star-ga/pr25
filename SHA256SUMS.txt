@@ -239,3 +239,4 @@ ab112432a00e0133110eec4d711afe46f67d3307c1dcd35202ef73e0828f476c  ./mind_referen
 5e72e06767b27cecdb62d8fc47e3f41e066052cb77ff7d05294dfb5d59c49bc1  ./mind_reference/boundary/corpus/c59.lst
 fb10e3663369ef16f4b09182aea54ada7e7110f24f04e59fdb73f85b8555c499  ./mind_reference/boundary/corpus/c60.lst
 0b269a1688ff92ec88cc46305b14693e57eed6f10090cdf751164c2bb26b8eb2  ./mind_reference/boundary/src/admit.mind
+c2e0ce0ec621bd2402c78746e991e93f74f82ec0fbf7d408b75e1a3ebcac5329  ./mind_reference/boundary/README.md
