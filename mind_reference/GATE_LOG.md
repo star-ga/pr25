@@ -245,3 +245,73 @@ Mutation proofs, each in a scratch copy, every one red (exit 1); the unmutated c
 - one hex digit of the artifact pin changed: `FAIL  sha256sum -c: a file differs from its pin`
 - a record `evidence_chain.x=1` added: the compiler refuses it, ``mindc: error[emit-evidence]: application evidence key `evidence_chain.x` uses the reserved `evidence_chain.` namespace``, and `FAIL  build a: mindc refused the records`
 - one token of `model/src/model.mind` changed (`while i < 9` to `while i < 8`): `FAIL  trace hash '967d2a9051b0f71ce8328f1d2bd4514344758e656a31077b1227f75bfd076cd0' differs from the facts`
+
+## 2026-11-27: model modes, variants 16 to 23, fixture trees
+
+Compiler: the public mindc 0.10.4 release (`mind 0.10.4`, compiler binary SHA-256 `eb0b96d6f0f52c65199df22824e31a93b27119bff60dc239f530a36c28bc0502`). x86-64 Linux. The tree of commit f05d537 (the model files of this entry), from a fresh clone.
+
+Exporter binary (`model`, `pr25export`): 108,718 bytes, SHA-256 `bf27469b5e351676e459ec4d585b5cd1272170bfd50eff1a5db24f3ee8f7b921` (two clean builds equal). No-argument output unchanged: SHA-256 `4b228f500b68f57d2f5f773527f9933fdf7225ee4f0b995604f55bdaf4d954b6`.
+
+| Command | Result |
+|---|---|
+| `MINDC=<path>/mindc-0.10.4/mindc ./verify/run_native_export_gate.sh` | `TOTALS: pass=7 fail=0`, exit 0 |
+| `MINDC=<path>/mindc-0.10.4/mindc ./verify/run_pack_gate.sh` | `TOTALS: pass=23 fail=0`, exit 0 |
+| `MINDC=<path>/mindc-0.10.4/mindc ./verify/run_artifact_gate.sh` | `TOTALS: pass=21 fail=0`, exit 0 |
+| `model/target/debug/pr25export selfcheck` | the 5 lines of `EXPECTED_OUTPUT.txt`, exit 0 |
+| `pr25export table K`, K 0..15 | SHA-256 equal to rows `f.0` to `f.15` of `expected/w0_digests.txt` (table 0 = row `c`) |
+| `pr25export coupled 9` | `PASS 3088 83376`, exit 0 |
+| `pr25export rdiff K`, K 16..23 | `R 16 36 18`, `R 17 2044 2044`, `R 18 4 4`, `R 19 1030 1030`, `R 20 36 18432`, `R 21 2 2`, `R 22 2 2`, `R 23 58 58` |
+| `pr25export range` | 201 lines, last `T 104 104`, exit 0 |
+
+The artifact `pr25.mic3` is built from the new `model/src/model.mind`: 103,903 bytes, SHA-256 `37def79bccad49a16b2b586fad018322b403717e7f36bbe99d5cd7cdfa73a1a7`; plain body 11,723 bytes (trace hash `580a9a5ef7c4a6c5da30336cdf02c41d7bb907136013a56881373f8ff3b3989b`); MAP 92,180 bytes, 1,254 entries (6 of the compiler, 1,248 under `ga.star.pr25.`).
+
+Each check of a mode can fail: every tree under `gate/fixtures/model/` builds and exits nonzero in its mode (`expected/model_additions.txt` names each change).
+
+| Tree | Mode | Exit | Last line |
+|---|---|---|---|
+| skip_witness | selfcheck | 2 | `41` |
+| skip_witness_empty | selfcheck | 2 | `41` |
+| no_range_fold | range | 1 | `T 104 14` |
+| guard_eight_conditions | selfcheck | 1 | `-1` |
+| invalidation_keeps_binding | selfcheck | 1 | `-1` |
+| start_accepts_consumed | selfcheck | 1 | `-1` |
+| fold_accepts_empty | selfcheck | 1 | `-1` |
+| fold_stale_as_pass | selfcheck | 1 | `-1` |
+
+Artifact gate, verbatim output:
+
+```
+== mindc ==
+mind 0.10.4
+== GATE 1: records.txt form ==
+  PASS  ends with a line feed
+  PASS  1248 lines, each 'ga.star.pr25.<key>=<value>' (no empty line)
+  PASS  no carriage return
+  PASS  keys unique and in byte order
+  PASS  line count equals namespace_entries of ARTIFACT_FACTS.txt
+== GATE 2: two clean builds, byte-identical ==
+  PASS  artifacts equal (103903 bytes) and bodies equal
+== GATE 3: SHA-256 pins ==
+pr25.mic3: OK
+pr25.body.mic3: OK
+  PASS  pr25.mic3 and pr25.body.mic3 equal ARTIFACT_SHA256SUMS.txt
+  PASS  the pinned list holds 2 files
+== GATE 4: mindc verify, trace hash ==
+  PASS  mindc verify exits 0 and prints 'trace_hash_valid: yes'
+  PASS  trace hash equals ARTIFACT_FACTS.txt (580a9a5ef7c4a6c5)
+  PASS  trace hash equals the SHA-256 of the plain body (kind mic3-bytes)
+  PASS  mindc inspect exits 0 and prints 'attested: YES'
+== GATE 5: plain body is the first part, MAP at the offset ==
+  PASS  the first 11723 bytes of the artifact equal the plain body
+  PASS  byte at offset 11723 is 0x4D (MAP sentinel)
+  PASS  sizes equal the facts: artifact 103903, body = MAP offset 11723, MAP 92180
+== GATE 6: the MAP holds every line of records.txt ==
+  PASS  'ga.star.pr25.' occurs 1248 times in the MAP part, once per line of records.txt
+  PASS  the build with no records has the same body and 6 compiler entries
+  PASS  MAP entry count 6 + 1248 = 1254 equals the facts
+  PASS  the artifact equals body + 0x4D + count + the 6 compiler entries + one string entry per line, in line order
+  PASS  one record changed by one character: a different artifact SHA-256
+  PASS  the same change leaves the trace hash unchanged: the records are pinned by the file SHA-256, not by the trace hash
+
+TOTALS: pass=21 fail=0
+```
