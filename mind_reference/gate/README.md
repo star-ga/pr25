@@ -52,6 +52,12 @@ a bad start folder or a folder that cannot be opened.
 | G3 | 10 runs of that mode give one result (one output hash, one exit status) |
 | G4 | for each project: `mindc clean`, build, keep the ELF, `mindc clean`, build, compare the kept ELF with the new one byte by byte |
 
+After the gates, a run on the repository (not on a tree) prints one receipt line: the five
+lines of model mode `selfcheck`, the record count and the SHA-256 of model mode `table 0`,
+and whether they equal `../EXPECTED_OUTPUT.txt` and the digest of row h of
+`../expected/w0_digests.txt` (the records of the last v0.4 gate run). The receipt is a
+record, not a gate: it does not change the totals or the exit status.
+
 `PROJECTS.txt` lists one project folder below `mind_reference/` per line. A line that is
 not a plain relative folder (for example `/bin/mkdir`) is refused, and then no gate runs.
 

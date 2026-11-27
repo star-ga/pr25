@@ -143,7 +143,7 @@ cc8fae5d3e40d46b4e6fd225a1e78aa14bc7a20a23b842677329c2c6702c7d25  ./mind_referen
 2e2f02342071b9658b17bc995049325cf830d070a233215ab330f51f4f0a8077  ./mind_reference/gate/API.txt
 61ff20a225adf32064376e6795709b35a4d68b259e8a13208ac9dcf42e780eac  ./mind_reference/gate/Mind.toml
 adaf8658048dd3409475e196ab60b4a69b0b372d3de39b63c8202bd7a26e1b3a  ./mind_reference/gate/src/io.mind
-4ae67308873d4242e1811c2ea0326d216eecff64414af890d69b8257f7f672d2  ./mind_reference/gate/src/main.mind
+d780ff7e445a3ecebf9130fa4a946b998709c929187a409785f8d3a56eb1f1fc  ./mind_reference/gate/src/main.mind
 4171ff73cdc9bd208b72bd9480d9f1716665c173d540e6af26faed0c53161b7c  ./mind_reference/gate/PROJECTS.txt
 96f7ce8e59d4a40afa5b5a89f8c917f3708c9a4fc1641b63ee93041bf31bf922  ./mind_reference/gate/fixtures/runner/exec_mkdir/mind_reference/EXPECTED_OUTPUT.txt
 8c00cafe9b1a7f7f5fde930f605dfc7b9d5d3ecd1652e8c736f953f1fe1ab6cb  ./mind_reference/gate/fixtures/runner/exec_mkdir/mind_reference/gate/PROJECTS.txt
@@ -170,7 +170,7 @@ bfece7112fc266730565c4c3d6f608837a70082e7fa64d88d617760a2dc5163e  ./mind_referen
 74fc46fd8cef3bb2e96efc4a8ef3e376911a8a6ad7d154a3e1a00912e72cf92b  ./mind_reference/gate/fixtures/runner/tampered_pair/pair/a.elf
 65507b31ec33e7a70abc21d021e46a843a051f83d8022bd96e5d671b6a499c00  ./mind_reference/gate/fixtures/runner/tampered_pair/pair/b.elf
 58eeea5c72040feb6e0a0989853c26e767156734a27d178211d5cb946ba14296  ./mind_reference/gate/src/g00_04.mind
-8848ffe17f5675438c599bfe9a4aa2170f49a5827fe12fae922e8f5024d49067  ./mind_reference/gate/README.md
+5a85279c08441bf2a612c983672003432c4760e697d3a80894885aa65f33c063  ./mind_reference/gate/README.md
 96f7ce8e59d4a40afa5b5a89f8c917f3708c9a4fc1641b63ee93041bf31bf922  ./mind_reference/gate/fixtures/runner/build_refused/mind_reference/EXPECTED_OUTPUT.txt
 98ad61a25e3683b6adf2474b01bbe1c27de6aad2ce3a80ff4140fe473c14e691  ./mind_reference/gate/fixtures/runner/build_refused/mind_reference/gate/PROJECTS.txt
 2b8102e4730bbeda4315e3c2dbc5aad8e0fbf1e065fe8bdeba39d375b894046e  ./mind_reference/gate/fixtures/runner/build_refused/mind_reference/model/Mind.toml

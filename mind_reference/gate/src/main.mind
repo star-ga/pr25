@@ -359,6 +359,100 @@ fn main_gate(id: i64, ctx: i64, ready: i64) -> i64 {
     return 0;
 }
 
+// The 64 hex digits of the line "h  <digest> ..." of mind_reference/expected/w0_digests.txt
+// of the repository (the records of the last v0.4 gate run), or 0.
+fn main_row_h(ctx: i64) -> i64 {
+    let p: i64 = run_add_mr(io_new(64));
+    // "expected/w0_digests.txt"
+    io_add8(p, 101, 120, 112, 101, 99, 116, 101, 100);
+    io_add8(p, 47, 119, 48, 95, 100, 105, 103, 101);
+    io_add8(p, 115, 116, 115, 46, 116, 120, 116, 0);
+    let b: i64 = io_read(run_ctx_repo(ctx), p);
+    if b == 0 {
+        return 0;
+    }
+    let a: i64 = io_blob_addr(b);
+    let n: i64 = io_blob_len(b);
+    let mut i: i64 = 0;
+    while i + 67 <= n {
+        if io_byte(a, i) == 104 && io_byte(a, i + 1) == 32 && io_byte(a, i + 2) == 32 {
+            return io_addn(io_new(64), a + i + 3, 64);
+        }
+        while i < n && io_byte(a, i) != 10 {
+            i = i + 1;
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+// Print the lines of blob b joined by single spaces; returns the line count.
+fn main_say_lines(b: i64) -> i64 {
+    let a: i64 = io_blob_addr(b);
+    let mut k: i64 = 0;
+    let mut i: i64 = 0;
+    while i < io_blob_len(b) {
+        if io_byte(a, i) == 10 {
+            k = k + 1;
+        } else {
+            if i == 0 || io_byte(a, i - 1) == 10 {
+                print(" ");
+            }
+            io_outn(a + i, 1)
+        }
+        i = i + 1;
+    }
+    return k;
+}
+
+// Equality receipt, not a gate: the counts of model mode selfcheck and the SHA-256 of model
+// mode `table 0` (221,184 records), compared with mind_reference/EXPECTED_OUTPUT.txt and with
+// row h of mind_reference/expected/w0_digests.txt. One line; 1 when both are equal.
+fn main_receipt(ctx: i64) -> i64 {
+    let p: i64 = run_ctx_find(ctx, main_w(109, 111, 100, 101, 108, 0, 0, 0));
+    if p == 0 {
+        return 0;
+    }
+    let e: i64 = run_proj_elf(p);
+    let sc: i64 = main_w(114, 101, 99, 101, 105, 112, 116, 95);
+    // "receipt_selfcheck.txt"
+    io_add8(io_add8(sc, 115, 101, 108, 102, 99, 104, 101, 99), 107, 46, 116, 120, 116, 0, 0, 0);
+    let tb: i64 = main_w(114, 101, 99, 101, 105, 112, 116, 95);
+    // "receipt_table0.txt"
+    io_add8(io_add8(tb, 116, 97, 98, 108, 101, 48, 46, 116), 120, 116, 0, 0, 0, 0, 0, 0);
+    let w: i64 = io_add8(main_w(115, 101, 108, 102, 99, 104, 101, 99), 107, 0, 0, 0, 0, 0, 0, 0);
+    let rc1: i64 = run_spawn(ctx, e, run_argv(e, w, 0, 0, 0, 0), run_proj_fd(p), sc);
+    let t: i64 = main_w(116, 97, 98, 108, 101, 0, 0, 0);
+    let rc2: i64 = run_spawn(ctx, e, run_argv(e, t, main_w(48, 0, 0, 0, 0, 0, 0, 0), 0, 0, 0), run_proj_fd(p), tb);
+    let sb: i64 = io_read(run_ctx_out(ctx), sc);
+    let tbb: i64 = io_read(run_ctx_out(ctx), tb);
+    if rc1 != 0 || rc2 != 0 || sb == 0 || tbb == 0 {
+        print("RECEIPT W0(h): the model modes selfcheck and table 0 did not both exit 0\n");
+        return 0;
+    }
+    let h: i64 = io_new(64);
+    io_sha_hex(io_blob_addr(tbb), io_blob_len(tbb), h);
+    let ex: i64 = run_add_mr(io_new(64));
+    // "EXPECTED_OUTPUT.txt"
+    io_add8(ex, 69, 88, 80, 69, 67, 84, 69, 68);
+    io_add8(ex, 95, 79, 85, 84, 80, 85, 84, 46);
+    io_add8(ex, 116, 120, 116, 0, 0, 0, 0, 0);
+    let d: i64 = io_cmp_text(run_ctx_out(ctx), sc, run_ctx_repo(ctx), ex);
+    let rh: i64 = main_row_h(ctx);
+    print("RECEIPT W0(h): counts");
+    main_say_lines(sb);
+    print(", table 0 records ");
+    io_out(io_adddec(io_new(24), io_line_no(io_blob_addr(tbb), io_blob_len(tbb)) - 1));
+    print(", sha256 ");
+    io_out(h);
+    if d == 0 && rh != 0 && io_eq(h, rh) == 1 {
+        print(": equal to mind_reference/EXPECTED_OUTPUT.txt and row h of mind_reference/expected/w0_digests.txt\n");
+        return 1;
+    }
+    print(": differs from mind_reference/EXPECTED_OUTPUT.txt or row h of mind_reference/expected/w0_digests.txt\n");
+    return 0;
+}
+
 // G0, then every gate of the table on the repository (tree 0) or on a tree. Prints
 // "TOTALS: pass=N fail=M"; 0 only when every gate of the table passed.
 fn main_gates(mindc: i64, tree: i64) -> i64 {
@@ -378,6 +472,9 @@ fn main_gates(mindc: i64, tree: i64) -> i64 {
         k = k + 1;
     }
     let fail: i64 = io_ld(ids, 0) - pass;
+    if tree == 0 && ready == 1 {
+        main_receipt(ctx)
+    }
     let s: i64 = io_new(64);
     // "TOTALS: pass="
     io_add8(s, 84, 79, 84, 65, 76, 83, 58, 32);
