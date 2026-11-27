@@ -1,0 +1,76 @@
+# W0: equality records of the v0.4 producers, measured 2026-11-26 on the tree of this commit.
+# Each producer ran once in a temporary copy. Compiler: the mindc 0.10.4 release of compiler.txt.
+# Row form: id  SHA-256 of the output  count  rc  command (run from the repository root; $MINDC = the
+# release binary; $T = a new empty temporary folder). A row is a record of one run, not a gate.
+a  ed90e575622ba2af40b028ac65c229574987b2d8df33792fe8dfd0511445c0d0  267 lines  rc=0  cp -r reference_model $T/rm && cd $T/rm && python3 -I pr25_verify.py --output $T/verified_results.json
+a.norm  846ba6bc1dd99cb957dde275a5c490aafdce223b7844a145b2cb246f5c685d73  266 lines  rc=0  grep -v '"runtime"' $T/verified_results.json   (equal to the same lines of reference_model/verified_results.json; the run used CPython 3.14.4, the committed file names CPython 3.13.5)
+b  49f6c73b7cd35f9d7e90be91d4b632edfe83d71718cb554f80d418e532b8d710  198 lines  rc=0  cp -r reference_model $T/rm && cd $T/rm && python3 -I pr25_model_check.py   (output file $T/rm/pr25_model_results.json; byte-equal to reference_model/pr25_model_results.json)
+c  075d0205e91f03ea7ffa439c2f5d96f37f4469bd3bc058aa6b5e43a52502e417  221184 records  rc=0  python3 -I mind_reference/verify/independent_reference.py > $T/c.txt
+d  98f8794d9dca0f4c5de1e38d341006a4b21ecf3d3096de369972bc81d41cefe5  7000 records  rc=0  git show 4488b3e:mind_reference/verify/malformed_reference.py > $T/m.py && python3 -I $T/m.py > $T/d.txt
+e  5ec95094444fa191984914b275812278f6487df92ba585ea669dbb4b3d272b0c  6 lines  rc=0  mkdir $T/docs $T/src && cp mind_reference/docs/token_diff.py $T/docs/ && cp mind_reference/src/*.mind $T/src/ && python3 -I $T/docs/token_diff.py   (verdict line: RESULT: formatting-only change PROVEN)
+f  3705d79fe9c0f870a0894a927991361c3d0e211bad65f721cd93741e2d9624ea  3538944 records (16 x 221184)  rc=0  build the program below (main.mind) with mind_reference/model/src/model.mind and out.mind beside it: cd $T && "$MINDC" check && "$MINDC" build --backend native && ./target/debug/w0tables   (self-record of the model port at this commit: it pins the port, it is not a second code shape)
+g  6aaf1363452f6b25f01defd158b18711fdc0c18ae17e0be7979108cd8f943c33  14 files  rc=0  sha256sum of the sorted list of 'sha256sum <file>' lines of the 14 files of the article page data build (names below); 12 data files equal the digests of its manifest and provenance record, manifest.json and build_receipt.json are the records
+h  075d0205e91f03ea7ffa439c2f5d96f37f4469bd3bc058aa6b5e43a52502e417  221184 records  rc=0  MINDC=$MINDC ./mind_reference/verify/run_gates.sh  (MLIR route, its last historical run; TOTALS: pass=6 fail=0; digest = mind_records.txt of its gate 5, read from its work folder; log SHA-256 6b386b035c7c01b58f47b5adf6d58d691b11c551dd38b5f730d6e8dd0dad9b6d)
+#
+# f per rule set m (lines m*221184+1 .. (m+1)*221184 of the f output; f.0 equals c and h):
+f.0  075d0205e91f03ea7ffa439c2f5d96f37f4469bd3bc058aa6b5e43a52502e417  221184
+f.1  8d2dbdcbace9dc6ff06a264509907b4930412e04d73d747a608883002c3b0d0a  221184
+f.2  c8802e65f513fb756b45bd63cc20fe0b52451b761a08938c5a1698086bca492b  221184
+f.3  fe5d8c6a4932fee1039766fd28d0d0cca289ae2676a431ac4342e72c666ee74f  221184
+f.4  13334caaaf96e2cc84bf95124a0da6a0ebbc323ffc974b5cc3a9617fef0ea587  221184
+f.5  09ae251ede3ad34b9c1f8a5e667e4cb9ab03284ffd7d88dc3bb0591b71daddd5  221184
+f.6  8f42a1927c606b284858816485166cf811e2df849b2c8343e16061f6ffee7b4a  221184
+f.7  eeb91a0b133f6bc3bdecd56c68e7edb95c521098768af38783a6c8fa536e23f4  221184
+f.8  12edd39c348e04b65c10ea174e20c11fc3487f6ce3f1c3cbdc2f32f6fcddd779  221184
+f.9  5878d6d88abf73b541307af5a52f7cb4b547e4d6b27071682202fe943375b9e8  221184
+f.10  4f264d469c2c0206a893a57ebdc871ed67efe7ebe2e503a7a26187bc117e3c31  221184
+f.11  9af38bbb2eded697e6c37331186261bf5e80c13a11a8b4df40051436c6ebf0df  221184
+f.12  62dbf997e7cbd90978e2f3569a2638b98da0eb7500df0bc810b4bcaa5a56b2df  221184
+f.13  4ea42a7bf1cd580ed0c83907e1e37984fb630a1671fcdaf677508a8dc35dbd32  221184
+f.14  2f6c635c3d6763772f879428fc2a90debe0c95895e5f1dcf373edd63d5d3f473  221184
+f.15  0c2565df5c415d362b8edefd9058a675ad99b09c79f90df4aefc51cd9fabe51f  221184
+#
+# g per file:
+g.file  3d4a55556f8bf19bd285d6ab9ece6c5b9b33b49f57da9410994a9fa8a307ba95  build_receipt.json
+g.file  84b6d10a6d1309c27f79ba1171a5711af6c0a496e0e826260e0ba91003295d9b  depth.u8.bin
+g.file  df89f637d6dce4909e6ff08f19cb273c2e5b969d1b9c7dd2a8a1414ecb90607a  events.json
+g.file  4b228f500b68f57d2f5f773527f9933fdf7225ee4f0b995604f55bdaf4d954b6  exporter_output.txt
+g.file  73e8bd6a05cb3decbdcd439f4c64bacd10cf6dbb7c22adedd2244d2546d9d4af  families.json
+g.file  865f877b78497300505dfd56e5e5e9475253598535486c7a04afd9e335a6a501  flags.u8.bin
+g.file  3cd3da1e7c941d2b7e3ccc8812d51bf91705b8c95e95e2fae39449e9f9fbffda  manifest.json
+g.file  ad1cbe03060c8e19cacdd93fd01d818ed6746b6e6557c3bd4641d06f8d2216fe  parent.u16le_u8.bin
+g.file  116ffb443360dc188681e5f3c0125ba03b57c3fdb450e4005c5e2af821fcd215  properties.json
+g.file  91f896ccb964485102b608b33a322691128c5a7a4ae5bd5a1a77bf2155e0aa23  states.json
+g.file  83b72734bcd23970138ed65aee92c9c3d05142ab6efaff2f067a76b2b7441a0b  states.u16le.bin
+g.file  976e02c49b801e247dea96c70b683428923eea3495e87eae761e077ae7a12991  transitions.json
+g.file  e3f6bf653b3a38dd5cd6274e3d494a7da9c8e5bb1ed170f556fe9331fba0c8ab  transitions.u16le.bin
+g.file  25c47541b322cee8363a2dde412f85f387d9122a2c8b87f670d117c08350b5a7  variants.json
+#
+# f program, src/main.mind (Mind.toml: [package] name = "w0tables", version = "0.1.0"; [build] backend = "native"):
+#| // W0(f) witness: the transition tables of rule sets m = 0..15 of model.mind.
+#| // Prints model_step(s, e, m) for m = 0..15, s = 0..8191, e = 0..26, one number per line
+#| // (16 x 221,184 lines, the same line form as the parity records of the v0.4 gate 5).
+#| // Build: copy model.mind and out.mind of mind_reference/model/src next to this file.
+#| import model;
+#| import out;
+#| 
+#| fn main() -> i64 {
+#|     let o: i64 = __mind_alloc(16);
+#|     __mind_store_i64(o, __mind_alloc(1048576 + 64));
+#|     __mind_store_i64(o + 8, 0);
+#|     let mut m: i64 = 0;
+#|     while m < 16 {
+#|         let mut s: i64 = 0;
+#|         while s < 8192 {
+#|             let mut e: i64 = 0;
+#|             while e < 27 {
+#|                 put_num(o, model_step(s, e, m));
+#|                 end_line(o);
+#|                 e = e + 1;
+#|             }
+#|             s = s + 1;
+#|         }
+#|         m = m + 1;
+#|     }
+#|     return flush(o);
+#| }
