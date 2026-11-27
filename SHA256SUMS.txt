@@ -140,7 +140,7 @@ cc8fae5d3e40d46b4e6fd225a1e78aa14bc7a20a23b842677329c2c6702c7d25  ./mind_referen
 20353bd867f2b54114c02934fc6fd3876a24879be9e54557f12ba0d4a9d67e39  ./mind_reference/spec/rules/v21.tbl
 7e7ba47ff3f9d568dc5ce601817aa9838148f3bfe1a9010401478099c192c265  ./mind_reference/spec/rules/v22.tbl
 60de6d47136d4c03a97f83d9110453511534a86c34da8235a82c0f9fe9ddf5f9  ./mind_reference/spec/rules/v23.tbl
-3b2206c553d6c167af9d5301d442f4024925b845c930b27dca288247b3f8ccfb  ./mind_reference/gate/API.txt
+b1314c2c8e99770d500983b585774278ca94ef713e14c3b1fe2aaac309fb0c2a  ./mind_reference/gate/API.txt
 61ff20a225adf32064376e6795709b35a4d68b259e8a13208ac9dcf42e780eac  ./mind_reference/gate/Mind.toml
 adaf8658048dd3409475e196ab60b4a69b0b372d3de39b63c8202bd7a26e1b3a  ./mind_reference/gate/src/io.mind
 c6272481cca4e78f01538f830145d4b5f65dd5b002f1d5a559fd0e5dde9b2220  ./mind_reference/gate/src/main.mind
@@ -170,3 +170,4 @@ bfece7112fc266730565c4c3d6f608837a70082e7fa64d88d617760a2dc5163e  ./mind_referen
 74fc46fd8cef3bb2e96efc4a8ef3e376911a8a6ad7d154a3e1a00912e72cf92b  ./mind_reference/gate/fixtures/runner/tampered_pair/pair/a.elf
 65507b31ec33e7a70abc21d021e46a843a051f83d8022bd96e5d671b6a499c00  ./mind_reference/gate/fixtures/runner/tampered_pair/pair/b.elf
 abe6c7a8c8e8377d2d3d22576edff91f7ba8e3130e0ad48ccc19e0165a2017be  ./mind_reference/gate/src/g00_04.mind
+4d81b1717439c028d78c347ce32e12cc459919db2b3df83f2435217f9f569895  ./mind_reference/gate/README.md

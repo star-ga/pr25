@@ -1,4 +1,80 @@
 # pr25gate API (plain text)
+# Native backend, i64 only. A string is the address of its first byte (a zero byte ends
+# it); a blob is a 2-slot table (bytes, length); a table slot holds one i64.
+
+## Gate function form
+# pub fn <file prefix>gNN_run(ctx: i64) -> i64
+# 1 PASS, 0 FAIL. NN is the gate number in two digits; the file prefix is the prefix of
+# the source file that holds the gate (g00_ for G0 to G4: g00_g01_run .. g00_g04_run).
+# The gate prints its own lines "  PASS  <text>" and "  FAIL  <text>". main.mind prints
+# the title line before the call and "PASS G<n>" or "FAIL G<n>" after it, then
+# "TOTALS: pass=N fail=M". Exit 0 only when N is the size of the gate table and M = 0.
+# A gate is added in main.mind by three lines: its id in main_gate_ids, its title in
+# main_gate_title, its call in main_gate_run. An id with no call gives no result: FAIL.
+# G0 (g00_g00_run) is the precondition and is not counted: when it fails, or when
+# PROJECTS.txt is refused, no gate runs and each gate of the table is FAIL.
+pub fn g00_g00_run(ctx: i64) -> i64
+pub fn g00_g01_run(ctx: i64) -> i64
+pub fn g00_g02_run(ctx: i64) -> i64
+pub fn g00_g03_run(ctx: i64) -> i64
+pub fn g00_g04_run(ctx: i64) -> i64
+
+## Context
+# A ctx root is a folder laid out like the repository root (a fixture tree has
+# mind_reference/... below it). The root of `pr25gate <mindc>` is the repository; the
+# root of `pr25gate <mindc> tree <dir>` is <dir>, relative to the repository root or
+# absolute. G0 always reads mind_reference/expected/compiler.txt of the repository.
+# The program starts in mind_reference/gate (it checks that target/debug/pr25gate there
+# is the running file). The output folder is target/ of that folder; gates write their
+# logs and copies there as g<gate>_<project index>_<what>.
+# Projects: mind_reference/gate/PROJECTS.txt of the root, one folder below
+# mind_reference/ per line: words of [a-z0-9_] joined by '/', each line ends with a line
+# feed. The package name is the first line `name = "<x>"` of the project's Mind.toml.
+# G4 also compares each line "<path> <path>" of mind_reference/gate/G4_PAIRS.txt of the
+# root, when that file exists (paths relative to the root). The repository has none; a
+# fixture uses it to feed a tampered ELF pair.
+pub fn run_ctx_open(mindc: i64, tree: i64) -> i64
+pub fn run_ctx_root(ctx: i64) -> i64
+pub fn run_ctx_root_name(ctx: i64) -> i64
+pub fn run_ctx_mindc(ctx: i64) -> i64
+pub fn run_ctx_out(ctx: i64) -> i64
+pub fn run_ctx_out_name(ctx: i64) -> i64
+pub fn run_ctx_repo(ctx: i64) -> i64
+pub fn run_ctx_table(ctx: i64) -> i64
+pub fn run_ctx_nproj(ctx: i64) -> i64
+pub fn run_ctx_proj(ctx: i64, i: i64) -> i64
+pub fn run_ctx_projects_ok(ctx: i64) -> i64
+pub fn run_ctx_find(ctx: i64, dir: i64) -> i64
+pub fn run_proj_dir(p: i64) -> i64
+pub fn run_proj_name(p: i64) -> i64
+pub fn run_proj_fd(p: i64) -> i64
+pub fn run_proj_elf(p: i64) -> i64
+# run_ctx_root, run_ctx_out, run_ctx_repo, run_proj_fd: folder descriptors.
+# run_ctx_root_name: "../.." for the repository, else the root path seen from the start
+# folder. run_proj_dir: the PROJECTS.txt line. run_proj_elf: the exec table entry
+# <root name>/mind_reference/<project>/target/debug/<package name>.
+
+## Exec table and spawn
+# The exec table holds the mindc path of the command line and the ELF path of each
+# project. run_spawn starts nothing else. Mode `exec-table [<dir>]` prints the table.
+pub fn run_spawn(ctx: i64, prog: i64, av: i64, dirfd: i64, outname: i64) -> i64
+# prog: an exec table entry. av: from run_argv (argv[0] first). dirfd: the folder the
+# program runs in. outname: a file of the output folder that gets stdout and stderr.
+# stdin is /dev/null; the environment is empty. Result: exit status 0..255 (126 the
+# folder change failed, 127 the exec failed), 128 + signal, -1 not in the exec table
+# (nothing runs), -2 output file not opened, -3 fork failed, -4 wait failed.
+pub fn run_argv(a0: i64, a1: i64, a2: i64, a3: i64, a4: i64, a5: i64) -> i64
+# Up to 6 strings; a 0 ends the list early.
+pub fn run_table_new() -> i64
+pub fn run_table_add(t: i64, p: i64) -> i64
+pub fn run_table_has(t: i64, p: i64) -> i64
+pub fn run_table_print(t: i64) -> i64
+pub fn run_project_ok(s: i64) -> i64
+pub fn run_toml_name(dirfd: i64) -> i64
+pub fn run_add_mr(s: i64) -> i64
+pub fn run_elf_rel(name: i64) -> i64
+pub fn run_same_file(d1: i64, p1: i64, d2: i64, p2: i64) -> i64
+pub fn run_is_self(p: i64) -> i64
 
 ## io.mind public functions
 # The canonical copy is src/io.mind of this project. Every copy of io.mind in another
