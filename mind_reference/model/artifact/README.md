@@ -91,17 +91,17 @@ hash.
 ## Facts (`ARTIFACT_FACTS.txt`)
 
 ```
-artifact_bytes 101641
-body_bytes 9461
-map_offset 9461
+artifact_bytes 102126
+body_bytes 9946
+map_offset 9946
 map_bytes 92180
 map_entries 1254
 compiler_map_entries 6
 namespace_entries 1248
-trace_hash 993a9ac50b9c71339b10f41f81e37ef72285ce07319c9e7c9e1f6b6c2abd6436
+trace_hash 1ed55a9498795d9c8e1cbff972593a7c34ec586d6e1064447b0836447b45c9a0
 ```
 
-The MAP starts at byte offset 9461 (the end of the plain body) with the byte 0x4D. Of its
+The MAP starts at byte offset 9946 (the end of the plain body) with the byte 0x4D. Of its
 1,254 entries, 6 are the compiler's and 1,248 are under `ga.star.pr25.`. The trace hash is
 the SHA-256 of the plain body (kind `mic3-bytes`).
 

@@ -395,6 +395,44 @@ pub fn check_positional_cases() -> i64 {
     return count + 2;
 }
 
+// Faulty fold forms of the two witness variants (the omit-one-slot form is positional_fold with an omit index).
+// STALE counted as PASS: a STALE verdict (letter 3) is read as PASS (letter 0).
+pub fn stale_as_pass(letter: i64) -> i64 {
+    if letter % 4 == 3 {
+        return letter - 3;
+    }
+    return letter;
+}
+
+// Empty required set admitted: the fold accepts when resolved (bit 0) and all required pass (bit 2),
+// and does not need the "some required" bit (bit 1).
+pub fn vacuous_accepts(acc: i64) -> i64 {
+    return acc % 2 == 1 && (acc / 4) % 2 == 1;
+}
+
+// 1 when the STALE-as-PASS fold accepts the witness (slot 0 STALE, 24 slots PASS, all REQUIRED)
+// and the real fold rejects it; else 0.
+pub fn stale_witness_detected() -> i64 {
+    if positional_fold(0, 3, -1) == 0 && positional_fold(0, stale_as_pass(3), -1) == 1 {
+        return 1;
+    }
+    return 0;
+}
+
+// 1 when the vacuous fold accepts the witness (25 NOT_APPLICABLE slots) and the real fold rejects it; else 0.
+pub fn vacuous_witness_detected() -> i64 {
+    let mut acc: i64 = 5;
+    let mut i: i64 = 0;
+    while i < 25 {
+        acc = fold_step(acc, 4);
+        i = i + 1;
+    }
+    if acc != 7 && vacuous_accepts(acc) == 1 {
+        return 1;
+    }
+    return 0;
+}
+
 pub fn check_mutations() -> i64 {
     let mut found: i64 = 0;
     let mut mutant: i64 = 1;
@@ -427,20 +465,17 @@ pub fn check_mutations() -> i64 {
         found = found + 1;
         p = p + 1;
     }
-    // Selected STALE-as-PASS and vacuous-conjunction witnesses.
+    // STALE-as-PASS and vacuous-conjunction witnesses: each faulty fold runs, and counts only when
+    // it accepts an input that the real fold rejects.
     if positional_fold(0, 3, -1) || (positional_fold(0, 0, -1) == 0) {
         return -3;
     }
-    found = found + 1;
+    found = found + stale_witness_detected();
     if fold_word(0, 0) {
         return -4;
     }
-    // The faulty empty conjunction returns true, whereas the fold returns false.
-    let vacuous_mutant: i64 = 1;
-    if (vacuous_mutant == 0) {
-        return -5;
-    }
-    return found + 1;
+    found = found + vacuous_witness_detected();
+    return found;
 }
 
 pub fn run_reference_checks() -> i64 {

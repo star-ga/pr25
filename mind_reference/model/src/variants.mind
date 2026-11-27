@@ -189,10 +189,7 @@ pub fn export_fold_variants(o: i64, acc: i64) -> i64 {
         st(acc, 4, ld(acc, 4) + 1);
         p = p + 1;
     }
-    let mut d26: i64 = 0;
-    if positional_fold(0, 3, 0 - 1) == 0 && positional_fold(0, stale_as_pass(3), 0 - 1) == 1 {
-        d26 = 1;
-    }
+    let d26: i64 = stale_witness_detected();
     put_tag(o, 68);
     put_val(o, 26);
     put_val(o, d26);
@@ -200,16 +197,7 @@ pub fn export_fold_variants(o: i64, acc: i64) -> i64 {
     st(acc, 2, ld(acc, 2) + d26);
     st(acc, 4, ld(acc, 4) + 1);
     // 25 NOT_APPLICABLE slots: the real fold ends in a state other than 7; the vacuous form accepts it.
-    let mut a: i64 = 5;
-    let mut i: i64 = 0;
-    while i < 25 {
-        a = fold_step(a, 4);
-        i = i + 1;
-    }
-    let mut d27: i64 = 0;
-    if a != 7 && vacuous_accepts(a) == 1 {
-        d27 = 1;
-    }
+    let d27: i64 = vacuous_witness_detected();
     put_tag(o, 68);
     put_val(o, 27);
     put_val(o, d27);
