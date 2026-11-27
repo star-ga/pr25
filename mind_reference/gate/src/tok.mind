@@ -277,20 +277,20 @@ pub fn tok_add(t: i64, c: i64) -> i64 {
     return 0;
 }
 
-// Appends the decimal form of v.
-// shortcut: v = -9223372036854775808 has no positive form here; callers write counts and lines only.
+// Appends the decimal form of v (every i64 value: the digits are taken with the sign of v and
+// then made positive, so -9223372036854775808 is never negated).
 pub fn tok_add_dec(t: i64, v: i64) -> i64 {
-    let mut x: i64 = v;
-    if x < 0 {
+    let mut sign: i64 = 1;
+    if v < 0 {
         tok_add(t, 45);
-        x = 0 - x;
+        sign = 0 - 1;
     }
     let mut d: i64 = 1;
-    while d <= x / 10 {
+    while d <= (v / 10) * sign {
         d = d * 10;
     }
     while d > 0 {
-        tok_add(t, 48 + (x / d) % 10);
+        tok_add(t, 48 + ((v / d) % 10) * sign);
         d = d / 10;
     }
     return 0;

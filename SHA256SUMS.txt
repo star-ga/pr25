@@ -298,7 +298,7 @@ e5513481a07c88a06131b7eab1fb3aadb4a145272b44bdc83229cc6c441875ca  ./mind_referen
 bef2c07020441ca44ec9f31b94fe985c8805d6a238d26e808bdb8c8fa31d2500  ./mind_reference/boundary_oracle/cases/c50.lst
 fde5ddd28553aa777ebfdd8deffba8714d1a2031e49942b47d8af3413f079968  ./mind_reference/boundary_oracle/cases/c51.lst
 7503e2217fba0c543e8431f778c82cbf28d9050f84cd8cde2d3b28a72bea811a  ./mind_reference/boundary_oracle/README.md
-655e562cafb4c6b2170d217f2ea9b58aff7733b15548289eff08e91d54e22d41  ./mind_reference/gate/src/tok.mind
+eabf23f86c5350c216eb48eb36a62a340beb5b574d9e96137e3c893846bedb41  ./mind_reference/gate/src/tok.mind
 3a742ae451f40ffacd863ab2c15d53f2e130f34184f564e25b2c92aac29d49e0  ./mind_reference/gate/src/lint.mind
 d22772dd40fb13793001c602c3562ef428d60e325a3090cdc6867fe77b39695f  ./mind_reference/gate/fixtures/lint/copy/a.mind
 d22772dd40fb13793001c602c3562ef428d60e325a3090cdc6867fe77b39695f  ./mind_reference/gate/fixtures/lint/copy/b.mind
