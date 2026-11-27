@@ -1,0 +1,6 @@
+// Token difference fixture: b.mind of this folder writes the ! of line 5 as ( == 0 ) and keeps
+// the group (x > 0) after it. The rule ! $ as ( $ == 0 ) needs an operand at $, and the token
+// after the ! is (, which starts no operand. Expected: not equal; the first difference is that !.
+fn not_up(x: i64) -> bool {
+    return !(x > 0);
+}

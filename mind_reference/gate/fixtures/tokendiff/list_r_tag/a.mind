@@ -1,0 +1,5 @@
+// Token difference fixture: b.mind of this folder is this file with true written as 1.
+// changes.txt holds a rule line that starts with X, not R. Expected: refused at line 3.
+fn flag_on(x: i64) -> bool {
+    return x > 0 || true;
+}
