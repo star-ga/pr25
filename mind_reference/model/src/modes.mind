@@ -5,6 +5,7 @@
 //   coupled M   search of variant M with the checker that shares the model helper (M = 1..23):
 //               `PASS states transitions` or `FAIL states transitions property trace_length`; exit 0
 //   rdiff K     `R K a b`: records that differ from the baseline over the baseline graph (a), over the graph of K (b)
+//   range       F, W and M lines of calls outside the input ranges, then `T out_of_range refused`; exit 0 when equal
 import model;
 import variants;
 import out;
@@ -121,6 +122,117 @@ pub fn mode_rdiff(k: i64) -> i64 {
     return flush(o);
 }
 
+fn word_range() -> i64 {
+    // r a n g e
+    return (((114 * 128 + 97) * 128 + 110) * 128 + 103) * 128 + 101;
+}
+
+// Range counters c: 0 calls out of range, 1 calls refused, 2 calls in range that were refused.
+fn range_count(c: i64, outside: i64, refused: i64) -> i64 {
+    st(c, 0, ld(c, 0) + outside);
+    st(c, 1, ld(c, 1) + refused);
+    if outside == 0 {
+        st(c, 2, ld(c, 2) + refused)
+    }
+    return 0;
+}
+
+// F lines: fold_step(acc, letter) for acc -2..9 (outer loop) and letter -2..13. In range: acc 0..7, letter 0..11.
+fn range_fold(o: i64, c: i64) -> i64 {
+    let mut acc: i64 = 0 - 2;
+    while acc <= 9 {
+        let mut letter: i64 = 0 - 2;
+        while letter <= 13 {
+            let v: i64 = fold_step(acc, letter);
+            put_tag(o, 70);
+            put_val(o, acc);
+            put_val(o, letter);
+            put_val(o, v);
+            end_line(o);
+            let outside: i64 = acc < 0 || acc > 7 || letter < 0 || letter > 11;
+            let refused: i64 = v == 0 - 1;
+            range_count(c, outside, refused);
+            letter = letter + 1;
+        }
+        acc = acc + 1;
+    }
+    return 0;
+}
+
+// W line: fold_word(0, length) for a length outside 0..5; refused means not accepted (0).
+fn range_word(o: i64, c: i64, length: i64) -> i64 {
+    let v: i64 = fold_word(0, length);
+    put_tag(o, 87);
+    put_val(o, length);
+    put_val(o, v);
+    end_line(o);
+    let outside: i64 = length < 0 || length > 5;
+    let refused: i64 = v == 0;
+    return range_count(c, outside, refused);
+}
+
+// M line of case 0..5: (s, e, k) = (-1,0,0) (8192,0,0) (0,-1,0) (0,27,0) (0,0,-1) (0,0,24). In range:
+// s 0..8191, e 0..26, k 0..23.
+fn range_model(o: i64, c: i64, case: i64) -> i64 {
+    let mut s: i64 = 0;
+    let mut e: i64 = 0;
+    let mut k: i64 = 0;
+    if case == 0 {
+        s = 0 - 1;
+    }
+    if case == 1 {
+        s = 8192;
+    }
+    if case == 2 {
+        e = 0 - 1;
+    }
+    if case == 3 {
+        e = 27;
+    }
+    if case == 4 {
+        k = 0 - 1;
+    }
+    if case == 5 {
+        k = 24;
+    }
+    let v: i64 = model_step(s, e, k);
+    put_tag(o, 77);
+    put_val(o, s);
+    put_val(o, e);
+    put_val(o, k);
+    put_val(o, v);
+    end_line(o);
+    let outside: i64 = s < 0 || s > 8191 || e < 0 || e > 26 || k < 0 || k > 23;
+    let refused: i64 = v == 0 - 1;
+    return range_count(c, outside, refused);
+}
+
+// T line: calls out of range, calls refused. Exit 0 only when they are equal and no call in range was refused.
+pub fn mode_range() -> i64 {
+    let o: i64 = new_writer();
+    let c: i64 = __mind_alloc(8 * 3);
+    st(c, 0, 0);
+    st(c, 1, 0);
+    st(c, 2, 0);
+    range_fold(o, c);
+    range_word(o, c, 0 - 1);
+    range_word(o, c, 6);
+    let mut case: i64 = 0;
+    while case < 6 {
+        range_model(o, c, case);
+        case = case + 1;
+    }
+    put_tag(o, 84);
+    put_val(o, ld(c, 0));
+    put_val(o, ld(c, 1));
+    end_line(o);
+    flush(o);
+    if ld(c, 0) != ld(c, 1) || ld(c, 2) != 0 {
+        return 1;
+    }
+    return 0;
+}
+
 pub fn mode_selfcheck() -> i64 {
     return run_reference_checks();
 }
@@ -146,6 +258,9 @@ pub fn run_mode(argc: i64) -> i64 {
     if argc == 2 {
         if w == word_selfcheck() {
             return mode_selfcheck();
+        }
+        if w == word_range() {
+            return mode_range();
         }
         return 2;
     }
