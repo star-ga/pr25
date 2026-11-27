@@ -13,7 +13,6 @@ N end_finish 2 3 * * 0 Paper-2.2
 N end_protect 1,2 5 * * 0 Paper-3.1
 N end_discard 1 6 * * 0 PR-10
 V H1 0,2 1 * 1 - Paper-3.1
-V H1 1 1 !nine 1 - Paper-4.2
 V H2 0,1 2 * 1 - Paper-3.1
 V H2 2 2 !nine 1 - Paper-4.2
 V H3 * 4 * 1 - PR-10
