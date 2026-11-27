@@ -1,0 +1,13 @@
+# Committed red pairs of the token difference, run by G13 before the links: <a> <b> <list> <expected>,
+# paths below mind_reference/. Each pair gives the difference text of <expected>, never an equal result.
+gate/fixtures/tokendiff/link1_extra_token/a.mind src/pr25_reference.mind gate/fixtures/tokendiff/link1_changes.txt gate/fixtures/tokendiff/link1_extra_token/expected.txt
+src/pr25_reference.mind gate/fixtures/tokendiff/link2_extra_token/b.mind expected/port_declared_changes.txt gate/fixtures/tokendiff/link2_extra_token/expected.txt
+gate/fixtures/tokendiff/count_differs/a.mind gate/fixtures/tokendiff/count_differs/b.mind gate/fixtures/tokendiff/count_differs/changes.txt gate/fixtures/tokendiff/count_differs/expected.txt
+gate/fixtures/tokendiff/empty_operand/a.mind gate/fixtures/tokendiff/empty_operand/b.mind gate/fixtures/tokendiff/empty_operand/changes.txt gate/fixtures/tokendiff/empty_operand/expected.txt
+gate/fixtures/tokendiff/end_extra_a/a.mind gate/fixtures/tokendiff/end_extra_a/b.mind gate/fixtures/tokendiff/end_extra_a/changes.txt gate/fixtures/tokendiff/end_extra_a/expected.txt
+gate/fixtures/tokendiff/end_extra_b/a.mind gate/fixtures/tokendiff/end_extra_b/b.mind gate/fixtures/tokendiff/end_extra_b/changes.txt gate/fixtures/tokendiff/end_extra_b/expected.txt
+gate/fixtures/tokendiff/list_one_sided_operand/a.mind gate/fixtures/tokendiff/list_one_sided_operand/b.mind gate/fixtures/tokendiff/list_one_sided_operand/changes.txt gate/fixtures/tokendiff/list_one_sided_operand/expected.txt
+gate/fixtures/tokendiff/list_r_tag/a.mind gate/fixtures/tokendiff/list_r_tag/b.mind gate/fixtures/tokendiff/list_r_tag/changes.txt gate/fixtures/tokendiff/list_r_tag/expected.txt
+gate/fixtures/tokendiff/list_short_rule/a.mind gate/fixtures/tokendiff/list_short_rule/b.mind gate/fixtures/tokendiff/list_short_rule/changes.txt gate/fixtures/tokendiff/list_short_rule/expected.txt
+gate/fixtures/tokendiff/operand_differs/a.mind gate/fixtures/tokendiff/operand_differs/b.mind gate/fixtures/tokendiff/operand_differs/changes.txt gate/fixtures/tokendiff/operand_differs/expected.txt
+gate/fixtures/tokendiff/side_a_differs/a.mind gate/fixtures/tokendiff/side_a_differs/b.mind gate/fixtures/tokendiff/side_a_differs/changes.txt gate/fixtures/tokendiff/side_a_differs/expected.txt

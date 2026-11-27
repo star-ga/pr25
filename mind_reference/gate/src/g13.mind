@@ -1,0 +1,502 @@
+// Gate G13: the source chain AS_RECEIVED -> v0.4 reference -> port snapshot -> model.
+// Native backend, i64 only. Paths below are below mind_reference/.
+// Red controls first: each line "<a> <b> <list> <expected>" of gate/fixtures/tokendiff/PAIRS.txt
+// of the repository gives the difference text of <expected>, and that text is not an equal
+// result: the token difference refuses each committed red pair, among them one extra token in a
+// copy of a link 1 source and one in a copy of a link 2 source.
+// Link 1 (repository): src/pr25_reference_AS_RECEIVED.mind and src/pr25_reference.mind are equal
+// under gate/fixtures/tokendiff/link1_changes.txt, and that list declares only the spelling true
+// as 1 and false as 0 (the W0(e) program makes these equal before it compares) and the insertion
+// of { and of }, each used 8 times. This is the W0(e) verdict: tokens added { and } (8 each),
+// tokens removed none, a formatting-only change.
+// Link 2 (repository): src/pr25_reference.mind and expected/port_snapshot.mind are equal under
+// expected/port_declared_changes.txt.
+// Copy: v04port/src/model.mind of the root has the SHA-256 of expected/port_snapshot.mind of the
+// repository.
+// Link 3 (root): the projects v04port and model of PROJECTS.txt are built (mindc build --backend
+// native); `table K` (K 0..15) of both gives the same bytes (the first differing line is printed
+// as its record s, e); `selfcheck` of both exits 0 with the same lines; v04port `fold` gives the
+// F lines of model `range`, and both exit 0. Logs: g13_<project index>_<what> in target/.
+import io;
+import run;
+import tok;
+import tokendiff;
+
+fn g13_w(c0: i64, c1: i64, c2: i64, c3: i64, c4: i64, c5: i64, c6: i64, c7: i64) -> i64 {
+    return io_add8(io_new(48), c0, c1, c2, c3, c4, c5, c6, c7);
+}
+
+fn g13_dec(v: i64) -> i64 {
+    return io_out(io_adddec(io_new(24), v));
+}
+
+// "<w>.txt"
+fn g13_txt(w: i64) -> i64 {
+    return io_add8(w, 46, 116, 120, 116, 0, 0, 0, 0);
+}
+
+// "mind_reference/<rel>"
+fn g13_mr(rel: i64) -> i64 {
+    return io_addz(run_add_mr(io_new(io_len(rel) + 16)), rel);
+}
+
+// The tokens of mind_reference/<rel> of the folder dirfd, or 0 (a FAIL line printed).
+fn g13_src(dirfd: i64, rel: i64) -> i64 {
+    let b: i64 = io_read(dirfd, g13_mr(rel));
+    if b == 0 {
+        print("  FAIL  cannot read mind_reference/");
+        io_line(rel);
+        return 0;
+    }
+    return tok_scan(io_blob_addr(b), io_blob_len(b));
+}
+
+// The token difference of three files of the repository, or 0.
+fn g13_diff(ctx: i64, ra: i64, rb: i64, rl: i64) -> i64 {
+    let r: i64 = run_ctx_repo(ctx);
+    let sa: i64 = g13_src(r, ra);
+    let sb: i64 = g13_src(r, rb);
+    let sl: i64 = g13_src(r, rl);
+    if sa == 0 || sb == 0 || sl == 0 {
+        return 0;
+    }
+    return td_diff(sa, sb, td_rules(sl));
+}
+
+// Print a text handle of tokendiff (slot 0 bytes, slot 1 length) on one line, line feeds as |.
+fn g13_say(t: i64) -> i64 {
+    let a: i64 = tok_get(t, 0);
+    let mut i: i64 = 0;
+    while i < tok_get(t, 1) {
+        let mut c: i64 = __mind_load_i8(a + i);
+        if c == 10 {
+            c = 124;
+        }
+        let one: i64 = io_zalloc(8);
+        __mind_store_i8(one, c);
+        io_outn(one, 1);
+        i = i + 1;
+    }
+    return 0;
+}
+
+// Field k (0..3) of the space-separated line of n bytes at a, or 0 when absent.
+fn g13_field(a: i64, n: i64, k: i64) -> i64 {
+    let mut i: i64 = 0;
+    let mut f: i64 = 0;
+    while i < n {
+        let mut e: i64 = i;
+        while e < n && io_byte(a, e) != 32 {
+            e = e + 1;
+        }
+        if f == k && e > i {
+            return io_addn(io_new(e - i + 8), a + i, e - i);
+        }
+        f = f + 1;
+        i = e + 1;
+    }
+    return 0;
+}
+
+// One red control line; 0 when the pair gives its expected text and is not equal, else 1.
+fn g13_control(ctx: i64, a: i64, n: i64) -> i64 {
+    let pa: i64 = g13_field(a, n, 0);
+    let pb: i64 = g13_field(a, n, 1);
+    let pl: i64 = g13_field(a, n, 2);
+    let px: i64 = g13_field(a, n, 3);
+    if pa == 0 || pb == 0 || pl == 0 || px == 0 || g13_field(a, n, 4) != 0 {
+        print("  FAIL  tokendiff/PAIRS.txt: a line is not <a> <b> <list> <expected>\n");
+        return 1;
+    }
+    let res: i64 = g13_diff(ctx, pa, pb, pl);
+    let bx: i64 = io_read(run_ctx_repo(ctx), g13_mr(px));
+    if res == 0 || bx == 0 {
+        print("  FAIL  red control: cannot read a file of the line of ");
+        io_line(px);
+        return 1;
+    }
+    let t: i64 = td_text(res);
+    if td_status(res) != 1 && io_first_diff(tok_get(t, 0), tok_get(t, 1), io_blob_addr(bx), io_blob_len(bx)) < 0 {
+        return 0;
+    }
+    print("  FAIL  red control ");
+    io_out(px);
+    print(": got ");
+    g13_say(t);
+    print("\n");
+    return 1;
+}
+
+// The red controls of gate/fixtures/tokendiff/PAIRS.txt of the repository.
+fn g13_controls(ctx: i64) -> i64 {
+    // "gate/fixtures/tokendiff/PAIRS.txt"
+    let rel: i64 = g13_w(103, 97, 116, 101, 47, 102, 105, 120);
+    io_add8(rel, 116, 117, 114, 101, 115, 47, 116, 111);
+    io_add8(rel, 107, 101, 110, 100, 105, 102, 102, 47);
+    io_add8(rel, 80, 65, 73, 82, 83, 46, 116, 120);
+    io_add8(rel, 116, 0, 0, 0, 0, 0, 0, 0);
+    let b: i64 = io_read(run_ctx_repo(ctx), g13_mr(rel));
+    if b == 0 {
+        print("  FAIL  cannot read mind_reference/gate/fixtures/tokendiff/PAIRS.txt\n");
+        return 1;
+    }
+    let a: i64 = io_blob_addr(b);
+    let n: i64 = io_blob_len(b);
+    let mut bad: i64 = 0;
+    let mut cnt: i64 = 0;
+    let mut i: i64 = 0;
+    while i < n {
+        let mut e: i64 = i;
+        while e < n && io_byte(a, e) != 10 {
+            e = e + 1;
+        }
+        if e > i && io_byte(a, i) != 35 {
+            bad = bad + g13_control(ctx, a + i, e - i);
+            cnt = cnt + 1;
+        }
+        i = e + 1;
+    }
+    if cnt == 0 {
+        print("  FAIL  tokendiff/PAIRS.txt holds no pair\n");
+        return 1;
+    }
+    if bad == 0 {
+        print("  PASS  red controls: the token difference refuses the ");
+        g13_dec(cnt);
+        print(" committed pairs of gate/fixtures/tokendiff/PAIRS.txt with their expected text\n");
+    }
+    return bad;
+}
+
+// 1 when token i of src is the word w.
+fn g13_tok_is(src: i64, i: i64, w: i64) -> i64 {
+    let n: i64 = io_len(w);
+    if tok_in(src, i) == 0 || tok_len(src, i) != n {
+        return 0;
+    }
+    let mut k: i64 = 0;
+    while k < n {
+        if tok_byte(src, i, k) != io_byte(w, k) {
+            return 0;
+        }
+        k = k + 1;
+    }
+    return 1;
+}
+
+// Rule k of the link 1 list: 1 a spelling rule (true as 1, false as 0), 2 the insertion of {,
+// 3 the insertion of }, 0 any other rule.
+fn g13_rule_kind(rules: i64, k: i64) -> i64 {
+    let ls: i64 = tok_get(rules, 2);
+    let a: i64 = td_rule(rules, k, 1);
+    let b: i64 = td_rule(rules, k, 2);
+    let ta: i64 = td_rule(rules, k, 3);
+    let tb: i64 = td_rule(rules, k, 4);
+    if a == 1 && b == 1 {
+        if g13_tok_is(ls, ta, g13_w(116, 114, 117, 101, 0, 0, 0, 0)) == 1 && g13_tok_is(ls, tb, g13_w(49, 0, 0, 0, 0, 0, 0, 0)) == 1 {
+            return 1;
+        }
+        if g13_tok_is(ls, ta, g13_w(102, 97, 108, 115, 101, 0, 0, 0)) == 1 && g13_tok_is(ls, tb, g13_w(48, 0, 0, 0, 0, 0, 0, 0)) == 1 {
+            return 1;
+        }
+        return 0;
+    }
+    if a == 0 && b == 1 && tok_is1(ls, tb, 123) == 1 {
+        return 2;
+    }
+    if a == 0 && b == 1 && tok_is1(ls, tb, 125) == 1 {
+        return 3;
+    }
+    return 0;
+}
+
+// The W0(e) verdict of link 1 from its rules and uses; 0 when it holds, else 1.
+fn g13_verdict(res: i64) -> i64 {
+    let rules: i64 = tok_get(res, 3);
+    let mut open: i64 = 0;
+    let mut close: i64 = 0;
+    let mut other: i64 = 0;
+    let mut k: i64 = 0;
+    while k < td_rule_count(rules) {
+        let kind: i64 = g13_rule_kind(rules, k);
+        if kind == 0 {
+            other = other + 1;
+        }
+        if kind == 2 {
+            open = open + td_uses(res, k);
+        }
+        if kind == 3 {
+            close = close + td_uses(res, k);
+        }
+        k = k + 1;
+    }
+    if other == 0 && open == 8 && close == 8 {
+        print("  PASS  link 1: AS_RECEIVED -> src/pr25_reference.mind adds { 8 times and } 8 times, removes no token (spelling true/false as 1/0 aside): the W0(e) verdict, formatting-only change\n");
+        return 0;
+    }
+    print("  FAIL  link 1: not the W0(e) verdict: { added ");
+    g13_dec(open);
+    print(" times, } added ");
+    g13_dec(close);
+    print(" times, ");
+    g13_dec(other);
+    print(" other rules\n");
+    return 1;
+}
+
+// Links 1 and 2 on the repository files; returns the refusal count.
+fn g13_links12(ctx: i64) -> i64 {
+    let mut bad: i64 = 0;
+    // "src/pr25_reference_AS_RECEIVED.mind", "src/pr25_reference.mind"
+    let rsrc: i64 = io_add8(g13_w(115, 114, 99, 47, 112, 114, 50, 53), 95, 114, 101, 102, 101, 114, 101, 110);
+    io_add8(rsrc, 99, 101, 0, 0, 0, 0, 0, 0);
+    let asr: i64 = io_add8(io_addz(io_new(48), rsrc), 95, 65, 83, 95, 82, 69, 67, 69);
+    io_add8(asr, 73, 86, 69, 68, 46, 109, 105, 110);
+    io_add8(asr, 100, 0, 0, 0, 0, 0, 0, 0);
+    io_add8(rsrc, 46, 109, 105, 110, 100, 0, 0, 0);
+    // "gate/fixtures/tokendiff/link1_changes.txt"
+    let l1: i64 = io_add8(io_new(48), 103, 97, 116, 101, 47, 102, 105, 120);
+    io_add8(l1, 116, 117, 114, 101, 115, 47, 116, 111);
+    io_add8(l1, 107, 101, 110, 100, 105, 102, 102, 47);
+    io_add8(l1, 108, 105, 110, 107, 49, 95, 99, 104);
+    io_add8(l1, 97, 110, 103, 101, 115, 46, 116, 120);
+    io_add8(l1, 116, 0, 0, 0, 0, 0, 0, 0);
+    let r1: i64 = g13_diff(ctx, asr, rsrc, l1);
+    if r1 == 0 || td_status(r1) != 1 {
+        print("  FAIL  link 1: AS_RECEIVED and src/pr25_reference.mind differ beyond link1_changes.txt");
+        if r1 != 0 {
+            print(": ");
+            g13_say(td_text(r1))
+        }
+        print("\n");
+        bad = bad + 1;
+    } else {
+        bad = bad + g13_verdict(r1);
+    }
+    let r2: i64 = g13_diff(ctx, rsrc, g13_snap(), g13_declared());
+    if r2 != 0 && td_status(r2) == 1 {
+        print("  PASS  link 2: src/pr25_reference.mind -> expected/port_snapshot.mind differs only by expected/port_declared_changes.txt: ");
+    } else {
+        print("  FAIL  link 2: src/pr25_reference.mind -> expected/port_snapshot.mind is not equal under expected/port_declared_changes.txt");
+        bad = bad + 1;
+        if r2 == 0 {
+            print("\n");
+            return bad;
+        }
+        print(": ");
+    }
+    g13_say(td_text(r2));
+    print("\n");
+    return bad;
+}
+
+// "expected/port_snapshot.mind"
+fn g13_snap() -> i64 {
+    let s: i64 = io_add8(g13_w(101, 120, 112, 101, 99, 116, 101, 100), 47, 112, 111, 114, 116, 95, 115, 110);
+    return io_add8(io_add8(s, 97, 112, 115, 104, 111, 116, 46, 109), 105, 110, 100, 0, 0, 0, 0, 0);
+}
+
+// "expected/port_declared_changes.txt"
+fn g13_declared() -> i64 {
+    let s: i64 = io_add8(g13_w(101, 120, 112, 101, 99, 116, 101, 100), 47, 112, 111, 114, 116, 95, 100, 101);
+    io_add8(s, 99, 108, 97, 114, 101, 100, 95, 99);
+    return io_add8(io_add8(s, 104, 97, 110, 103, 101, 115, 46, 116), 120, 116, 0, 0, 0, 0, 0, 0);
+}
+
+// The SHA-256 of v04port/src/model.mind of the root equals that of the snapshot of the repository.
+fn g13_copy(ctx: i64) -> i64 {
+    // "v04port/src/model.mind"
+    let p: i64 = io_add8(g13_w(118, 48, 52, 112, 111, 114, 116, 47), 115, 114, 99, 47, 109, 111, 100, 101);
+    io_add8(p, 108, 46, 109, 105, 110, 100, 0, 0);
+    let h1: i64 = io_new(64);
+    let h2: i64 = io_new(64);
+    if io_sha_file(run_ctx_root(ctx), g13_mr(p), h1) != 0 || io_sha_file(run_ctx_repo(ctx), g13_mr(g13_snap()), h2) != 0 {
+        print("  FAIL  cannot read mind_reference/v04port/src/model.mind or the snapshot\n");
+        return 1;
+    }
+    if io_eq(h1, h2) == 1 {
+        print("  PASS  mind_reference/v04port/src/model.mind has the sha256 of expected/port_snapshot.mind: ");
+        io_line(h1);
+        return 0;
+    }
+    print("  FAIL  mind_reference/v04port/src/model.mind (sha256 ");
+    io_out(h1);
+    print(") is not the snapshot (sha256 ");
+    io_out(h2);
+    print(")\n");
+    return 1;
+}
+
+// Index of the project dir in PROJECTS.txt of the root, or -1.
+fn g13_find(ctx: i64, dir: i64) -> i64 {
+    let mut i: i64 = 0;
+    while i < run_ctx_nproj(ctx) {
+        if io_eq(run_proj_dir(run_ctx_proj(ctx, i)), dir) == 1 {
+            return i;
+        }
+        i = i + 1;
+    }
+    print("  FAIL  PROJECTS.txt of the root names no project ");
+    io_line(dir);
+    return 0 - 1;
+}
+
+// "g13_<i>_<what>" of the output folder.
+fn g13_log(i: i64, what: i64) -> i64 {
+    let s: i64 = io_adddec(g13_w(103, 49, 51, 95, 0, 0, 0, 0), i);
+    io_add8(s, 95, 0, 0, 0, 0, 0, 0, 0);
+    return io_addz(s, what);
+}
+
+// Run the ELF of project i with up to two arguments; output into g13_<i>_<what>.
+fn g13_run(ctx: i64, i: i64, a1: i64, a2: i64, what: i64) -> i64 {
+    let p: i64 = run_ctx_proj(ctx, i);
+    let e: i64 = run_proj_elf(p);
+    return run_spawn(ctx, e, run_argv(e, a1, a2, 0, 0, 0), run_proj_fd(p), g13_log(i, what));
+}
+
+// mindc build --backend native in project i; 0 when it exits 0.
+fn g13_build(ctx: i64, i: i64) -> i64 {
+    let m: i64 = run_ctx_mindc(ctx);
+    let av: i64 = run_argv(m, g13_w(98, 117, 105, 108, 100, 0, 0, 0), io_add8(g13_w(45, 45, 98, 97, 99, 107, 101, 110), 100, 0, 0, 0, 0, 0, 0, 0), g13_w(110, 97, 116, 105, 118, 101, 0, 0), 0, 0);
+    let rc: i64 = run_spawn(ctx, m, av, run_proj_fd(run_ctx_proj(ctx, i)), g13_log(i, g13_txt(g13_w(98, 117, 105, 108, 100, 0, 0, 0))));
+    if rc == 0 {
+        return 0;
+    }
+    print("  FAIL  link 3: mindc build --backend native of ");
+    io_out(run_proj_dir(run_ctx_proj(ctx, i)));
+    print(" exits ");
+    g13_dec(rc);
+    print("\n");
+    return 1;
+}
+
+// Table K of both projects; 0 when the same bytes, else 1 with the first record that differs.
+fn g13_table(ctx: i64, im: i64, ip: i64, k: i64) -> i64 {
+    let tw: i64 = g13_w(116, 97, 98, 108, 101, 0, 0, 0);
+    let kw: i64 = io_adddec(io_new(24), k);
+    let what: i64 = g13_txt(g13_w(116, 97, 98, 108, 101, 0, 0, 0));
+    let rm: i64 = g13_run(ctx, im, tw, kw, what);
+    let rp: i64 = g13_run(ctx, ip, tw, kw, what);
+    let od: i64 = run_ctx_out(ctx);
+    let line: i64 = io_cmp_text(od, g13_log(ip, what), od, g13_log(im, what));
+    if rm == 0 && rp == 0 && line == 0 {
+        return 0;
+    }
+    print("  FAIL  link 3: table ");
+    g13_dec(k);
+    print(": exit v04port ");
+    g13_dec(rp);
+    print(", model ");
+    g13_dec(rm);
+    if line > 0 {
+        print("; first record that differs: line ");
+        g13_dec(line);
+        print(" = model_step(s ");
+        g13_dec((line - 1) / 27);
+        print(", e ");
+        g13_dec((line - 1) % 27);
+        print(", K ");
+        g13_dec(k);
+        print(") (< v04port, > model)");
+    }
+    print("\n");
+    return 1;
+}
+
+// v04port fold equals the F lines at the start of model range; both exit 0.
+fn g13_fold(ctx: i64, im: i64, ip: i64) -> i64 {
+    let rm: i64 = g13_run(ctx, im, g13_w(114, 97, 110, 103, 101, 0, 0, 0), 0, g13_txt(g13_w(114, 97, 110, 103, 101, 0, 0, 0)));
+    let rp: i64 = g13_run(ctx, ip, g13_w(102, 111, 108, 100, 0, 0, 0, 0), 0, g13_txt(g13_w(102, 111, 108, 100, 0, 0, 0, 0)));
+    let bm: i64 = io_read(run_ctx_out(ctx), g13_log(im, g13_txt(g13_w(114, 97, 110, 103, 101, 0, 0, 0))));
+    let bp: i64 = io_read(run_ctx_out(ctx), g13_log(ip, g13_txt(g13_w(102, 111, 108, 100, 0, 0, 0, 0))));
+    if bm == 0 || bp == 0 {
+        print("  FAIL  link 3: no fold or range output\n");
+        return 1;
+    }
+    let a: i64 = io_blob_addr(bm);
+    let n: i64 = io_blob_len(bm);
+    let mut f: i64 = 0;
+    let mut lines: i64 = 0;
+    while f < n && io_byte(a, f) == 70 {
+        while f < n && io_byte(a, f) != 10 {
+            f = f + 1;
+        }
+        f = f + 1;
+        lines = lines + 1;
+    }
+    let d: i64 = io_first_diff(io_blob_addr(bp), io_blob_len(bp), a, f);
+    if rm == 0 && rp == 0 && d < 0 && lines > 0 {
+        print("  PASS  link 3: v04port fold = the ");
+        g13_dec(lines);
+        print(" F lines of model range (fold_step for acc -2..9, letter -2..13)\n");
+        return 0;
+    }
+    print("  FAIL  link 3: fold: exit v04port ");
+    g13_dec(rp);
+    print(", model range ");
+    g13_dec(rm);
+    if d >= 0 {
+        print("; first F line that differs: ");
+        g13_dec(io_line_no(a, d))
+    }
+    print("\n");
+    return 1;
+}
+
+// selfcheck of both projects: exit 0, the same lines.
+fn g13_selfcheck(ctx: i64, im: i64, ip: i64) -> i64 {
+    let sw: i64 = io_add8(g13_w(115, 101, 108, 102, 99, 104, 101, 99), 107, 0, 0, 0, 0, 0, 0, 0);
+    let what: i64 = io_add8(g13_w(115, 101, 108, 102, 99, 104, 101, 99), 107, 46, 116, 120, 116, 0, 0, 0);
+    let rm: i64 = g13_run(ctx, im, sw, 0, what);
+    let rp: i64 = g13_run(ctx, ip, sw, 0, what);
+    let od: i64 = run_ctx_out(ctx);
+    let line: i64 = io_cmp_text(od, g13_log(ip, what), od, g13_log(im, what));
+    if rm == 0 && rp == 0 && line == 0 {
+        print("  PASS  link 3: selfcheck of v04port and model: exit 0, the same 5 lines\n");
+        return 0;
+    }
+    print("  FAIL  link 3: selfcheck: exit v04port ");
+    g13_dec(rp);
+    print(", model ");
+    g13_dec(rm);
+    print(", first line that differs ");
+    g13_dec(line);
+    print("\n");
+    return 1;
+}
+
+// Link 3 on the projects of the root; returns the refusal count.
+fn g13_link3(ctx: i64) -> i64 {
+    let im: i64 = g13_find(ctx, g13_w(109, 111, 100, 101, 108, 0, 0, 0));
+    let ip: i64 = g13_find(ctx, g13_w(118, 48, 52, 112, 111, 114, 116, 0));
+    if im < 0 || ip < 0 {
+        return 1;
+    }
+    if g13_build(ctx, im) + g13_build(ctx, ip) != 0 {
+        return 1;
+    }
+    let mut bad: i64 = 0;
+    let mut k: i64 = 0;
+    while k < 16 {
+        bad = bad + g13_table(ctx, im, ip, k);
+        k = k + 1;
+    }
+    if bad == 0 {
+        print("  PASS  link 3: table K of v04port = table K of model for K 0..15 (16 x 221184 records)\n");
+    }
+    bad = bad + g13_fold(ctx, im, ip);
+    return bad + g13_selfcheck(ctx, im, ip);
+}
+
+// G13: red controls, links 1 and 2, the v04port copy, link 3.
+pub fn g13_g13_run(ctx: i64) -> i64 {
+    let mut bad: i64 = g13_controls(ctx);
+    bad = bad + g13_links12(ctx);
+    bad = bad + g13_copy(ctx);
+    bad = bad + g13_link3(ctx);
+    if bad == 0 {
+        return 1;
+    }
+    return 0;
+}
