@@ -1,0 +1,424 @@
+// rules: read the rule rows of a rules folder at run time, in the row language of
+// spec/rules/FORMAT.txt. Native backend, i64 only. No rule is held in this code: every
+// row comes from base.tbl and from the change lines of vKK.tbl.
+// Row record slots: 0 id (byte string), 1 event set (27 bytes, 1 = in the set), 2 permit
+// guard (4 bytes), 3 condition kind (0 none, 1 N<m>, 2 !N<m>), 4 condition mask,
+// 5 binding guard (-1 any, else 0 or 1), 6 permit effect (-1 '=', else 0..3), 7 binding
+// effect (-1 '=', else 0 or 1), 8 output kind (0 a code, 1 P<m>), 9 output code or mask,
+// 10 source (byte string).
+// Rule set: slot 0 the row count, slots 1..64 the row records in file order.
+import io;
+
+// The decimal a[0..n) when it lies in lo..hi (digits only, no leading zero); else -9.
+pub fn rl_dec(a: i64, n: i64, lo: i64, hi: i64) -> i64 {
+    if n < 1 || n > 6 {
+        return 0 - 9;
+    }
+    if n > 1 && io_byte(a, 0) == 48 {
+        return 0 - 9;
+    }
+    let mut v: i64 = 0;
+    let mut i: i64 = 0;
+    while i < n {
+        let c: i64 = io_byte(a, i);
+        if c < 48 || c > 57 {
+            return 0 - 9;
+        }
+        v = 10 * v + c - 48;
+        i = i + 1;
+    }
+    if v < lo || v > hi {
+        return 0 - 9;
+    }
+    return v;
+}
+
+// Split a[0..n) at single spaces into f (slot 0 the count, then start and length of
+// each field). The count, or 0 for a leading, trailing or double space or over 12 fields.
+fn rl_split(a: i64, n: i64, f: i64) -> i64 {
+    if n == 0 {
+        return 0;
+    }
+    let mut k: i64 = 0;
+    let mut st: i64 = 0;
+    let mut i: i64 = 0;
+    while i <= n {
+        let mut cut: i64 = 0;
+        if i == n {
+            cut = 1;
+        } else {
+            if io_byte(a, i) == 32 {
+                cut = 1;
+            }
+        }
+        if cut == 1 {
+            if i == st || k >= 12 {
+                return 0;
+            }
+            io_st(f, 1 + 2 * k, st);
+            io_st(f, 2 + 2 * k, i - st);
+            k = k + 1;
+            st = i + 1;
+        }
+        i = i + 1;
+    }
+    io_st(f, 0, k);
+    return k;
+}
+
+fn rl_fa(a: i64, f: i64, j: i64) -> i64 {
+    return a + io_ld(f, 1 + 2 * j);
+}
+
+fn rl_fn(f: i64, j: i64) -> i64 {
+    return io_ld(f, 2 + 2 * j);
+}
+
+// '*' (every code 0..hi) or a strictly ascending comma list of codes 0..hi, written into
+// t (1 = in the set). 1 when good, 0 when not.
+fn rl_list(a: i64, n: i64, hi: i64, t: i64) -> i64 {
+    if n == 1 && io_byte(a, 0) == 42 {
+        let mut j: i64 = 0;
+        while j <= hi {
+            __mind_store_i8(t + j, 1);
+            j = j + 1;
+        }
+        return 1;
+    }
+    let mut prev: i64 = 0 - 1;
+    let mut st: i64 = 0;
+    let mut i: i64 = 0;
+    while i <= n {
+        let mut cut: i64 = 0;
+        if i == n {
+            cut = 1;
+        } else {
+            if io_byte(a, i) == 44 {
+                cut = 1;
+            }
+        }
+        if cut == 1 {
+            let v: i64 = rl_dec(a + st, i - st, 0, hi);
+            if v <= prev {
+                return 0;
+            }
+            __mind_store_i8(t + v, 1);
+            prev = v;
+            st = i + 1;
+        }
+        i = i + 1;
+    }
+    return 1;
+}
+
+// c (one byte) gives -1; else the decimal in 0..hi; -9 when neither.
+fn rl_opt(a: i64, n: i64, c: i64, hi: i64) -> i64 {
+    if n == 1 && io_byte(a, 0) == c {
+        return 0 - 1;
+    }
+    return rl_dec(a, n, 0, hi);
+}
+
+// The mask of "<letter><m>" with m in 1..1023 at a + p; -9 when the form is wrong.
+fn rl_mask(a: i64, n: i64, p: i64, letter: i64) -> i64 {
+    if n < p + 2 || io_byte(a, p) != letter {
+        return 0 - 9;
+    }
+    return rl_dec(a + p + 1, n - p - 1, 1, 1023);
+}
+
+// Condition guard into r slots 3 and 4: '*', N<m> or !N<m>. 1 when good.
+fn rl_cond(a: i64, n: i64, r: i64) -> i64 {
+    if n == 1 && io_byte(a, 0) == 42 {
+        return 1;
+    }
+    let mut kind: i64 = 1;
+    let mut p: i64 = 0;
+    if io_byte(a, 0) == 33 {
+        kind = 2;
+        p = 1;
+    }
+    let m: i64 = rl_mask(a, n, p, 78);
+    if m < 0 {
+        return 0;
+    }
+    io_st(r, 3, kind);
+    io_st(r, 4, m);
+    return 1;
+}
+
+// Output into r slots 8 and 9: a code 0..3 or P<m>. 1 when good.
+fn rl_out(a: i64, n: i64, r: i64) -> i64 {
+    let v: i64 = rl_dec(a, n, 0, 3);
+    if v >= 0 {
+        io_st(r, 9, v);
+        return 1;
+    }
+    let m: i64 = rl_mask(a, n, 0, 80);
+    if m < 0 {
+        return 0;
+    }
+    io_st(r, 8, 1);
+    io_st(r, 9, m);
+    return 1;
+}
+
+// An id: a lowercase letter, then lowercase letters or digits (at most 32 bytes).
+fn rl_id_ok(a: i64, n: i64) -> i64 {
+    if n < 1 || n > 32 || io_byte(a, 0) < 97 || io_byte(a, 0) > 122 {
+        return 0;
+    }
+    let mut i: i64 = 1;
+    while i < n {
+        let c: i64 = io_byte(a, i);
+        if (c < 97 || c > 122) && (c < 48 || c > 57) {
+            return 0;
+        }
+        i = i + 1;
+    }
+    return 1;
+}
+
+// A source: P141, R<a> or R<a>-<b> with 1 <= a < b.
+fn rl_src_ok(a: i64, n: i64) -> i64 {
+    if n == 4 && io_byte(a, 0) == 80 && io_byte(a, 1) == 49 && io_byte(a, 2) == 52 && io_byte(a, 3) == 49 {
+        return 1;
+    }
+    if n < 2 || io_byte(a, 0) != 82 {
+        return 0;
+    }
+    let mut d: i64 = 1;
+    while d < n && io_byte(a, d) != 45 {
+        d = d + 1;
+    }
+    let x: i64 = rl_dec(a + 1, d - 1, 1, 999999);
+    if d == n {
+        return 1 - rl_neg(x);
+    }
+    let y: i64 = rl_dec(a + d + 1, n - d - 1, 1, 999999);
+    if x < 1 || y <= x {
+        return 0;
+    }
+    return 1;
+}
+
+fn rl_neg(v: i64) -> i64 {
+    if v < 0 {
+        return 1;
+    }
+    return 0;
+}
+
+// A new byte string of a[0..n).
+fn rl_copy(a: i64, n: i64) -> i64 {
+    return io_addn(io_new(n), a, n);
+}
+
+// The guards and effects of a nine-field row (fields 1 to 7) into r. 1 when good.
+fn rl_guards(a: i64, f: i64, r: i64) -> i64 {
+    let ev: i64 = io_zalloc(32);
+    let pm: i64 = io_zalloc(8);
+    io_st(r, 1, ev);
+    io_st(r, 2, pm);
+    let mut ok: i64 = rl_list(rl_fa(a, f, 1), rl_fn(f, 1), 26, ev);
+    ok = ok * rl_list(rl_fa(a, f, 2), rl_fn(f, 2), 3, pm);
+    ok = ok * rl_cond(rl_fa(a, f, 3), rl_fn(f, 3), r);
+    io_st(r, 5, rl_opt(rl_fa(a, f, 4), rl_fn(f, 4), 42, 1));
+    io_st(r, 6, rl_opt(rl_fa(a, f, 5), rl_fn(f, 5), 61, 3));
+    io_st(r, 7, rl_opt(rl_fa(a, f, 6), rl_fn(f, 6), 61, 1));
+    if io_ld(r, 5) < 0 - 1 || io_ld(r, 6) < 0 - 1 || io_ld(r, 7) < 0 - 1 {
+        return 0;
+    }
+    return ok * rl_out(rl_fa(a, f, 7), rl_fn(f, 7), r);
+}
+
+// A row record from a[0..n) (nine fields), or 0 when the row breaks FORMAT.txt.
+fn rl_row(a: i64, n: i64) -> i64 {
+    let f: i64 = io_zalloc(8 * 32);
+    if rl_split(a, n, f) != 9 {
+        return 0;
+    }
+    if rl_id_ok(rl_fa(a, f, 0), rl_fn(f, 0)) == 0 || rl_src_ok(rl_fa(a, f, 8), rl_fn(f, 8)) == 0 {
+        return 0;
+    }
+    let r: i64 = io_zalloc(8 * 12);
+    io_st(r, 0, rl_copy(rl_fa(a, f, 0), rl_fn(f, 0)));
+    io_st(r, 10, rl_copy(rl_fa(a, f, 8), rl_fn(f, 8)));
+    if rl_guards(a, f, r) == 0 {
+        return 0;
+    }
+    return r;
+}
+
+// Index (1..count) of the row with this id in the rule set, or 0.
+pub fn rl_find(rs: i64, id: i64) -> i64 {
+    let mut i: i64 = 1;
+    while i <= io_ld(rs, 0) {
+        if io_eq(io_ld(io_ld(rs, i), 0), id) == 1 {
+            return i;
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+// Add a row after the last row; 0 when its id exists or the set is full.
+fn rl_add(rs: i64, r: i64) -> i64 {
+    let n: i64 = io_ld(rs, 0);
+    if n >= 64 || rl_find(rs, io_ld(r, 0)) != 0 {
+        return 0;
+    }
+    io_st(rs, n + 1, r);
+    io_st(rs, 0, n + 1);
+    return 1;
+}
+
+// Drop row i (1..count); the rows after it move up one place.
+fn rl_drop(rs: i64, i: i64) -> i64 {
+    let n: i64 = io_ld(rs, 0);
+    let mut j: i64 = i;
+    while j < n {
+        io_st(rs, j, io_ld(rs, j + 1));
+        j = j + 1;
+    }
+    io_st(rs, 0, n - 1);
+    return 1;
+}
+
+// A change line -<id> <source>: drop the row with that id. 1 when done.
+fn rl_minus(rs: i64, a: i64, n: i64) -> i64 {
+    let f: i64 = io_zalloc(8 * 32);
+    if rl_split(a, n, f) != 2 || rl_src_ok(rl_fa(a, f, 1), rl_fn(f, 1)) == 0 {
+        return 0;
+    }
+    let i: i64 = rl_find(rs, rl_copy(rl_fa(a, f, 0), rl_fn(f, 0)));
+    if i == 0 {
+        return 0;
+    }
+    return rl_drop(rs, i);
+}
+
+// One line that is not a comment: a row (mode 0) or a change line (mode 1). 1 when done.
+fn rl_apply(rs: i64, a: i64, n: i64, mode: i64) -> i64 {
+    if mode == 0 {
+        let r: i64 = rl_row(a, n);
+        if r == 0 {
+            return 0;
+        }
+        return rl_add(rs, r);
+    }
+    let op: i64 = io_byte(a, 0);
+    if op == 45 {
+        return rl_minus(rs, a + 1, n - 1);
+    }
+    if op != 43 && op != 61 {
+        return 0;
+    }
+    let r: i64 = rl_row(a + 1, n - 1);
+    if r == 0 {
+        return 0;
+    }
+    if op == 43 {
+        return rl_add(rs, r);
+    }
+    let i: i64 = rl_find(rs, io_ld(r, 0));
+    if i == 0 {
+        return 0;
+    }
+    io_st(rs, i, r);
+    return 1;
+}
+
+// 1 when every byte is a line feed or printable ASCII and the file ends with a line feed.
+fn rl_bytes_ok(a: i64, n: i64) -> i64 {
+    if n == 0 || io_byte(a, n - 1) != 10 {
+        return 0;
+    }
+    let mut i: i64 = 0;
+    while i < n {
+        let c: i64 = io_byte(a, i);
+        if c != 10 && (c < 32 || c > 126) {
+            return 0;
+        }
+        i = i + 1;
+    }
+    return 1;
+}
+
+// Print "spec: refused <name> line <n>" (line 0: the whole file) and give 0.
+fn rl_refuse(name: i64, ln: i64) -> i64 {
+    print("spec: refused ");
+    io_out(name);
+    print(" line ");
+    io_line(io_adddec(io_new(24), ln));
+    return 0;
+}
+
+// Read one rules file of the folder dfd into rs (mode 0 rows, 1 change lines). The file
+// holds one or more such lines. 1 when every line is good; else 0, with the line printed.
+fn rl_file(dfd: i64, name: i64, rs: i64, mode: i64) -> i64 {
+    let b: i64 = io_read(dfd, name);
+    if b == 0 {
+        return rl_refuse(name, 0);
+    }
+    let a: i64 = io_blob_addr(b);
+    let n: i64 = io_blob_len(b);
+    if rl_bytes_ok(a, n) == 0 {
+        return rl_refuse(name, 0);
+    }
+    let mut used: i64 = 0;
+    let mut i: i64 = 0;
+    let mut ln: i64 = 1;
+    while i < n {
+        let mut e: i64 = i;
+        while io_byte(a, e) != 10 {
+            e = e + 1;
+        }
+        if e == i {
+            return rl_refuse(name, ln);
+        }
+        if io_byte(a, i) != 35 {
+            if rl_apply(rs, a + i, e - i, mode) == 0 {
+                return rl_refuse(name, ln);
+            }
+            used = used + 1;
+        }
+        i = e + 1;
+        ln = ln + 1;
+    }
+    if used == 0 {
+        return rl_refuse(name, 0);
+    }
+    return 1;
+}
+
+// "vKK.tbl" for k 1..23.
+fn rl_vname(k: i64) -> i64 {
+    let s: i64 = io_new(16);
+    io_add8(s, 118, 48 + k / 10, 48 + k % 10, 46, 116, 98, 108, 0);
+    return s;
+}
+
+// The rule set of variant k (0..23) of the rules folder dir (a path), or 0 with the
+// reason printed: base.tbl, then the change lines of vKK.tbl.
+pub fn rl_load(dir: i64, k: i64) -> i64 {
+    let dfd: i64 = io_open_dir(0 - 100, dir);
+    if dfd < 0 {
+        print("spec: cannot open the rules folder ");
+        io_line(dir);
+        return 0;
+    }
+    let rs: i64 = io_zalloc(8 * 65);
+    let base: i64 = io_new(16);
+    // "base.tbl"
+    io_add8(base, 98, 97, 115, 101, 46, 116, 98, 108);
+    let mut ok: i64 = rl_file(dfd, base, rs, 0);
+    if ok == 1 && k > 0 {
+        ok = rl_file(dfd, rl_vname(k), rs, 1);
+    }
+    __mind_sys_close(dfd);
+    if ok == 0 {
+        return 0;
+    }
+    return rs;
+}

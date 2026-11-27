@@ -1,0 +1,108 @@
+// step: the step result of a rule set, by the meaning of a rule set in FORMAT.txt.
+// Native backend, i64 only. The rows come from rules.mind; this file holds no rule.
+import io;
+
+// 2^i for i 0..9.
+fn st_pow2(i: i64) -> i64 {
+    let mut p: i64 = 1;
+    let mut j: i64 = 0;
+    while j < i {
+        p = 2 * p;
+        j = j + 1;
+    }
+    return p;
+}
+
+// Step 1: the flags after the flag action of event e (INTERFACE.md A4): an event
+// 7..26 sets flag (e - 7) / 2 to (e - 7) % 2; events 0..6 change no flag.
+fn st_flags(fl: i64, e: i64) -> i64 {
+    if e < 7 {
+        return fl;
+    }
+    let p: i64 = st_pow2((e - 7) / 2);
+    return fl - ((fl / p) % 2) * p + ((e - 7) % 2) * p;
+}
+
+// 1 when each flag with its bit set in m is 1 in f.
+pub fn st_all(f: i64, m: i64) -> i64 {
+    let mut p: i64 = 1;
+    while p <= m {
+        if (m / p) % 2 == 1 && (f / p) % 2 == 0 {
+            return 0;
+        }
+        p = 2 * p;
+    }
+    return 1;
+}
+
+// Step 2: 1 when row r matches state s (flags F after the flag action) and event e.
+fn st_match(r: i64, s: i64, f: i64, e: i64) -> i64 {
+    let pm: i64 = (s / 1024) % 4;
+    let b: i64 = s / 4096;
+    if io_byte(io_ld(r, 1), e) == 0 || io_byte(io_ld(r, 2), pm) == 0 {
+        return 0;
+    }
+    if io_ld(r, 5) >= 0 && io_ld(r, 5) != b {
+        return 0;
+    }
+    let kind: i64 = io_ld(r, 3);
+    if kind == 0 {
+        return 1;
+    }
+    let hold: i64 = st_all(f, io_ld(r, 4));
+    if kind == 1 {
+        return hold;
+    }
+    return 1 - hold;
+}
+
+// Index (1..count) of the first row that matches (s, e), or 0 when none matches.
+pub fn st_first(rs: i64, s: i64, e: i64) -> i64 {
+    let f: i64 = st_flags(s % 1024, e);
+    let mut i: i64 = 1;
+    while i <= io_ld(rs, 0) {
+        if st_match(io_ld(rs, i), s, f, e) == 1 {
+            return i;
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+// The count of rows that match (s, e).
+pub fn st_nmatch(rs: i64, s: i64, e: i64) -> i64 {
+    let f: i64 = st_flags(s % 1024, e);
+    let mut c: i64 = 0;
+    let mut i: i64 = 1;
+    while i <= io_ld(rs, 0) {
+        c = c + st_match(io_ld(rs, i), s, f, e);
+        i = i + 1;
+    }
+    return c;
+}
+
+// Steps 3 and 4: 4 * next + output; -1 when s is outside 0..8191 or e outside 0..26.
+pub fn st_step(rs: i64, s: i64, e: i64) -> i64 {
+    if s < 0 || s > 8191 || e < 0 || e > 26 {
+        return 0 - 1;
+    }
+    let f: i64 = st_flags(s % 1024, e);
+    let mut pm: i64 = (s / 1024) % 4;
+    let mut b: i64 = s / 4096;
+    let i: i64 = st_first(rs, s, e);
+    if i == 0 {
+        return 4 * (f + 1024 * pm + 4096 * b);
+    }
+    let r: i64 = io_ld(rs, i);
+    let mut out: i64 = io_ld(r, 9);
+    if io_ld(r, 8) == 1 {
+        out = 3 - st_all(f, io_ld(r, 9));
+    }
+    if io_ld(r, 6) >= 0 {
+        pm = io_ld(r, 6);
+    }
+    if io_ld(r, 7) >= 0 {
+        b = io_ld(r, 7);
+    }
+    return 4 * (f + 1024 * pm + 4096 * b) + out;
+}

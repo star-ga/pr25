@@ -358,3 +358,11 @@ bfece7112fc266730565c4c3d6f608837a70082e7fa64d88d617760a2dc5163e  ./mind_referen
 a8b9107b32cdc297aa0c1517f96261306330eaa58d13f6618ea9ae884cd02ad2  ./mind_reference/gate/fixtures/runner/refused/mind_reference/model/Mind.toml
 613ff1f4703d59d1d32c057e7404989685761069f7ce520edf308013fcf425f2  ./mind_reference/gate/fixtures/runner/refused/mind_reference/model/src/main.mind
 a20ee4c61f77c46571842a0147bb4463cae89cf5c5afede5ca9281cf651f5b5a  ./mind_reference/gate/src/selftest.mind
+e7fb824b881c07ea128e1ee8e166792f6e2c66e7fcc89493b2b89283e808d2f2  ./mind_reference/spec/Mind.toml
+15a77f445d18c8e1bac5ded0dc477f9bfb174321b9371bee9072a19ac08db686  ./mind_reference/spec/src/fold.mind
+cc17eb6387d7dfd550941ad71800d6c9cbda546b7550f23128c10084820d4b69  ./mind_reference/spec/src/hand.mind
+adaf8658048dd3409475e196ab60b4a69b0b372d3de39b63c8202bd7a26e1b3a  ./mind_reference/spec/src/io.mind
+940b120195490ad53290b90a41ba45e6bb4c543717695cad78ca4980300e16d9  ./mind_reference/spec/src/main.mind
+5fa71ff2900cc1a37f08ee9f1cdf4e0a78f1fc28739b0c0a57ff296eeab61215  ./mind_reference/spec/src/modes.mind
+2316acc17b69b4d7c2385bfa4c15bee94b1595749079e3e4e6766de7347524ea  ./mind_reference/spec/src/rules.mind
+954361a823a3a3f833ea6dc5633f44025a2df9379787d707156d75fe038deffa  ./mind_reference/spec/src/step.mind

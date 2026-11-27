@@ -1,0 +1,103 @@
+// hand: ten transitions of variant 0 worked by hand from PR25_Verification_Note_v0.4.pdf
+// pages 2 and 3, in the codes of INTERFACE.md part A (state = flags + 1024 * permit +
+// 4096 * binding; 1023 = all ten flags, permit NONE, binding stale). The expected
+// values are written here by hand; they are not read from the rule rows.
+import io;
+import rules;
+import step;
+
+// Case table: 4 slots per case (state, event, expected next state, expected output).
+fn hd_cases() -> i64 {
+    let t: i64 = io_zalloc(8 * 40);
+    // Note p3 section 3, trace step issue: a permit is issued (READY) with a fresh binding.
+    hd_set(t, 0, 1023, 0, 6143, 0);
+    // trace step start: NORMAL from READY with the nine conditions and a fresh binding (Note p3 section 5).
+    hd_set(t, 1, 6143, 1, 7167, 1);
+    // trace step invalidate:required_set: ACTIVE authority is not left in place (Note p3 section 3);
+    // recovery readiness holds, so the output is PROTECTIVE; the permit is CONSUMED, the binding stale.
+    hd_set(t, 2, 7167, 11, 4091, 2);
+    // continue from ACTIVE with current conditions and a fresh binding gives NORMAL (Note p3 section 5).
+    hd_set(t, 3, 7167, 2, 7167, 1);
+    // start with no READY permit: no NORMAL, nothing changes (Note p3 section 5).
+    hd_set(t, 4, 1023, 1, 1023, 0);
+    // start from READY with a stale binding: no NORMAL without a fresh binding (Note p3 section 5).
+    hd_set(t, 5, 2047, 1, 2047, 0);
+    // replay of a CONSUMED permit: no normal replay (Note p3 section 5).
+    hd_set(t, 6, 8191, 4, 8191, 0);
+    // protect without recovery readiness (flag 8): NO_ASSURED_OUTPUT (Note p3 section 5).
+    hd_set(t, 7, 767, 5, 767, 3);
+    // protect after mission authority (flag 6) is lost: protection is not blocked (Note p3 section 5).
+    hd_set(t, 8, 959, 5, 959, 2);
+    // protect after logging (flag 9) is lost: protection is not blocked (Note p3 section 5).
+    hd_set(t, 9, 511, 5, 511, 2);
+    return t;
+}
+
+fn hd_set(t: i64, i: i64, s: i64, e: i64, nx: i64, out: i64) -> i64 {
+    io_st(t, 4 * i, s);
+    io_st(t, 4 * i + 1, e);
+    io_st(t, 4 * i + 2, nx);
+    io_st(t, 4 * i + 3, out);
+    return 0;
+}
+
+// Append " <v>".
+fn hd_num(s: i64, v: i64) -> i64 {
+    io_add8(s, 32, 0, 0, 0, 0, 0, 0, 0);
+    return io_adddec(s, v);
+}
+
+// One case: 1 when the step result is 4 * next + output; prints its PASS or FAIL line.
+fn hd_case(rs: i64, t: i64, i: i64) -> i64 {
+    let s: i64 = io_ld(t, 4 * i);
+    let e: i64 = io_ld(t, 4 * i + 1);
+    let want: i64 = 4 * io_ld(t, 4 * i + 2) + io_ld(t, 4 * i + 3);
+    let got: i64 = st_step(rs, s, e);
+    let m: i64 = io_new(128);
+    // "hand"
+    io_add8(m, 104, 97, 110, 100, 0, 0, 0, 0);
+    hd_num(m, i + 1);
+    // ": state, event, next, output"
+    io_add8(m, 58, 0, 0, 0, 0, 0, 0, 0);
+    hd_num(hd_num(m, s), e);
+    // " ->"
+    io_add8(m, 32, 45, 62, 0, 0, 0, 0, 0);
+    hd_num(hd_num(m, io_ld(t, 4 * i + 2)), io_ld(t, 4 * i + 3));
+    if got == want {
+        print("  PASS  ");
+        io_line(m);
+        return 1;
+    }
+    print("  FAIL  ");
+    io_out(m);
+    print("; got step result");
+    io_line(hd_num(io_new(32), got));
+    return 0;
+}
+
+// Mode hand: the ten cases on the variant 0 rows of a rules folder; 0 when all pass.
+pub fn hd_run(dir: i64) -> i64 {
+    let rs: i64 = rl_load(dir, 0);
+    if rs == 0 {
+        return 3;
+    }
+    let t: i64 = hd_cases();
+    let mut pass: i64 = 0;
+    let mut i: i64 = 0;
+    while i < 10 {
+        pass = pass + hd_case(rs, t, i);
+        i = i + 1;
+    }
+    let m: i64 = io_new(48);
+    // "hand: pass="
+    io_add8(m, 104, 97, 110, 100, 58, 32, 112, 97);
+    io_add8(m, 115, 115, 61, 0, 0, 0, 0, 0);
+    io_adddec(m, pass);
+    // " fail="
+    io_add8(m, 32, 102, 97, 105, 108, 61, 0, 0);
+    io_line(io_adddec(m, 10 - pass));
+    if pass == 10 {
+        return 0;
+    }
+    return 1;
+}

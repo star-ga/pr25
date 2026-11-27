@@ -1,0 +1,104 @@
+// PR-25 rule-row reader (package pr25spec). Native backend, i64 only. A second code
+// shape of the model transition table: it reads the rule rows of a rules folder at run
+// time and holds no rule in code. Arguments are decimal; a bad argument gives no output
+// and exit 2. A rules file that breaks FORMAT.txt gives one line "spec: refused ..."
+// and exit 3.
+//   table <rules dir> K      the 221,184 records of variant K (0..23), INTERFACE.md A11
+//   why <rules dir> s e K    the id of the row that fires for (s, e) in variant K, or none
+//   fires <rules dir>        variant 0: the reachable transitions that each row fires
+//   claims <rules dir>       test: the 3,078 reachable states, one row at most per pair
+//   hand <rules dir>         test: ten transitions worked by hand from the Note
+//   words                    the set definition over the 271,453 words of lengths 0..5
+//   positional               the set definition over the 302 positional cases
+import io;
+import rules;
+import modes;
+import fold;
+import hand;
+
+// A new string of the bytes c0..c7 up to the first 0.
+fn main_w(c0: i64, c1: i64, c2: i64, c3: i64, c4: i64, c5: i64, c6: i64, c7: i64) -> i64 {
+    return io_add8(io_new(32), c0, c1, c2, c3, c4, c5, c6, c7);
+}
+
+// Argument i as a decimal in lo..hi, or -9.
+fn main_num(i: i64, lo: i64, hi: i64) -> i64 {
+    let a: i64 = io_arg(i);
+    return rl_dec(a, io_len(a), lo, hi);
+}
+
+// table <dir> K
+fn main_table() -> i64 {
+    let k: i64 = main_num(3, 0, 23);
+    if k < 0 {
+        return 2;
+    }
+    let rs: i64 = rl_load(io_arg(2), k);
+    if rs == 0 {
+        return 3;
+    }
+    return md_table(rs);
+}
+
+// why <dir> s e K
+fn main_why() -> i64 {
+    let s: i64 = main_num(3, 0, 8191);
+    let e: i64 = main_num(4, 0, 26);
+    let k: i64 = main_num(5, 0, 23);
+    if s < 0 || e < 0 || k < 0 {
+        return 2;
+    }
+    let rs: i64 = rl_load(io_arg(2), k);
+    if rs == 0 {
+        return 3;
+    }
+    return md_why(rs, s, e);
+}
+
+// fires <dir>
+fn main_fires() -> i64 {
+    let rs: i64 = rl_load(io_arg(2), 0);
+    if rs == 0 {
+        return 3;
+    }
+    return md_fires(rs);
+}
+
+// The modes with a rules folder: 2 for an unknown mode or a wrong argument count.
+fn main_dir_mode(n: i64, mode: i64) -> i64 {
+    if n == 4 && io_eq(mode, main_w(116, 97, 98, 108, 101, 0, 0, 0)) == 1 {
+        return main_table();
+    }
+    if n == 6 && io_eq(mode, main_w(119, 104, 121, 0, 0, 0, 0, 0)) == 1 {
+        return main_why();
+    }
+    if n == 3 && io_eq(mode, main_w(102, 105, 114, 101, 115, 0, 0, 0)) == 1 {
+        return main_fires();
+    }
+    if n == 3 && io_eq(mode, main_w(99, 108, 97, 105, 109, 115, 0, 0)) == 1 {
+        return md_claims(io_arg(2));
+    }
+    if n == 3 && io_eq(mode, main_w(104, 97, 110, 100, 0, 0, 0, 0)) == 1 {
+        return hd_run(io_arg(2));
+    }
+    return 2;
+}
+
+fn main() -> i64 {
+    let n: i64 = io_argc();
+    if n < 2 {
+        return 2;
+    }
+    let mode: i64 = io_arg(1);
+    // "words"
+    if n == 2 && io_eq(mode, main_w(119, 111, 114, 100, 115, 0, 0, 0)) == 1 {
+        return fd_words();
+    }
+    let pos: i64 = main_w(112, 111, 115, 105, 116, 105, 111, 110);
+    // "positional"
+    io_add8(pos, 97, 108, 0, 0, 0, 0, 0, 0);
+    if n == 2 && io_eq(mode, pos) == 1 {
+        return fd_positional();
+    }
+    return main_dir_mode(n, mode);
+}
