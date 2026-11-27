@@ -1,0 +1,6 @@
+// Token difference fixture: b.mind of this folder is this file with x written as 1. changes.txt
+// declares only true as 1, so side A of its rule (true) does not match x. Expected: not equal;
+// the first difference is the x of line 5 of this file.
+fn side_a_value(x: i64) -> i64 {
+    return x;
+}
