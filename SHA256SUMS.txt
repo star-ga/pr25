@@ -429,4 +429,4 @@ eba467a11a3f6a3c502165ab4b4778affa357ac10b1b2555b42bec19a0336dfc  ./mind_referen
 69d2468f7d45987522f8cf691b6457d9be2539216ec293b07f84161f30cec53e  ./mind_reference/gate/fixtures/judge/table_long.patch
 7cc81c3622551161724e2e64ceece6930b759552fa8a6c66fa967cb43e48b968  ./mind_reference/gate/fixtures/judge/rules_bad.tbl
 82673d678023543c0c087306d88e933957993405d01b269958894b1901e23df3  ./mind_reference/judge/rules/OBSERVER_SOURCES.txt
-43805e38cff77cd0c06642b1da727c927d1b6e4f08d7c64ec3be444512c415f1  ./mind_reference/judge/rules/observer.tbl
+ac36868b871dc661410d7a882326a6572c0bd67cacc9f5b26385b0ca26ccd2c8  ./mind_reference/judge/rules/observer.tbl
