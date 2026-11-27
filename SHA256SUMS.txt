@@ -425,3 +425,4 @@ fee4b35af73d2bf23f774bfcdc46941f2a2c5f6276ac8da730ee080fa1c1abe9  ./mind_referen
 2f5ec66ed60a3f573a042e82969d2a472fdbee8dca017f746cae27b70f3674c7  ./mind_reference/judge/src/scan.mind
 6c3437091e1901333b384572ae31ffa0f2ae02bea2d5a8fef5342b26b1d34bae  ./mind_reference/judge/src/table.mind
 e17911d616a379a51ac47c5c9864a514a64c482194eb4fcd90464ebeb8950ae9  ./mind_reference/judge/src/test.mind
+446c002af45826162ec6ea412189727a57685d2a1b80e8793748ff4c3b2c329d  ./mind_reference/gate/src/g07.mind
