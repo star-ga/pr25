@@ -198,7 +198,7 @@ The rows give model_step for each valid state, event and variant, also for the e
 
 ```text
 PR-25 rule rows: the row language of base.tbl and v01.tbl to v23.tbl in this folder.
-The rows are derived from the model source mind_reference/src/pr25_reference.mind; each row names its lines.
+The rows of base.tbl and v01.tbl to v15.tbl are derived from the model source mind_reference/src/pr25_reference.mind and name its lines; the rows of v16.tbl to v23.tbl name the definition P141.
 FILES
 base.tbl holds the rules of the baseline model (variant 0).
 vKK.tbl (KK = 01 to 23) holds the row changes of variant KK.
