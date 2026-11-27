@@ -35,6 +35,7 @@ running file, and it exits 2 otherwise.
 | `pr25gate <mindc> tree <dir>` | the same, with `<dir>` as the root (a folder laid out like the repository root, relative to the repository root or absolute) |
 | `pr25gate <mindc> exec-table [<dir>]` | prints the exec table: the mindc path, then one ELF path per project |
 | `pr25gate <mindc> unit` | fixed-vector tests of `io.mind` and `run.mind` |
+| `pr25gate <mindc> selftest` | G0, then each line of `FIXTURES.txt`; see "Selftest" |
 
 Each gate prints a title, its own `  PASS  ...` and `  FAIL  ...` lines, and one line
 `PASS G<n>` or `FAIL G<n>`. The last line is `TOTALS: pass=N fail=M`. Exit status: 0
@@ -68,8 +69,10 @@ src/io.mind        byte strings, files, compare, decimal and hex writers, SHA-25
 src/run.mind       exec table, project list, context, spawn
 src/g00_04.mind    gates G0 to G4
 src/main.mind      modes, the gate table, totals, unit tests
+src/selftest.mind  mode selftest over the pinned fixture list
 API.txt            gate form, context, spawn, and the pinned list of io.mind functions
 PROJECTS.txt       the projects of the repository
+FIXTURES.txt       the pinned fixture list of the selftest
 fixtures/runner/   committed trees laid out like the repository root
 ```
 
@@ -85,13 +88,44 @@ Logs and copies go to `target/` of this folder (`g<gate>_<project index>_<what>`
 | `fixtures/runner/nondeterministic` | G2 FAIL (an extra line 6), G3 FAIL (10 results), exit 1 |
 | `fixtures/runner/tampered_pair` | G4 FAIL (`G4_PAIRS.txt` names two ELF files that differ at byte 200), exit 1 |
 | `fixtures/runner/exec_mkdir` | `PROJECTS.txt` line 2 `/bin/mkdir` refused, every gate FAIL, exit 1; `exec-table` of this tree exits 1 |
+| `fixtures/runner/refused` | a program that the native backend of mindc 0.10.4 refuses (a `bool` result used under `!`, build exit 3): G1 FAIL. Its line in `FIXTURES.txt` is pinned to the compiler SHA-256; under a compiler that builds it, the line expects G1 PASS |
+| `fixtures/runner/gate_removed` | a tree with its own gate project: the runner with gate 4 removed from its run list (`main_gate_run`); run on its own root it prints `  FAIL  no result` for gate 4 and `TOTALS: pass=3 fail=1`, exit 1 |
 
 With `/bin/true` as the mindc path, G0 fails and every gate is FAIL.
+
+## Selftest
+
+`pr25gate <mindc> selftest` runs G0, then each line of `FIXTURES.txt` (the pinned list:
+a fixture folder that is missing makes its line fail). A line is
+`<path> <gate> <expect> <mode> <pin>`, one space between fields; `#` starts a comment
+line. `path` is a folder below `mind_reference/gate/fixtures/`, relative to the
+repository root.
+
+| gate | mode | The line holds when |
+|---|---|---|
+| `all` | `-` | `tree <path>` exits 0 and prints `PASS G<n>` for each gate of the gate table |
+| `G0` | `-` | `tree <path>` with a wrong mindc file (`/proc/self/exe`) exits 1, G0 prints `  FAIL  sha256 `, and each gate prints `FAIL G<n>` |
+| `exec` | `-` | `exec-table <path>` exits 1 and prints `  refused: PROJECTS.txt line ` |
+| `table` | `-` | the gate project of the tree builds, and run on its own root it exits 1 and prints `  FAIL  no result` |
+| `G<n>` | `-` | `tree <path>`: with `fail`, exit 1 and `FAIL G<n>`; with `pass`, `PASS G<n>`; for n > 1 also `PASS G1` (the tree was built). G<n> must be in the gate table |
+| `G<n>` | a word | the folder is a project: `mindc build --backend native` exits 0, and its ELF with that one argument exits 1 to 125 (`fail`) or 0 (`pass`). The selftest adds this ELF path to its exec table |
+
+`pin` is `-` or a compiler SHA-256 (G<n> lines only): when line 2 of
+`../expected/compiler.txt` holds another digest, the line expects the other result.
+The program runs itself (`target/debug/pr25gate`) for each tree line, so each line
+also runs G0. Logs go to `target/sel_<line>.txt`.
+
+Exit status 0 only when every line held and G0, `all` and each gate of the gate table
+have a held line of their own with mode `-` (the gate itself ran and went red). The
+project lines (a mode word) check the model's own modes; they do not count for a gate.
 
 ## Limits
 
 - The program sets no time limit on the programs it starts: wrap a run in `timeout`.
 - `mindc clean` leaves an empty file `.mind-build.lock` in each project folder it
   cleans.
+- `fixtures/runner/gate_removed` holds a copy of `../expected/compiler.txt` (its gate
+  program reads the copy for G0). When the pinned compiler changes, that copy changes too,
+  and the `refused` line expects the other result.
 - G3 and G4 compare runs and builds on one machine; they say nothing about another
   machine or another compiler.

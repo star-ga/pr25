@@ -110,3 +110,14 @@ pub fn io_cmp_text(da: i64, pa: i64, db: i64, pb: i64) -> i64
 pub fn io_cmp_bin(da: i64, pa: i64, db: i64, pb: i64) -> i64
 pub fn io_sha_hex(a: i64, n: i64, out: i64) -> i64
 pub fn io_sha_file(dirfd: i64, path: i64, out: i64) -> i64
+
+## Selftest (src/selftest.mind, prefix sel_)
+# Mode `selftest`: G0, then each line of mind_reference/gate/FIXTURES.txt of the
+# repository; README.md "Selftest" gives the line form and when a line holds. A change that
+# adds a gate appends at least one line `<tree> G<n> fail - -` (a tree laid out like the
+# repository root on which that gate goes red and G1 passes); with no such line held,
+# the selftest exits 1. A project fixture line `<folder> G<n> fail <mode> -` adds
+# <folder>/target/debug/<package name> to the exec table of the selftest.
+pub fn sel_run(ctx: i64, ids: i64) -> i64
+# ctx: the context of the repository (run_ctx_open(mindc, 0)); ids: the gate table
+# (slot 0 the count). 0 when every line held and the coverage holds, else 1.

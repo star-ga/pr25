@@ -1,0 +1,24 @@
+# Pinned fixture list of `pr25gate <mindc> selftest` (see README.md, "Selftest").
+# Line form: <path> <gate> <expect> <mode> <pin>, one space between fields.
+# path: a folder below mind_reference/gate/fixtures/, relative to the repository root.
+# gate: all, G0 to G16, exec or table. expect: pass or fail. mode: - (path is a tree laid
+# out like the repository root) or one argument word (path is a project folder).
+# pin: - or a compiler SHA-256; under another digest on line 2 of
+# mind_reference/expected/compiler.txt, expect is the other result.
+mind_reference/gate/fixtures/runner/good all pass - -
+mind_reference/gate/fixtures/runner/good G0 fail - -
+mind_reference/gate/fixtures/runner/build_refused G1 fail - -
+mind_reference/gate/fixtures/runner/refused G1 fail - eb0b96d6f0f52c65199df22824e31a93b27119bff60dc239f530a36c28bc0502
+mind_reference/gate/fixtures/runner/wrong_output G2 fail - -
+mind_reference/gate/fixtures/runner/nondeterministic G3 fail - -
+mind_reference/gate/fixtures/runner/tampered_pair G4 fail - -
+mind_reference/gate/fixtures/runner/exec_mkdir exec fail - -
+mind_reference/gate/fixtures/runner/gate_removed table fail - -
+mind_reference/gate/fixtures/model/skip_witness G2 fail selfcheck -
+mind_reference/gate/fixtures/model/skip_witness_empty G2 fail selfcheck -
+mind_reference/gate/fixtures/model/guard_eight_conditions G2 fail selfcheck -
+mind_reference/gate/fixtures/model/invalidation_keeps_binding G2 fail selfcheck -
+mind_reference/gate/fixtures/model/start_accepts_consumed G2 fail selfcheck -
+mind_reference/gate/fixtures/model/fold_accepts_empty G2 fail selfcheck -
+mind_reference/gate/fixtures/model/fold_stale_as_pass G2 fail selfcheck -
+mind_reference/gate/fixtures/model/no_range_fold G11 fail range -

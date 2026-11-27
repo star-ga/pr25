@@ -1,0 +1,446 @@
+// Fixture tree gate_removed: the gate runner with gate 4 removed from its run list
+// (main_gate_run has no call for id 4). Gate 4 stays in the gate table, so it has no
+// result: "  FAIL  no result", "TOTALS: pass=3 fail=1", exit 1. The other files of src/ are
+// byte copies of the runner they were taken from.
+// PR-25 gate runner (package pr25gate). Native backend, i64 only. Start it in
+// mind_reference/gate after `mindc build`:
+//   target/debug/pr25gate <mindc>             G0, then the gates of the gate table
+//   target/debug/pr25gate <mindc> tree <dir>  the same with <dir> as the context root
+//   target/debug/pr25gate <mindc> unit        fixed-vector tests of io and run
+//   target/debug/pr25gate <mindc> exec-table [<dir>]   print the exec table
+// <mindc> is an absolute path. <dir> is a tree laid out like the repository root,
+// relative to the repository root or absolute.
+// Exit status: 0 all pass, 1 a check failed, 2 a bad argument or a bad start folder.
+import io;
+import run;
+import g00_04;
+
+// unit: count one result (cnt slot 0 pass, slot 1 fail) and start its line.
+fn main_tally(cnt: i64, ok: i64) -> i64 {
+    if ok == 1 {
+        io_st(cnt, 0, io_ld(cnt, 0) + 1);
+        print("  PASS  unit ");
+        return 1;
+    }
+    io_st(cnt, 1, io_ld(cnt, 1) + 1);
+    print("  FAIL  unit ");
+    return 0;
+}
+
+// unit: SHA-256 hex of "4\n" and of the empty input.
+fn main_unit_sha(cnt: i64) -> i64 {
+    let inp: i64 = io_zalloc(8);
+    __mind_store_i8(inp, 52);
+    __mind_store_i8(inp + 1, 10);
+    let got: i64 = io_new(64);
+    io_sha_hex(inp, 2, got);
+    let w: i64 = io_new(64);
+    // "7de1555df0c2700329e815b93b32c571c3ea54dc967b89e81ab73b9972b72d1d"
+    io_add8(w, 55, 100, 101, 49, 53, 53, 53, 100);
+    io_add8(w, 102, 48, 99, 50, 55, 48, 48, 51);
+    io_add8(w, 50, 57, 101, 56, 49, 53, 98, 57);
+    io_add8(w, 51, 98, 51, 50, 99, 53, 55, 49);
+    io_add8(w, 99, 51, 101, 97, 53, 52, 100, 99);
+    io_add8(w, 57, 54, 55, 98, 56, 57, 101, 56);
+    io_add8(w, 49, 97, 98, 55, 51, 98, 57, 57);
+    io_add8(w, 55, 50, 98, 55, 50, 100, 49, 100);
+    main_tally(cnt, io_eq(got, w));
+    print("sha256 of 4 and a line feed\n");
+    let got2: i64 = io_new(64);
+    io_sha_hex(inp, 0, got2);
+    let w2: i64 = io_new(64);
+    // "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    io_add8(w2, 101, 51, 98, 48, 99, 52, 52, 50);
+    io_add8(w2, 57, 56, 102, 99, 49, 99, 49, 52);
+    io_add8(w2, 57, 97, 102, 98, 102, 52, 99, 56);
+    io_add8(w2, 57, 57, 54, 102, 98, 57, 50, 52);
+    io_add8(w2, 50, 55, 97, 101, 52, 49, 101, 52);
+    io_add8(w2, 54, 52, 57, 98, 57, 51, 52, 99);
+    io_add8(w2, 97, 52, 57, 53, 57, 57, 49, 98);
+    io_add8(w2, 55, 56, 53, 50, 98, 56, 53, 53);
+    main_tally(cnt, io_eq(got2, w2));
+    print("sha256 of the empty input\n");
+    return 0;
+}
+
+// unit: one decimal case; the written bytes and the end position must match w.
+fn main_dec_case(cnt: i64, v: i64, w: i64) -> i64 {
+    let buf: i64 = io_new(32);
+    let p: i64 = io_dec(buf, 0, v);
+    let mut ok: i64 = 0;
+    if p == io_len(w) && io_eq(buf, w) == 1 {
+        ok = 1;
+    }
+    main_tally(cnt, ok);
+    print("decimal ");
+    io_line(w);
+    return 0;
+}
+
+// unit: decimal 0, -1234567890, the i64 maximum; the i64 minimum is refused.
+fn main_unit_dec(cnt: i64) -> i64 {
+    let w0: i64 = io_new(8);
+    io_add8(w0, 48, 0, 0, 0, 0, 0, 0, 0);
+    main_dec_case(cnt, 0, w0);
+    let w1: i64 = io_new(16);
+    // "-1234567890"
+    io_add8(w1, 45, 49, 50, 51, 52, 53, 54, 55);
+    io_add8(w1, 56, 57, 48, 0, 0, 0, 0, 0);
+    main_dec_case(cnt, 0 - 1234567890, w1);
+    let w2: i64 = io_new(24);
+    // "9223372036854775807"
+    io_add8(w2, 57, 50, 50, 51, 51, 55, 50, 48);
+    io_add8(w2, 51, 54, 56, 53, 52, 55, 55, 53);
+    io_add8(w2, 56, 48, 55, 0, 0, 0, 0, 0);
+    main_dec_case(cnt, 9223372036854775807, w2);
+    let buf: i64 = io_new(32);
+    let p: i64 = io_dec(buf, 0, 0 - 9223372036854775807 - 1);
+    let mut ok: i64 = 0;
+    if p == 0 - 1 && io_len(buf) == 0 {
+        ok = 1;
+    }
+    main_tally(cnt, ok);
+    print("decimal of the i64 minimum is refused\n");
+    let b: i64 = io_zalloc(8);
+    __mind_store_i8(b + 1, 15);
+    __mind_store_i8(b + 2, 16);
+    __mind_store_i8(b + 3, 255);
+    let h: i64 = io_new(16);
+    let hp: i64 = io_hex(h, 0, b, 4);
+    let wh: i64 = io_new(16);
+    // "000f10ff"
+    io_add8(wh, 48, 48, 48, 102, 49, 48, 102, 102);
+    let mut okh: i64 = 0;
+    if hp == 8 && io_eq(h, wh) == 1 {
+        okh = 1;
+    }
+    main_tally(cnt, okh);
+    print("hex of the bytes 0, 15, 16, 255\n");
+    return 0;
+}
+
+// "unit_<c>.txt"
+fn main_unit_name(c: i64) -> i64 {
+    let s: i64 = io_new(16);
+    io_add8(s, 117, 110, 105, 116, 95, c, 46, 116);
+    io_add8(s, 120, 116, 0, 0, 0, 0, 0, 0);
+    return s;
+}
+
+fn main_is(a: i64, b: i64) -> i64 {
+    if a == b {
+        return 1;
+    }
+    return 0;
+}
+
+// unit: four files in target/ (a "a b c d", b "a b X d", c "a b", d "a b c", one line each).
+fn main_unit_write(od: i64) -> i64 {
+    let s: i64 = io_new(16);
+    io_add8(s, 97, 10, 98, 10, 99, 10, 100, 10);
+    let t: i64 = io_new(16);
+    io_add8(t, 97, 10, 98, 10, 88, 10, 100, 10);
+    let u: i64 = io_new(16);
+    io_add8(u, 97, 10, 98, 10, 0, 0, 0, 0);
+    let v: i64 = io_new(16);
+    io_add8(v, 97, 10, 98, 10, 99, 10, 0, 0);
+    let mut w: i64 = io_write(od, main_unit_name(97), s, 8);
+    w = w + io_write(od, main_unit_name(98), t, 8);
+    w = w + io_write(od, main_unit_name(99), u, 4);
+    w = w + io_write(od, main_unit_name(100), v, 6);
+    return w;
+}
+
+// unit: text and byte compare, write into a missing folder, read of a missing file.
+fn main_unit_files(cnt: i64) -> i64 {
+    let tg: i64 = io_new(8);
+    io_add8(tg, 116, 97, 114, 103, 101, 116, 0, 0);
+    let od: i64 = io_open_dir(0 - 100, tg);
+    let mut okw: i64 = 0;
+    if od >= 0 && main_unit_write(od) == 0 {
+        okw = 1;
+    }
+    main_tally(cnt, okw);
+    print("write four files into target/\n");
+    let a: i64 = main_unit_name(97);
+    let b: i64 = main_unit_name(98);
+    main_tally(cnt, main_is(io_cmp_text(od, a, od, b), 3));
+    print("text compare of two files that differ in line 3 reports 3\n");
+    main_tally(cnt, main_is(io_cmp_text(od, a, od, a), 0));
+    print("text compare of a file with itself reports 0\n");
+    main_tally(cnt, main_is(io_cmp_text(od, main_unit_name(99), od, main_unit_name(100)), 3));
+    print("text compare of a two-line file with its three-line extension reports 3\n");
+    main_tally(cnt, main_is(io_cmp_bin(od, a, od, b), 5));
+    print("byte compare reports the first difference at offset 4 as 5\n");
+    let nd: i64 = io_new(16);
+    // "nodir/x.txt"
+    io_add8(nd, 110, 111, 100, 105, 114, 47, 120, 46);
+    io_add8(nd, 116, 120, 116, 0, 0, 0, 0, 0);
+    let mut okn: i64 = 0;
+    if io_write(od, nd, a, 1) != 0 {
+        okn = 1;
+    }
+    main_tally(cnt, okn);
+    print("write into a missing folder fails\n");
+    let blob: i64 = io_read(od, a);
+    let mut okr: i64 = 0;
+    if io_read(od, main_unit_name(109)) == 0 && blob != 0 {
+        if io_blob_len(blob) == 8 {
+            okr = 1;
+        }
+    }
+    main_tally(cnt, okr);
+    print("read of a missing file fails, read of an 8-byte file gives 8 bytes\n");
+    return 0;
+}
+
+// A new string of the bytes c0..c7 up to the first 0.
+fn main_w(c0: i64, c1: i64, c2: i64, c3: i64, c4: i64, c5: i64, c6: i64, c7: i64) -> i64 {
+    return io_add8(io_new(32), c0, c1, c2, c3, c4, c5, c6, c7);
+}
+
+// unit: project lines; "model", "model/pack", "gate" pass, the other seven are refused.
+fn main_unit_lines(cnt: i64) -> i64 {
+    let mp: i64 = main_w(109, 111, 100, 101, 108, 47, 112, 97);
+    io_add8(mp, 99, 107, 0, 0, 0, 0, 0, 0);
+    let mut good: i64 = run_project_ok(main_w(109, 111, 100, 101, 108, 0, 0, 0));
+    good = good + run_project_ok(mp) + run_project_ok(main_w(103, 97, 116, 101, 0, 0, 0, 0));
+    let mk: i64 = main_w(47, 98, 105, 110, 47, 109, 107, 100);
+    io_add8(mk, 105, 114, 0, 0, 0, 0, 0, 0);
+    let mut bad: i64 = run_project_ok(mk) + run_project_ok(main_w(46, 46, 47, 120, 0, 0, 0, 0));
+    bad = bad + run_project_ok(main_w(97, 47, 47, 98, 0, 0, 0, 0)) + run_project_ok(io_new(8));
+    bad = bad + run_project_ok(main_w(97, 47, 0, 0, 0, 0, 0, 0));
+    bad = bad + run_project_ok(main_w(77, 111, 100, 101, 108, 0, 0, 0));
+    bad = bad + run_project_ok(main_w(97, 46, 98, 0, 0, 0, 0, 0));
+    main_tally(cnt, main_is(good * 10 + bad, 30));
+    print("project lines: model, model/pack, gate pass; /bin/mkdir, ../x, a//b, empty, a/, Model, a.b refused\n");
+    return mk;
+}
+
+// unit: the context of the repository, its exec table, spawn.
+fn main_unit_run(cnt: i64, mindc: i64) -> i64 {
+    let mk: i64 = main_unit_lines(cnt);
+    let ctx: i64 = run_ctx_open(mindc, 0);
+    if ctx == 0 {
+        main_tally(cnt, 0);
+        print("context of the repository opens\n");
+        return 0;
+    }
+    let g: i64 = run_ctx_find(ctx, main_w(103, 97, 116, 101, 0, 0, 0, 0));
+    let m: i64 = run_ctx_find(ctx, main_w(109, 111, 100, 101, 108, 0, 0, 0));
+    let mut okc: i64 = 0;
+    if run_ctx_projects_ok(ctx) == 1 && run_ctx_nproj(ctx) >= 3 && g != 0 && m != 0 {
+        okc = 1;
+    }
+    main_tally(cnt, okc);
+    print("context of the repository opens; PROJECTS.txt names model and gate\n");
+    if okc == 0 {
+        return 0;
+    }
+    let t: i64 = run_ctx_table(ctx);
+    main_tally(cnt, main_is(run_table_has(t, mindc) * 10 + run_table_has(t, mk), 10));
+    print("exec table holds the mindc path, not /bin/mkdir\n");
+    let un: i64 = main_unit_name(115);
+    main_tally(cnt, main_is(run_spawn(ctx, mk, run_argv(mk, 0, 0, 0, 0, 0), run_proj_fd(m), un), 0 - 1));
+    print("spawn of /bin/mkdir is refused\n");
+    let nm: i64 = main_w(112, 114, 50, 53, 103, 97, 116, 101);
+    main_tally(cnt, io_eq(run_proj_name(g), nm));
+    print("package name of the project gate is pr25gate\n");
+    main_tally(cnt, main_is(run_is_self(g) * 10 + run_is_self(m), 10));
+    print("the gate project holds the running program, the model project does not\n");
+    let e: i64 = run_proj_elf(g);
+    let rc: i64 = run_spawn(ctx, e, run_argv(e, 0, 0, 0, 0, 0), run_proj_fd(m), un);
+    let b: i64 = io_read(run_ctx_out(ctx), un);
+    let mut oks: i64 = 0;
+    if rc == 2 && b != 0 {
+        if io_first_diff(io_blob_addr(b), 6, main_w(117, 115, 97, 103, 101, 58, 0, 0), 6) < 0 {
+            oks = 1;
+        }
+    }
+    main_tally(cnt, oks);
+    print("spawn of the gate ELF with no argument in the model folder exits 2 with its usage line\n");
+    return 0;
+}
+
+fn main_unit(mindc: i64) -> i64 {
+    let cnt: i64 = io_zalloc(16);
+    main_unit_sha(cnt);
+    main_unit_dec(cnt);
+    main_unit_files(cnt);
+    main_unit_run(cnt, mindc);
+    let r: i64 = io_new(48);
+    // "unit: pass="
+    io_add8(r, 117, 110, 105, 116, 58, 32, 112, 97);
+    io_add8(r, 115, 115, 61, 0, 0, 0, 0, 0);
+    io_adddec(r, io_ld(cnt, 0));
+    // " fail="
+    io_add8(r, 32, 102, 97, 105, 108, 61, 0, 0);
+    io_adddec(r, io_ld(cnt, 1));
+    io_line(r);
+    if io_ld(cnt, 1) != 0 || io_ld(cnt, 0) == 0 {
+        return 1;
+    }
+    return 0;
+}
+
+// The pinned gate table: slot 0 the count, then the gate ids in run order. A gate is
+// added by its id here, its title in main_gate_title and its call in main_gate_run.
+fn main_gate_ids() -> i64 {
+    let t: i64 = io_zalloc(8 * 32);
+    io_st(t, 0, 4);
+    io_st(t, 1, 1);
+    io_st(t, 2, 2);
+    io_st(t, 3, 3);
+    io_st(t, 4, 4);
+    return t;
+}
+
+fn main_gate_title(id: i64) -> i64 {
+    if id == 1 {
+        print("== G1: native check and build of each project ==\n");
+        return 0;
+    }
+    if id == 2 {
+        print("== G2: model selfcheck output equals mind_reference/EXPECTED_OUTPUT.txt ==\n");
+        return 0;
+    }
+    if id == 3 {
+        print("== G3: 10 runs of model selfcheck give one result ==\n");
+        return 0;
+    }
+    if id == 4 {
+        print("== G4: two clean builds of each project give the same bytes ==\n");
+        return 0;
+    }
+    print("== G");
+    io_out(io_adddec(io_new(24), id));
+    print(": no title ==\n");
+    return 0;
+}
+
+// 1 PASS, 0 FAIL, -1 no result (an id with no gate function).
+fn main_gate_run(id: i64, ctx: i64) -> i64 {
+    if id == 1 {
+        return g00_g01_run(ctx);
+    }
+    if id == 2 {
+        return g00_g02_run(ctx);
+    }
+    if id == 3 {
+        return g00_g03_run(ctx);
+    }
+    return 0 - 1;
+}
+
+// Run one gate of the table and print its PASS or FAIL line. ready: G0 passed and the
+// project list was accepted; else the gate does not run and is FAIL.
+fn main_gate(id: i64, ctx: i64, ready: i64) -> i64 {
+    main_gate_title(id);
+    let mut r: i64 = 0;
+    if ready == 1 {
+        r = main_gate_run(id, ctx);
+    } else {
+        print("  FAIL  not run: G0 failed or PROJECTS.txt was refused\n");
+    }
+    if r == 0 - 1 {
+        print("  FAIL  no result\n");
+    }
+    let s: i64 = io_new(32);
+    if r == 1 {
+        io_add8(s, 80, 65, 83, 83, 32, 71, 0, 0)
+    } else {
+        io_add8(s, 70, 65, 73, 76, 32, 71, 0, 0)
+    }
+    io_line(io_adddec(s, id));
+    if r == 1 {
+        return 1;
+    }
+    return 0;
+}
+
+// G0, then every gate of the table on the repository (tree 0) or on a tree. Prints
+// "TOTALS: pass=N fail=M"; 0 only when every gate of the table passed.
+fn main_gates(mindc: i64, tree: i64) -> i64 {
+    let ctx: i64 = run_ctx_open(mindc, tree);
+    if ctx == 0 {
+        return 2;
+    }
+    let mut ready: i64 = 0;
+    if g00_g00_run(ctx) == 1 && run_ctx_projects_ok(ctx) == 1 {
+        ready = 1;
+    }
+    let ids: i64 = main_gate_ids();
+    let mut pass: i64 = 0;
+    let mut k: i64 = 1;
+    while k <= io_ld(ids, 0) {
+        pass = pass + main_gate(io_ld(ids, k), ctx, ready);
+        k = k + 1;
+    }
+    let fail: i64 = io_ld(ids, 0) - pass;
+    let s: i64 = io_new(64);
+    // "TOTALS: pass="
+    io_add8(s, 84, 79, 84, 65, 76, 83, 58, 32);
+    io_add8(s, 112, 97, 115, 115, 61, 0, 0, 0);
+    io_adddec(s, pass);
+    // " fail="
+    io_add8(s, 32, 102, 97, 105, 108, 61, 0, 0);
+    io_line(io_adddec(s, fail));
+    if pass == io_ld(ids, 0) && fail == 0 {
+        return 0;
+    }
+    return 1;
+}
+
+// exec-table: print the exec table of the repository or of a tree. 0 when printed, 1 when
+// the project list is refused, 2 when the context cannot be opened.
+fn main_exec_table(mindc: i64, tree: i64) -> i64 {
+    let ctx: i64 = run_ctx_open(mindc, tree);
+    if ctx == 0 {
+        return 2;
+    }
+    if run_ctx_projects_ok(ctx) == 0 {
+        return 1;
+    }
+    run_table_print(run_ctx_table(ctx));
+    return 0;
+}
+
+fn main_usage() -> i64 {
+    print("usage: pr25gate <absolute mindc path> [unit | tree <dir> | exec-table [<dir>]]\n");
+    return 2;
+}
+
+fn main() -> i64 {
+    let n: i64 = io_argc();
+    if n < 2 {
+        return main_usage();
+    }
+    let mindc: i64 = io_arg(1);
+    if io_byte(mindc, 0) != 47 {
+        return main_usage();
+    }
+    if n == 2 {
+        return main_gates(mindc, 0);
+    }
+    let mode: i64 = io_arg(2);
+    // "unit"
+    if n == 3 && io_eq(mode, main_w(117, 110, 105, 116, 0, 0, 0, 0)) == 1 {
+        return main_unit(mindc);
+    }
+    // "tree"
+    if n == 4 && io_eq(mode, main_w(116, 114, 101, 101, 0, 0, 0, 0)) == 1 {
+        return main_gates(mindc, io_arg(3));
+    }
+    let et: i64 = main_w(101, 120, 101, 99, 45, 116, 97, 98);
+    // "exec-table"
+    io_add8(et, 108, 101, 0, 0, 0, 0, 0, 0);
+    if io_eq(mode, et) == 1 {
+        if n == 3 {
+            return main_exec_table(mindc, 0);
+        }
+        if n == 4 {
+            return main_exec_table(mindc, io_arg(3));
+        }
+    }
+    return main_usage();
+}

@@ -1,0 +1,440 @@
+// Gates G0 to G4 of the gate runner. Native backend, i64 only.
+// Gate form: pub fn g00_gNN_run(ctx: i64) -> i64, 1 PASS, 0 FAIL. Each gate prints its
+// own "  PASS  <text>" and "  FAIL  <text>" lines; main.mind prints the title before it
+// and one PASS or FAIL line after it. Logs and copies go to the output folder (target/
+// of the gate project): g<gate>_<project index>_<what>.
+import io;
+import run;
+
+// Print the decimal of v.
+fn g00_dec(v: i64) -> i64 {
+    return io_out(io_adddec(io_new(24), v));
+}
+
+// "g<g>_<i>_<what>": a file name in the output folder.
+fn g00_log(g: i64, i: i64, what: i64) -> i64 {
+    let s: i64 = io_new(64);
+    io_add8(s, 103, 0, 0, 0, 0, 0, 0, 0);
+    io_adddec(s, g);
+    io_add8(s, 95, 0, 0, 0, 0, 0, 0, 0);
+    io_adddec(s, i);
+    io_add8(s, 95, 0, 0, 0, 0, 0, 0, 0);
+    return io_addz(s, what);
+}
+
+fn g00_w(c0: i64, c1: i64, c2: i64, c3: i64, c4: i64, c5: i64, c6: i64, c7: i64) -> i64 {
+    return io_add8(io_new(32), c0, c1, c2, c3, c4, c5, c6, c7);
+}
+
+// "check"
+fn g00_check() -> i64 {
+    return g00_w(99, 104, 101, 99, 107, 0, 0, 0);
+}
+
+// "clean"
+fn g00_clean() -> i64 {
+    return g00_w(99, 108, 101, 97, 110, 0, 0, 0);
+}
+
+// "selfcheck"
+fn g00_selfcheck() -> i64 {
+    return io_add8(g00_w(115, 101, 108, 102, 99, 104, 101, 99), 107, 0, 0, 0, 0, 0, 0, 0);
+}
+
+// "<what>.txt"
+fn g00_txt(c0: i64, c1: i64, c2: i64, c3: i64, c4: i64, c5: i64) -> i64 {
+    return io_add8(g00_w(c0, c1, c2, c3, c4, c5, 0, 0), 46, 116, 120, 116, 0, 0, 0, 0);
+}
+
+// mindc build --backend native [--out <out>] (out 0: the default target/debug/<name>).
+fn g00_build_argv(m: i64, out: i64) -> i64 {
+    let bd: i64 = g00_w(98, 117, 105, 108, 100, 0, 0, 0);
+    let be: i64 = io_add8(g00_w(45, 45, 98, 97, 99, 107, 101, 110), 100, 0, 0, 0, 0, 0, 0, 0);
+    let na: i64 = g00_w(110, 97, 116, 105, 118, 101, 0, 0);
+    if out == 0 {
+        return run_argv(m, bd, be, na, 0, 0);
+    }
+    return run_argv(m, bd, be, na, g00_w(45, 45, 111, 117, 116, 0, 0, 0), out);
+}
+
+// "target/<sub>/<name>": a copy below target/ of a project folder.
+fn g00_copy_path(sub: i64, name: i64) -> i64 {
+    let s: i64 = g00_w(116, 97, 114, 103, 101, 116, 47, 0);
+    io_addz(s, sub);
+    io_add8(s, 47, 0, 0, 0, 0, 0, 0, 0);
+    return io_addz(s, name);
+}
+
+// 1 when v is not 0.
+fn g00_nz(v: i64) -> i64 {
+    if v == 0 {
+        return 0;
+    }
+    return 1;
+}
+
+// 1 when the path exists.
+fn g00_exists(dirfd: i64, p: i64) -> i64 {
+    if __mind_sys_newfstatat(dirfd, p, io_zalloc(256), 0) == 0 {
+        return 1;
+    }
+    return 0;
+}
+
+// G0 (precondition, not counted): the SHA-256 of the file at the mindc path equals the
+// digest at the start of line 2 of mind_reference/expected/compiler.txt of the
+// repository (also for a tree): 64 hex digits, then a space.
+pub fn g00_g00_run(ctx: i64) -> i64 {
+    print("== G0: SHA-256 of the mindc file equals line 2 of expected/compiler.txt (precondition) ==\n");
+    let p: i64 = run_add_mr(io_new(64));
+    // "expected/compiler.txt"
+    io_add8(p, 101, 120, 112, 101, 99, 116, 101, 100);
+    io_add8(p, 47, 99, 111, 109, 112, 105, 108, 101);
+    io_add8(p, 114, 46, 116, 120, 116, 0, 0, 0);
+    let b: i64 = io_read(run_ctx_repo(ctx), p);
+    if b == 0 {
+        print("  FAIL  cannot read mind_reference/expected/compiler.txt\n");
+        return 0;
+    }
+    let a: i64 = io_blob_addr(b);
+    let n: i64 = io_blob_len(b);
+    let mut i: i64 = 0;
+    while i < n && io_byte(a, i) != 10 {
+        i = i + 1;
+    }
+    i = i + 1;
+    let got: i64 = io_new(64);
+    if io_sha_file(0 - 100, run_ctx_mindc(ctx), got) != 0 {
+        print("  FAIL  cannot read ");
+        io_line(run_ctx_mindc(ctx));
+        return 0;
+    }
+    let mut ok: i64 = 0;
+    if i + 64 < n && io_first_diff(got, 64, a + i, 64) < 0 && io_byte(a, i + 64) == 32 {
+        ok = 1;
+    }
+    if ok == 1 {
+        print("  PASS  sha256 ");
+    } else {
+        print("  FAIL  sha256 ");
+    }
+    io_out(got);
+    print(" of ");
+    io_line(run_ctx_mindc(ctx));
+    if ok == 0 {
+        print("  FAIL  line 2 of mind_reference/expected/compiler.txt holds another digest\n");
+    }
+    return ok;
+}
+
+// G1 for project i: `mindc check` rc 0, `mindc build --backend native` rc 0, the ELF
+// exists. The running gate builds into target/g1/<name>: writing its own running file
+// fails with ETXTBSY.
+fn g00_g01_project(ctx: i64, i: i64) -> i64 {
+    let p: i64 = run_ctx_proj(ctx, i);
+    let m: i64 = run_ctx_mindc(ctx);
+    let fd: i64 = run_proj_fd(p);
+    let rc1: i64 = run_spawn(ctx, m, run_argv(m, g00_check(), 0, 0, 0, 0), fd, g00_log(1, i, g00_txt(99, 104, 101, 99, 107, 0)));
+    let mut elf: i64 = run_elf_rel(run_proj_name(p));
+    let is_self: i64 = run_is_self(p);
+    if is_self == 1 {
+        elf = g00_copy_path(g00_w(103, 49, 0, 0, 0, 0, 0, 0), run_proj_name(p));
+    }
+    let mut out: i64 = 0;
+    if is_self == 1 {
+        out = elf;
+    }
+    let lb: i64 = g00_log(1, i, g00_txt(98, 117, 105, 108, 100, 0));
+    let rc2: i64 = run_spawn(ctx, m, g00_build_argv(m, out), fd, lb);
+    let has: i64 = g00_exists(fd, elf);
+    let mut ok: i64 = 0;
+    if rc1 == 0 && rc2 == 0 && has == 1 {
+        ok = 1;
+        print("  PASS  ");
+    } else {
+        print("  FAIL  ");
+    }
+    io_out(run_proj_dir(p));
+    print(": check rc ");
+    g00_dec(rc1);
+    print(", build rc ");
+    g00_dec(rc2);
+    print(", ELF ");
+    io_out(elf);
+    if has == 0 {
+        print(" missing");
+    }
+    if is_self == 1 {
+        print(" (the running gate: built into a copy)");
+    }
+    print("; log target/");
+    io_line(lb);
+    return ok;
+}
+
+// G1: native check and build of each project of PROJECTS.txt.
+pub fn g00_g01_run(ctx: i64) -> i64 {
+    let mut ok: i64 = 1;
+    let mut i: i64 = 0;
+    while i < run_ctx_nproj(ctx) {
+        if g00_g01_project(ctx, i) == 0 {
+            ok = 0;
+        }
+        i = i + 1;
+    }
+    return ok;
+}
+
+// The record of the project "model" when its ELF exists, or 0 (printed as a FAIL line).
+fn g00_model(ctx: i64) -> i64 {
+    let p: i64 = run_ctx_find(ctx, g00_w(109, 111, 100, 101, 108, 0, 0, 0));
+    if p == 0 {
+        print("  FAIL  PROJECTS.txt names no project model\n");
+        return 0;
+    }
+    if g00_exists(run_proj_fd(p), run_elf_rel(run_proj_name(p))) == 0 {
+        print("  FAIL  the model ELF is missing: ");
+        io_line(run_proj_elf(p));
+        return 0;
+    }
+    return p;
+}
+
+// G2: the model ELF in mode selfcheck exits 0 and its output equals
+// mind_reference/EXPECTED_OUTPUT.txt of the root; the first difference is printed.
+pub fn g00_g02_run(ctx: i64) -> i64 {
+    let p: i64 = g00_model(ctx);
+    if p == 0 {
+        return 0;
+    }
+    let e: i64 = run_proj_elf(p);
+    // "g2_selfcheck.txt"
+    let log: i64 = io_addz(g00_w(103, 50, 95, 0, 0, 0, 0, 0), g00_selfcheck());
+    io_add8(log, 46, 116, 120, 116, 0, 0, 0, 0);
+    let rc: i64 = run_spawn(ctx, e, run_argv(e, g00_selfcheck(), 0, 0, 0, 0), run_proj_fd(p), log);
+    let ex: i64 = run_add_mr(io_new(64));
+    // "EXPECTED_OUTPUT.txt"
+    io_add8(ex, 69, 88, 80, 69, 67, 84, 69, 68);
+    io_add8(ex, 95, 79, 85, 84, 80, 85, 84, 46);
+    io_add8(ex, 116, 120, 116, 0, 0, 0, 0, 0);
+    let d: i64 = io_cmp_text(run_ctx_out(ctx), log, run_ctx_root(ctx), ex);
+    if rc == 0 && d == 0 {
+        print("  PASS  model selfcheck: exit 0, output equals mind_reference/EXPECTED_OUTPUT.txt\n");
+        return 1;
+    }
+    print("  FAIL  model selfcheck: exit ");
+    g00_dec(rc);
+    if d == 0 {
+        print(", output equals mind_reference/EXPECTED_OUTPUT.txt\n");
+    } else {
+        print(", output (<) differs from mind_reference/EXPECTED_OUTPUT.txt (>)\n");
+    }
+    return 0;
+}
+
+// G3: 10 runs of the model selfcheck give one result: the same output hash and the
+// same exit status.
+pub fn g00_g03_run(ctx: i64) -> i64 {
+    let p: i64 = g00_model(ctx);
+    if p == 0 {
+        return 0;
+    }
+    let e: i64 = run_proj_elf(p);
+    let log: i64 = io_addz(g00_w(103, 51, 95, 0, 0, 0, 0, 0), g00_selfcheck());
+    io_add8(log, 46, 116, 120, 116, 0, 0, 0, 0);
+    let hs: i64 = io_zalloc(8 * 10);
+    let rcs: i64 = io_zalloc(8 * 10);
+    let mut distinct: i64 = 0;
+    let mut k: i64 = 0;
+    while k < 10 {
+        let rc: i64 = run_spawn(ctx, e, run_argv(e, g00_selfcheck(), 0, 0, 0, 0), run_proj_fd(p), log);
+        let h: i64 = io_new(64);
+        if rc < 0 || io_sha_file(run_ctx_out(ctx), log, h) != 0 {
+            print("  FAIL  run ");
+            g00_dec(k + 1);
+            print(" of model selfcheck did not start or left no output\n");
+            return 0;
+        }
+        io_st(hs, k, h);
+        io_st(rcs, k, rc);
+        let mut j: i64 = 0;
+        let mut seen: i64 = 0;
+        while j < k {
+            if io_eq(io_ld(hs, j), h) == 1 && io_ld(rcs, j) == rc {
+                seen = 1;
+            }
+            j = j + 1;
+        }
+        if seen == 0 {
+            distinct = distinct + 1;
+        }
+        k = k + 1;
+    }
+    if distinct == 1 {
+        print("  PASS  ");
+    } else {
+        print("  FAIL  ");
+    }
+    print("10 runs of model selfcheck give ");
+    g00_dec(distinct);
+    print(" distinct results (output hash and exit status); first hash ");
+    io_line(io_ld(hs, 0));
+    if distinct == 1 {
+        return 1;
+    }
+    return 0;
+}
+
+// Print the G4 line of a project: two builds compared (d from io_cmp_bin).
+fn g00_g04_say(p: i64, d: i64, how: i64, sha: i64) -> i64 {
+    if d == 0 {
+        print("  PASS  ");
+    } else {
+        print("  FAIL  ");
+    }
+    io_out(run_proj_dir(p));
+    if how == 1 {
+        print(": two builds into copies (the running gate, no clean)");
+    } else {
+        print(": two clean builds");
+    }
+    if d == 0 {
+        print(" give the same bytes, sha256 ");
+        io_line(sha);
+        return 1;
+    }
+    print(" differ\n");
+    return 0;
+}
+
+// G4 for the running gate: no `mindc clean` (it would remove the folder of the running
+// file and the output folder); two builds into target/g4a/ and target/g4b/.
+fn g00_g04_self(ctx: i64, i: i64) -> i64 {
+    let p: i64 = run_ctx_proj(ctx, i);
+    let m: i64 = run_ctx_mindc(ctx);
+    let fd: i64 = run_proj_fd(p);
+    let a: i64 = g00_copy_path(g00_w(103, 52, 97, 0, 0, 0, 0, 0), run_proj_name(p));
+    let b: i64 = g00_copy_path(g00_w(103, 52, 98, 0, 0, 0, 0, 0), run_proj_name(p));
+    let rc1: i64 = run_spawn(ctx, m, g00_build_argv(m, a), fd, g00_log(4, i, g00_txt(98, 117, 105, 108, 100, 49)));
+    let rc2: i64 = run_spawn(ctx, m, g00_build_argv(m, b), fd, g00_log(4, i, g00_txt(98, 117, 105, 108, 100, 50)));
+    if rc1 != 0 || rc2 != 0 {
+        print("  FAIL  ");
+        io_out(run_proj_dir(p));
+        print(": a build into a copy failed; logs target/g4_");
+        g00_dec(i);
+        print("_build*.txt\n");
+        return 0;
+    }
+    let sha: i64 = io_new(64);
+    io_sha_file(fd, a, sha);
+    return g00_g04_say(p, io_cmp_bin(fd, a, fd, b), 1, sha);
+}
+
+// G4 for project i: clean, build, keep the ELF in the output folder, clean, build,
+// compare the kept ELF with the new one.
+fn g00_g04_project(ctx: i64, i: i64) -> i64 {
+    let p: i64 = run_ctx_proj(ctx, i);
+    if run_is_self(p) == 1 {
+        return g00_g04_self(ctx, i);
+    }
+    let m: i64 = run_ctx_mindc(ctx);
+    let fd: i64 = run_proj_fd(p);
+    let cl: i64 = run_argv(m, g00_clean(), 0, 0, 0, 0);
+    let elf: i64 = run_elf_rel(run_proj_name(p));
+    let kept: i64 = g00_log(4, i, g00_w(107, 101, 112, 116, 46, 101, 108, 102));
+    let mut bad: i64 = g00_nz(run_spawn(ctx, m, cl, fd, g00_log(4, i, g00_txt(99, 108, 101, 97, 110, 49))));
+    bad = bad + g00_nz(run_spawn(ctx, m, g00_build_argv(m, 0), fd, g00_log(4, i, g00_txt(98, 117, 105, 108, 100, 49))));
+    bad = bad + g00_nz(io_copy_file(fd, elf, run_ctx_out(ctx), kept));
+    bad = bad + g00_nz(run_spawn(ctx, m, cl, fd, g00_log(4, i, g00_txt(99, 108, 101, 97, 110, 50))));
+    bad = bad + g00_nz(run_spawn(ctx, m, g00_build_argv(m, 0), fd, g00_log(4, i, g00_txt(98, 117, 105, 108, 100, 50))));
+    if bad != 0 {
+        print("  FAIL  ");
+        io_out(run_proj_dir(p));
+        print(": clean, build, keep, clean or build failed; logs target/g4_");
+        g00_dec(i);
+        print("_*.txt\n");
+        return 0;
+    }
+    let sha: i64 = io_new(64);
+    io_sha_file(fd, elf, sha);
+    return g00_g04_say(p, io_cmp_bin(run_ctx_out(ctx), kept, fd, elf), 0, sha);
+}
+
+// One line "<path a> <path b>" of G4_PAIRS.txt: both files are compared byte by byte.
+fn g00_g04_pair(ctx: i64, a: i64, n: i64) -> i64 {
+    let mut sp: i64 = 0;
+    while sp < n && io_byte(a, sp) != 32 {
+        sp = sp + 1;
+    }
+    if sp == 0 || sp + 1 >= n {
+        print("  FAIL  G4_PAIRS.txt: a line is not <path> <path>\n");
+        return 0;
+    }
+    let pa: i64 = io_addn(io_new(sp), a, sp);
+    let pb: i64 = io_addn(io_new(n - sp - 1), a + sp + 1, n - sp - 1);
+    let d: i64 = io_cmp_bin(run_ctx_root(ctx), pa, run_ctx_root(ctx), pb);
+    if d == 0 {
+        print("  PASS  pair ");
+    } else {
+        print("  FAIL  pair ");
+    }
+    io_out(pa);
+    print(" ");
+    io_out(pb);
+    if d == 0 {
+        print(": same bytes\n");
+        return 1;
+    }
+    print(": not the same bytes\n");
+    return 0;
+}
+
+// G4 pairs: when mind_reference/gate/G4_PAIRS.txt exists in the root, each of its lines
+// names two files that G4 also compares. The list can only add FAIL lines: the builds
+// above are compared in every case. The repository has no such file.
+fn g00_g04_pairs(ctx: i64) -> i64 {
+    let p: i64 = run_add_mr(io_new(64));
+    // "gate/G4_PAIRS.txt"
+    io_add8(p, 103, 97, 116, 101, 47, 71, 52, 95);
+    io_add8(p, 80, 65, 73, 82, 83, 46, 116, 120);
+    io_add8(p, 116, 0, 0, 0, 0, 0, 0, 0);
+    if g00_exists(run_ctx_root(ctx), p) == 0 {
+        return 1;
+    }
+    let b: i64 = io_read(run_ctx_root(ctx), p);
+    if b == 0 {
+        print("  FAIL  cannot read mind_reference/gate/G4_PAIRS.txt\n");
+        return 0;
+    }
+    let a: i64 = io_blob_addr(b);
+    let n: i64 = io_blob_len(b);
+    let mut ok: i64 = 1;
+    let mut i: i64 = 0;
+    while i < n {
+        let mut e: i64 = i;
+        while e < n && io_byte(a, e) != 10 {
+            e = e + 1;
+        }
+        if g00_g04_pair(ctx, a + i, e - i) == 0 {
+            ok = 0;
+        }
+        i = e + 1;
+    }
+    return ok;
+}
+
+// G4: for each project two clean builds give the same bytes, compared as two ELF paths.
+pub fn g00_g04_run(ctx: i64) -> i64 {
+    let mut ok: i64 = 1;
+    let mut i: i64 = 0;
+    while i < run_ctx_nproj(ctx) {
+        if g00_g04_project(ctx, i) == 0 {
+            ok = 0;
+        }
+        i = i + 1;
+    }
+    if g00_g04_pairs(ctx) == 0 {
+        ok = 0;
+    }
+    return ok;
+}

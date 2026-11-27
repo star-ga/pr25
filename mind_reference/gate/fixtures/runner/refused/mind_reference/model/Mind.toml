@@ -1,0 +1,6 @@
+[package]
+name = "cr1"
+version = "0.1.0"
+
+[build]
+backend = "native"

@@ -1,0 +1,4 @@
+mind 0.10.4
+eb0b96d6f0f52c65199df22824e31a93b27119bff60dc239f530a36c28bc0502  mindc
+b887ddedaa03a5a5d7124456d4b433bce5782b66d9dacac58c9dcf9083dc8003  mindc-linux-x64.tar.gz
+https://github.com/star-ga/mind/releases/download/v0.10.4/mindc-linux-x64.tar.gz

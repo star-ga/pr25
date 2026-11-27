@@ -1,0 +1,487 @@
+// run: the exec table, the project list, the gate context and spawn. Native backend,
+// i64 only. Strings and blobs as in io.mind.
+// The exec table holds the only programs that run_spawn starts: the mindc path of the
+// command line and, for each line of mind_reference/gate/PROJECTS.txt of the context
+// root, the ELF path <root>/mind_reference/<project>/target/debug/<package name>.
+// ctx slots: 0 root fd, 1 root name, 2 mindc path, 3 output folder fd, 4 output folder
+// name, 5 repository root fd, 6 exec table, 7 project count, 8 project records,
+// 9 start folder fd, 10 /dev/null fd, 11 project list state (1 loaded, 0 refused).
+// Project record slots: 0 folder below mind_reference/ (for example "model/pack"),
+// 1 package name, 2 folder fd, 3 ELF path (relative to the start folder, or absolute).
+import io;
+
+// Exec table: slot 0 the count, slots 1..64 program paths.
+pub fn run_table_new() -> i64 {
+    return io_zalloc(8 * 65);
+}
+
+pub fn run_table_add(t: i64, p: i64) -> i64 {
+    let n: i64 = io_ld(t, 0);
+    if n >= 64 {
+        return 1;
+    }
+    io_st(t, n + 1, p);
+    io_st(t, 0, n + 1);
+    return 0;
+}
+
+pub fn run_table_has(t: i64, p: i64) -> i64 {
+    let mut i: i64 = 1;
+    while i <= io_ld(t, 0) {
+        if io_eq(io_ld(t, i), p) == 1 {
+            return 1;
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+// One table entry per line.
+pub fn run_table_print(t: i64) -> i64 {
+    let mut i: i64 = 1;
+    while i <= io_ld(t, 0) {
+        io_line(io_ld(t, i));
+        i = i + 1;
+    }
+    return 0;
+}
+
+// 1 for a byte of [a-z0-9_].
+fn run_word_byte(c: i64) -> i64 {
+    if c >= 97 && c <= 122 {
+        return 1;
+    }
+    if c >= 48 && c <= 57 {
+        return 1;
+    }
+    if c == 95 {
+        return 1;
+    }
+    return 0;
+}
+
+// A project line: words of [a-z0-9_] joined by single '/', at most 64 bytes. So no
+// absolute path, no '.' or '..' part, no empty part.
+pub fn run_project_ok(s: i64) -> i64 {
+    let n: i64 = io_len(s);
+    if n == 0 || n > 64 {
+        return 0;
+    }
+    let mut prev: i64 = 47;
+    let mut i: i64 = 0;
+    while i < n {
+        let c: i64 = io_byte(s, i);
+        if c == 47 {
+            if prev == 47 {
+                return 0;
+            }
+        } else {
+            if run_word_byte(c) == 0 {
+                return 0;
+            }
+        }
+        prev = c;
+        i = i + 1;
+    }
+    if prev == 47 {
+        return 0;
+    }
+    return 1;
+}
+
+// The name of the line at offset i of a[0..n) when the line starts with `name = "`:
+// the bytes up to the next '"', [a-z0-9_-], 1..64 of them. 0 otherwise.
+fn run_name_at(a: i64, n: i64, i: i64) -> i64 {
+    let k: i64 = io_new(8);
+    // "name = ""
+    io_add8(k, 110, 97, 109, 101, 32, 61, 32, 34);
+    let mut j: i64 = 0;
+    while j < 8 {
+        if i + j >= n || io_byte(a, i + j) != io_byte(k, j) {
+            return 0;
+        }
+        j = j + 1;
+    }
+    let s: i64 = io_new(64);
+    let mut e: i64 = i + 8;
+    while e < n && io_byte(a, e) != 34 {
+        let c: i64 = io_byte(a, e);
+        if run_word_byte(c) == 0 && c != 45 {
+            return 0;
+        }
+        if e - i - 8 >= 64 {
+            return 0;
+        }
+        io_addn(s, a + e, 1);
+        e = e + 1;
+    }
+    if e >= n || io_len(s) == 0 {
+        return 0;
+    }
+    return s;
+}
+
+// Package name from Mind.toml of a project folder: the first line `name = "<x>"`.
+// 0 when the file cannot be read or holds no good name line.
+pub fn run_toml_name(dirfd: i64) -> i64 {
+    let p: i64 = io_new(16);
+    // "Mind.toml"
+    io_add8(p, 77, 105, 110, 100, 46, 116, 111, 109);
+    io_add8(p, 108, 0, 0, 0, 0, 0, 0, 0);
+    let b: i64 = io_read(dirfd, p);
+    if b == 0 {
+        return 0;
+    }
+    let a: i64 = io_blob_addr(b);
+    let n: i64 = io_blob_len(b);
+    let mut i: i64 = 0;
+    while i < n {
+        let s: i64 = run_name_at(a, n, i);
+        if s != 0 {
+            return s;
+        }
+        while i < n && io_byte(a, i) != 10 {
+            i = i + 1;
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+// Append "mind_reference/".
+pub fn run_add_mr(s: i64) -> i64 {
+    io_add8(s, 109, 105, 110, 100, 95, 114, 101, 102);
+    io_add8(s, 101, 114, 101, 110, 99, 101, 47, 0);
+    return s;
+}
+
+// "target/debug/<name>"
+pub fn run_elf_rel(name: i64) -> i64 {
+    let s: i64 = io_new(96);
+    io_add8(s, 116, 97, 114, 103, 101, 116, 47, 100);
+    io_add8(s, 101, 98, 117, 103, 47, 0, 0, 0);
+    return io_addz(s, name);
+}
+
+// 1 when the two paths name the same file (same device and inode after links).
+pub fn run_same_file(d1: i64, p1: i64, d2: i64, p2: i64) -> i64 {
+    let s1: i64 = io_zalloc(256);
+    let s2: i64 = io_zalloc(256);
+    if __mind_sys_newfstatat(d1, p1, s1, 0) != 0 {
+        return 0;
+    }
+    if __mind_sys_newfstatat(d2, p2, s2, 0) != 0 {
+        return 0;
+    }
+    if io_ld(s1, 0) == io_ld(s2, 0) && io_ld(s1, 1) == io_ld(s2, 1) {
+        return 1;
+    }
+    return 0;
+}
+
+// "/proc/self/exe"
+fn run_self_exe() -> i64 {
+    let s: i64 = io_new(16);
+    io_add8(s, 47, 112, 114, 111, 99, 47, 115, 101);
+    io_add8(s, 108, 102, 47, 101, 120, 101, 0, 0);
+    return s;
+}
+
+// 1 when the ELF of project p is the running program: building it in place would
+// write a running file (ETXTBSY), so the gates build that project into a copy.
+pub fn run_is_self(p: i64) -> i64 {
+    return run_same_file(run_proj_fd(p), run_elf_rel(run_proj_name(p)), 0 - 100, run_self_exe());
+}
+
+// Context accessors.
+pub fn run_ctx_root(ctx: i64) -> i64 {
+    return io_ld(ctx, 0);
+}
+
+pub fn run_ctx_root_name(ctx: i64) -> i64 {
+    return io_ld(ctx, 1);
+}
+
+pub fn run_ctx_mindc(ctx: i64) -> i64 {
+    return io_ld(ctx, 2);
+}
+
+pub fn run_ctx_out(ctx: i64) -> i64 {
+    return io_ld(ctx, 3);
+}
+
+pub fn run_ctx_out_name(ctx: i64) -> i64 {
+    return io_ld(ctx, 4);
+}
+
+pub fn run_ctx_repo(ctx: i64) -> i64 {
+    return io_ld(ctx, 5);
+}
+
+pub fn run_ctx_table(ctx: i64) -> i64 {
+    return io_ld(ctx, 6);
+}
+
+pub fn run_ctx_nproj(ctx: i64) -> i64 {
+    return io_ld(ctx, 7);
+}
+
+pub fn run_ctx_proj(ctx: i64, i: i64) -> i64 {
+    return io_ld(io_ld(ctx, 8), i);
+}
+
+pub fn run_ctx_projects_ok(ctx: i64) -> i64 {
+    return io_ld(ctx, 11);
+}
+
+pub fn run_proj_dir(p: i64) -> i64 {
+    return io_ld(p, 0);
+}
+
+pub fn run_proj_name(p: i64) -> i64 {
+    return io_ld(p, 1);
+}
+
+pub fn run_proj_fd(p: i64) -> i64 {
+    return io_ld(p, 2);
+}
+
+pub fn run_proj_elf(p: i64) -> i64 {
+    return io_ld(p, 3);
+}
+
+// The record of the project whose folder line is dir, or 0.
+pub fn run_ctx_find(ctx: i64, dir: i64) -> i64 {
+    let mut i: i64 = 0;
+    while i < run_ctx_nproj(ctx) {
+        if io_eq(run_proj_dir(run_ctx_proj(ctx, i)), dir) == 1 {
+            return run_ctx_proj(ctx, i);
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+// Add one project line: check it, open its folder, read its package name, add its ELF
+// path to the exec table. 1 on success, 0 when the line is refused.
+fn run_add_project(ctx: i64, line: i64) -> i64 {
+    let k: i64 = run_ctx_nproj(ctx);
+    if run_project_ok(line) == 0 || k >= 32 {
+        return 0;
+    }
+    let dir: i64 = io_addz(run_add_mr(io_new(96)), line);
+    let fd: i64 = io_open_dir(run_ctx_root(ctx), dir);
+    if fd < 0 {
+        return 0;
+    }
+    let name: i64 = run_toml_name(fd);
+    if name == 0 {
+        return 0;
+    }
+    let elf: i64 = io_new(io_len(run_ctx_root_name(ctx)) + 256);
+    io_addz(elf, run_ctx_root_name(ctx));
+    io_add8(elf, 47, 0, 0, 0, 0, 0, 0, 0);
+    io_addz(elf, dir);
+    io_add8(elf, 47, 0, 0, 0, 0, 0, 0, 0);
+    io_addz(elf, run_elf_rel(name));
+    let rec: i64 = io_zalloc(32);
+    io_st(rec, 0, line);
+    io_st(rec, 1, name);
+    io_st(rec, 2, fd);
+    io_st(rec, 3, elf);
+    io_st(io_ld(ctx, 8), k, rec);
+    io_st(ctx, 7, k + 1);
+    return 1 - run_table_add(run_ctx_table(ctx), elf);
+}
+
+// Print "  refused: PROJECTS.txt line <n>: <line>".
+fn run_refuse(ln: i64, line: i64) -> i64 {
+    let s: i64 = io_new(io_len(line) + 64);
+    // "  refused: PROJECTS.txt line "
+    io_add8(s, 32, 32, 114, 101, 102, 117, 115, 101);
+    io_add8(s, 100, 58, 32, 80, 82, 79, 74, 69);
+    io_add8(s, 67, 84, 83, 46, 116, 120, 116, 32);
+    io_add8(s, 108, 105, 110, 101, 32, 0, 0, 0);
+    io_adddec(s, ln);
+    io_add8(s, 58, 32, 0, 0, 0, 0, 0, 0);
+    io_line(io_addz(s, line));
+    return 0;
+}
+
+// Load mind_reference/gate/PROJECTS.txt of the context root: one project folder per
+// line, each line ends with a line feed, at least one line. 1 when every line is
+// accepted; 0 at the first refused line (printed).
+fn run_load_projects(ctx: i64) -> i64 {
+    io_st(ctx, 8, io_zalloc(8 * 32));
+    let p: i64 = run_add_mr(io_new(48));
+    // "gate/PROJECTS.txt"
+    io_add8(p, 103, 97, 116, 101, 47, 80, 82, 79);
+    io_add8(p, 74, 69, 67, 84, 83, 46, 116, 120);
+    io_add8(p, 116, 0, 0, 0, 0, 0, 0, 0);
+    let b: i64 = io_read(run_ctx_root(ctx), p);
+    if b == 0 {
+        print("  refused: cannot read mind_reference/gate/PROJECTS.txt\n");
+        return 0;
+    }
+    let a: i64 = io_blob_addr(b);
+    let n: i64 = io_blob_len(b);
+    let mut i: i64 = 0;
+    let mut ln: i64 = 1;
+    while i < n {
+        let mut e: i64 = i;
+        while e < n && io_byte(a, e) != 10 {
+            e = e + 1;
+        }
+        let line: i64 = io_addn(io_new(e - i), a + i, e - i);
+        if e >= n || run_add_project(ctx, line) == 0 {
+            return run_refuse(ln, line);
+        }
+        i = e + 1;
+        ln = ln + 1;
+    }
+    if run_ctx_nproj(ctx) == 0 {
+        print("  refused: mind_reference/gate/PROJECTS.txt names no project\n");
+        return 0;
+    }
+    return 1;
+}
+
+// The root name: "../.." for the repository, the tree itself when absolute, else
+// "../../<tree>" (a tree is given relative to the repository root).
+fn run_root_name(tree: i64) -> i64 {
+    let mut n: i64 = 8;
+    if tree != 0 {
+        n = n + io_len(tree);
+    }
+    let s: i64 = io_new(n);
+    if tree != 0 && io_byte(tree, 0) == 47 {
+        return io_addz(s, tree);
+    }
+    // "../.."
+    io_add8(s, 46, 46, 47, 46, 46, 0, 0, 0);
+    if tree == 0 {
+        return s;
+    }
+    io_add8(s, 47, 0, 0, 0, 0, 0, 0, 0);
+    return io_addz(s, tree);
+}
+
+// 1 when the start folder is mind_reference/gate: target/debug/pr25gate there is the
+// running program.
+fn run_start_ok() -> i64 {
+    let s: i64 = io_new(32);
+    // "target/debug/pr25gate"
+    io_add8(s, 116, 97, 114, 103, 101, 116, 47, 100);
+    io_add8(s, 101, 98, 117, 103, 47, 112, 114, 50);
+    io_add8(s, 53, 103, 97, 116, 101, 0, 0, 0);
+    return run_same_file(0 - 100, s, 0 - 100, run_self_exe());
+}
+
+// Open the folders of a context; slot 0 of bad is set when one cannot be opened.
+fn run_ctx_dirs(ctx: i64, tree: i64) -> i64 {
+    let dot: i64 = io_new(8);
+    io_add8(dot, 46, 0, 0, 0, 0, 0, 0, 0);
+    io_st(ctx, 9, io_open_dir(0 - 100, dot));
+    let up: i64 = run_root_name(0);
+    io_st(ctx, 5, io_open_dir(0 - 100, up));
+    let tg: i64 = io_new(8);
+    io_add8(tg, 116, 97, 114, 103, 101, 116, 0, 0);
+    io_st(ctx, 3, io_open_dir(0 - 100, tg));
+    io_st(ctx, 4, tg);
+    io_st(ctx, 1, run_root_name(tree));
+    io_st(ctx, 0, io_ld(ctx, 5));
+    if tree != 0 {
+        io_st(ctx, 0, io_open_dir(io_ld(ctx, 5), tree))
+    }
+    let nul: i64 = io_new(16);
+    // "/dev/null"
+    io_add8(nul, 47, 100, 101, 118, 47, 110, 117, 108);
+    io_add8(nul, 108, 0, 0, 0, 0, 0, 0, 0);
+    io_st(ctx, 10, __mind_sys_openat(0 - 100, nul, 524290, 0));
+    if io_ld(ctx, 0) < 0 || io_ld(ctx, 3) < 0 || io_ld(ctx, 5) < 0 || io_ld(ctx, 9) < 0 || io_ld(ctx, 10) < 0 {
+        return 0;
+    }
+    return 1;
+}
+
+// Open the context for the mindc path and a tree (0: the repository itself). Returns
+// 0, with the reason printed, when the start folder is wrong or a folder cannot be
+// opened. A refused project list does not return 0: run_ctx_projects_ok says it.
+pub fn run_ctx_open(mindc: i64, tree: i64) -> i64 {
+    if run_start_ok() == 0 {
+        print("pr25gate: start it as target/debug/pr25gate in the folder mind_reference/gate\n");
+        return 0;
+    }
+    let ctx: i64 = io_zalloc(8 * 16);
+    io_st(ctx, 2, mindc);
+    if run_ctx_dirs(ctx, tree) == 0 {
+        print("pr25gate: cannot open the tree, the repository root, target/ or /dev/null\n");
+        return 0;
+    }
+    io_st(ctx, 6, run_table_new());
+    run_table_add(run_ctx_table(ctx), mindc);
+    io_st(ctx, 11, run_load_projects(ctx));
+    return ctx;
+}
+
+// An argv table of up to 6 strings; a 0 ends it early. Slot 6 is always 0.
+pub fn run_argv(a0: i64, a1: i64, a2: i64, a3: i64, a4: i64, a5: i64) -> i64 {
+    let v: i64 = io_zalloc(8 * 7);
+    io_st(v, 0, a0);
+    io_st(v, 1, a1);
+    io_st(v, 2, a2);
+    io_st(v, 3, a3);
+    io_st(v, 4, a4);
+    io_st(v, 5, a5);
+    return v;
+}
+
+// The child side of run_spawn: never returns.
+fn run_child(ctx: i64, prog: i64, av: i64, dirfd: i64, ofd: i64) -> i64 {
+    __mind_sys_dup2(io_ld(ctx, 10), 0);
+    __mind_sys_dup2(ofd, 1);
+    __mind_sys_dup2(ofd, 2);
+    if __mind_sys_fchdir(dirfd) != 0 {
+        __mind_sys_exit_group(126)
+    }
+    let env: i64 = io_zalloc(8);
+    __mind_sys_execveat(io_ld(ctx, 9), prog, av, env, 0);
+    __mind_sys_exit_group(127);
+    return 127;
+}
+
+// Run prog, an entry of the exec table, with argv av in the folder dirfd and an empty
+// environment. stdout and stderr go to the file outname of the output folder (created
+// or truncated); stdin is /dev/null. Returns the exit status 0..255 (126 the folder
+// change failed, 127 the exec failed), 128 + the signal number, or -1 prog is not in
+// the exec table (nothing runs), -2 the output file cannot be opened, -3 fork failed,
+// -4 wait failed.
+pub fn run_spawn(ctx: i64, prog: i64, av: i64, dirfd: i64, outname: i64) -> i64 {
+    if run_table_has(run_ctx_table(ctx), prog) == 0 {
+        print("  refused: not in the exec table: ");
+        io_line(prog);
+        return 0 - 1;
+    }
+    let ofd: i64 = __mind_sys_openat(run_ctx_out(ctx), outname, 524865, 420);
+    if ofd < 0 {
+        return 0 - 2;
+    }
+    let pid: i64 = __mind_sys_fork();
+    if pid == 0 {
+        run_child(ctx, prog, av, dirfd, ofd)
+    }
+    __mind_sys_close(ofd);
+    if pid < 0 {
+        return 0 - 3;
+    }
+    let info: i64 = io_zalloc(128);
+    if __mind_sys_waitid(1, pid, info, 4, 0) != 0 {
+        return 0 - 4;
+    }
+    let code: i64 = __mind_load_i32(info + 8);
+    let status: i64 = __mind_load_i32(info + 24);
+    if code == 1 {
+        return status;
+    }
+    return 128 + status;
+}

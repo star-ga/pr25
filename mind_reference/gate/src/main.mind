@@ -3,6 +3,7 @@
 //   target/debug/pr25gate <mindc>             G0, then the gates of the gate table
 //   target/debug/pr25gate <mindc> tree <dir>  the same with <dir> as the context root
 //   target/debug/pr25gate <mindc> unit        fixed-vector tests of io and run
+//   target/debug/pr25gate <mindc> selftest    every line of FIXTURES.txt gives its result
 //   target/debug/pr25gate <mindc> exec-table [<dir>]   print the exec table
 // <mindc> is an absolute path. <dir> is a tree laid out like the repository root,
 // relative to the repository root or absolute.
@@ -10,6 +11,7 @@
 import io;
 import run;
 import g00_04;
+import selftest;
 
 // unit: count one result (cnt slot 0 pass, slot 1 fail) and start its line.
 fn main_tally(cnt: i64, ok: i64) -> i64 {
@@ -404,8 +406,17 @@ fn main_exec_table(mindc: i64, tree: i64) -> i64 {
     return 0;
 }
 
+// selftest: the fixture list of the repository against the gate table.
+fn main_selftest(mindc: i64) -> i64 {
+    let ctx: i64 = run_ctx_open(mindc, 0);
+    if ctx == 0 {
+        return 2;
+    }
+    return sel_run(ctx, main_gate_ids());
+}
+
 fn main_usage() -> i64 {
-    print("usage: pr25gate <absolute mindc path> [unit | tree <dir> | exec-table [<dir>]]\n");
+    print("usage: pr25gate <absolute mindc path> [unit | selftest | tree <dir> | exec-table [<dir>]]\n");
     return 2;
 }
 
@@ -425,6 +436,10 @@ fn main() -> i64 {
     // "unit"
     if n == 3 && io_eq(mode, main_w(117, 110, 105, 116, 0, 0, 0, 0)) == 1 {
         return main_unit(mindc);
+    }
+    // "selftest"
+    if n == 3 && io_eq(mode, main_w(115, 101, 108, 102, 116, 101, 115, 116)) == 1 {
+        return main_selftest(mindc);
     }
     // "tree"
     if n == 4 && io_eq(mode, main_w(116, 114, 101, 101, 0, 0, 0, 0)) == 1 {
