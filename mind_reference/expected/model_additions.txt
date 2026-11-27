@@ -1,0 +1,56 @@
+# Changes from expected/port_snapshot.mind to the model project mind_reference/model/ (version 0.5.0 work).
+# port_snapshot.mind is the i64 token copy of src/pr25_reference.mind as committed in 44819fa
+# (mind_reference/model/src/model.mind of that commit, byte for byte; its changes from the v0.4 source are
+# listed in model/TOKEN_COPY_RECEIPT.txt). This file is a document for a reader; no check reads it.
+# Line numbers refer to the files of the commit that holds this file.
+#
+# 1. model/src/model.mind
+model.mind:3      header line: points to this file.
+model.mind:18     header line: mutants 16..23 are added rule changes, one branch each in model_step.
+model.mind:62     variant limit: `mutant > 15` became `mutant > 23` (variants 16..23 exist; 24 and above are refused with -1).
+model.mind:74-78  variant 17: issue does not test the nine conditions (NONE or CONSUMED permit -> READY, fresh).
+model.mind:79-83  variant 18: issue is accepted while a permit is READY or ACTIVE (nine conditions hold -> READY, fresh).
+model.mind:125-129 variant 19: protect gives its output and keeps the permit and the binding.
+model.mind:136-140 variant 21: discard drops an ACTIVE permit (-> NONE, stale) with no output.
+model.mind:149-152 variant 20: an invalidation of a flag 0..8 keeps the binding unless the permit is ACTIVE.
+model.mind:153-156 variant 22: an invalidation of flag 9 (logging) makes the binding of a READY permit stale.
+model.mind:165-168 variant 16: a restore of a flag 0..8 makes the binding of a READY permit fresh when the nine conditions hold after it.
+model.mind:169-173 variant 23: a restore gives a CONSUMED permit back as READY and fresh when the nine conditions hold after it.
+model.mind:437-450 stale_as_pass and vacuous_accepts: the faulty folds of fold variants 26 and 27, moved here from model/src/props.mind (unchanged).
+model.mind:452-473 stale_witness_detected, vacuous_witness_detected: 1 when the faulty fold accepts the witness input and the real fold rejects it.
+model.mind:507-517 check_mutations: the two witnesses count the results of these two functions; before, they were the constants `found = found + 1` and `let vacuous_mutant: i64 = 1;` (snapshot lines 430-443).
+#
+# 2. The other files of model/
+model/Mind.toml        `[build]` `backend = "native"` added (the binary and the no-argument output did not change).
+model/pack/Mind.toml   `[build]` `backend = "native"` added (the binary did not change).
+props.mind:91-92       stale_as_pass and vacuous_accepts removed (moved to model.mind); a comment says where they are.
+variants.mind:103-120  count_differ(vis, m): the count of the R line, moved out of export_variants (same output); also used by mode rdiff.
+variants.mind:154      the R line calls count_differ.
+variants.mind:197,205  the D 26 and D 27 lines call stale_witness_detected and vacuous_witness_detected (same output).
+out.mind:72-78         new_writer(): a buffered writer on standard output.
+main.mind:22           `import modes;`.
+main.mind:172          the export is the function export_all (the former body of main, unchanged).
+main.mind:263-270      main: no argument -> export_all; any argument -> run_mode of modes.mind.
+#
+# 3. New file model/src/modes.mind: the argument modes. Arguments are decimal ("0", or a digit 1-9 and at most
+#    8 more digits); any other argument list gives no output and exit 2.
+modes.mind:236 selfcheck   the five lines of EXPECTED_OUTPUT.txt; the exit status of run_reference_checks (0 when every check holds).
+modes.mind:240 table K     K = 0..23: model_step(s, e, K) for s = 0..8191, e = 0..26, one decimal per line (221,184 lines).
+modes.mind:77  coupled M   M = 1..23: search of variant M with the checker that shares the model helper (run_bfs mode 1, prop_old):
+                           `PASS <states> <transitions>` or `FAIL <states> <transitions> <property code> <trace length>`; exit 0.
+modes.mind:109 rdiff K     K = 1..23: `R <K> <a> <b>`; a = records (s, e) over the states of the baseline graph where variant K
+                           differs from the baseline, b = the same count over the states of the graph of variant K.
+modes.mind:211 range       fold_step, fold_word and model_step called outside their input ranges: `F`, `W` and `M` lines,
+                           then `T <calls out of range> <calls refused>`; exit 0 only when the two counts are equal and no call
+                           inside the ranges is refused.
+#
+# 4. Fixture trees under mind_reference/gate/fixtures/model/. Each is model/ (Mind.toml and src/) with one changed hunk
+#    in src/model.mind; the mode named here exits nonzero on it.
+skip_witness                 selfcheck exit 2  check_mutations does not call stale_witness_detected (line 5 of the output is 41).
+skip_witness_empty           selfcheck exit 2  check_mutations does not call vacuous_witness_detected (line 5 is 41).
+no_range_fold                range exit 1      fold_step without its range test (`T 104 14`).
+guard_eight_conditions       selfcheck exit 1  model mutant: implementation_normal tests eight conditions (`while i < 8`), not nine.
+invalidation_keeps_binding   selfcheck exit 1  model mutant: an invalidation of flag 8 does not make the binding stale (`field < 8`).
+start_accepts_consumed       selfcheck exit 1  model mutant: start accepts a CONSUMED permit (`permit == 1 || permit == 3`).
+fold_accepts_empty           selfcheck exit 1  fold mutant: fold_word accepts without the "some required" bit (empty required set).
+fold_stale_as_pass           selfcheck exit 1  fold mutant: fold_step keeps "all required pass" on a STALE verdict.
