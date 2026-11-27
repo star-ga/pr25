@@ -1,0 +1,11 @@
+c01 1 rule:one-required-pass
+c04 24 rule:no-required
+c06 14 size:4100-bytes
+c08 10 rule:letter-byte
+c13 13 rule:no-final-line-feed
+c18 11 py:[(0,)]
+c22 12 rule:leading-zero
+c33 20 py:[(-1,0)]
+c35 21 py:[(0,-1)]
+c41 22 rule:unresolved
+c43 23 rule:required-not-pass
