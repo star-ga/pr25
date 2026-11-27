@@ -47,7 +47,7 @@ eb9defccd19d839cd5756ea7f86ee1c56775732e930456710cec26561a1910a4  ./mind_referen
 95c53b87999be37c784c8082cf50ffcae5ef9e143758dc43271a51744b4ae1b7  ./mind_reference/model/artifact/README.md
 5740c76a961dbcadd5af0310b47d267c4790d9fb32cfcce7258245cd6d759b53  ./mind_reference/expected/compiler.txt
 f25be4d513e67c0fd8860877312d7791298e072565a42aa7fd528ea650c7f58a  ./mind_reference/expected/w0_digests.txt
-b6f35c32dfc4bdac1affa65a40e1d29a691cab9d0ec313e249dff54f0458ac1c  ./mind_reference/model/src/modes.mind
+af1ce52c822b1d220dec2e95b7fac99d294580837d397eee4dc577515f13e639  ./mind_reference/model/src/modes.mind
 49257131a68455cd816c872d23d57296b56a51e7715597a6060f3dfb4cf61657  ./mind_reference/gate/fixtures/model/skip_witness/Mind.toml
 01e2e70985f558a6648ee6d47dae8c13c098f297114ef71d8e71c4c95b7fee77  ./mind_reference/gate/fixtures/model/skip_witness/src/main.mind
 92465e5e8345d879be580ff56fcd29ced315c84e14665bfb0900a1d6aa29e101  ./mind_reference/gate/fixtures/model/skip_witness/src/model.mind
