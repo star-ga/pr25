@@ -1,0 +1,6 @@
+// Token difference fixture: b.mind of this folder is this file with true written as 1 twice.
+// changes.txt declares that change 3 times. Expected: not equal (rule 1 declared 3, used 2).
+fn count_flags(x: i64) -> bool {
+    let up: bool = x > 0 || true;
+    return up && true;
+}

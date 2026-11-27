@@ -1,0 +1,3 @@
+# A bad change list: the operand token $ is on side A only. Expected: refused at line 3.
+# Form: see mind_reference/expected/port_declared_changes.txt.
+R 1 2 1 ! $ x

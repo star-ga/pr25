@@ -1,0 +1,3 @@
+# Declared token change from a.mind (side A) to b.mind (side B) of this folder: ! x as ( x == 0 ),
+# twice; the operand x is the same on both sides. Form: see mind_reference/expected/port_declared_changes.txt.
+R 2 2 5 ! $ ( $ == 0 )

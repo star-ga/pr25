@@ -1,0 +1,9 @@
+// Token difference fixture: b.mind of this folder writes ! x as ( x == 0 ) at two places; at the
+// second place the operand changes (ready as done). Expected: not equal; the first difference
+// is the ! of line 7 of this file.
+fn pick(go: i64, ready: i64, done: i64) -> i64 {
+    let mut r: i64 = 0;
+    if !go { r = 1; }
+    if !ready { r = r + 2; }
+    return r + done;
+}
