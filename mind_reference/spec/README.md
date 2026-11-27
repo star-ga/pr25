@@ -21,7 +21,7 @@ claimed complete or minimal.
 | the author | the rows were derived from the model by the author of the model, and this program comes from the same repository |
 | the machine | the same compiler (`mindc 0.10.4`, native backend) and the same machine run both programs |
 
-It does not import model code: no source file here holds `import model`. `src/io.mind`
+It holds no model code: no source file here imports a module of the model. `src/io.mind`
 is a byte copy of `../gate/src/io.mind` (byte strings, files, decimal, SHA-256).
 
 ## Build and run
