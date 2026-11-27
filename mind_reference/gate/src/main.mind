@@ -1,0 +1,220 @@
+// PR-25 gate runner (package pr25gate). Native backend, i64 only. Start it in
+// mind_reference/gate after `mindc build`:
+//   target/debug/pr25gate <mindc>             G0, then the gates of the gate table
+//   target/debug/pr25gate <mindc> unit        fixed-vector tests of io and run
+// Exit status: 0 all pass, 1 a check failed, 2 a bad argument or a bad start folder.
+import io;
+
+// unit: count one result (cnt slot 0 pass, slot 1 fail) and start its line.
+fn main_tally(cnt: i64, ok: i64) -> i64 {
+    if ok == 1 {
+        io_st(cnt, 0, io_ld(cnt, 0) + 1);
+        print("  PASS  unit ");
+        return 1;
+    }
+    io_st(cnt, 1, io_ld(cnt, 1) + 1);
+    print("  FAIL  unit ");
+    return 0;
+}
+
+// unit: SHA-256 hex of "4\n" and of the empty input.
+fn main_unit_sha(cnt: i64) -> i64 {
+    let inp: i64 = io_zalloc(8);
+    __mind_store_i8(inp, 52);
+    __mind_store_i8(inp + 1, 10);
+    let got: i64 = io_new(64);
+    io_sha_hex(inp, 2, got);
+    let w: i64 = io_new(64);
+    // "7de1555df0c2700329e815b93b32c571c3ea54dc967b89e81ab73b9972b72d1d"
+    io_add8(w, 55, 100, 101, 49, 53, 53, 53, 100);
+    io_add8(w, 102, 48, 99, 50, 55, 48, 48, 51);
+    io_add8(w, 50, 57, 101, 56, 49, 53, 98, 57);
+    io_add8(w, 51, 98, 51, 50, 99, 53, 55, 49);
+    io_add8(w, 99, 51, 101, 97, 53, 52, 100, 99);
+    io_add8(w, 57, 54, 55, 98, 56, 57, 101, 56);
+    io_add8(w, 49, 97, 98, 55, 51, 98, 57, 57);
+    io_add8(w, 55, 50, 98, 55, 50, 100, 49, 100);
+    main_tally(cnt, io_eq(got, w));
+    print("sha256 of 4 and a line feed\n");
+    let got2: i64 = io_new(64);
+    io_sha_hex(inp, 0, got2);
+    let w2: i64 = io_new(64);
+    // "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    io_add8(w2, 101, 51, 98, 48, 99, 52, 52, 50);
+    io_add8(w2, 57, 56, 102, 99, 49, 99, 49, 52);
+    io_add8(w2, 57, 97, 102, 98, 102, 52, 99, 56);
+    io_add8(w2, 57, 57, 54, 102, 98, 57, 50, 52);
+    io_add8(w2, 50, 55, 97, 101, 52, 49, 101, 52);
+    io_add8(w2, 54, 52, 57, 98, 57, 51, 52, 99);
+    io_add8(w2, 97, 52, 57, 53, 57, 57, 49, 98);
+    io_add8(w2, 55, 56, 53, 50, 98, 56, 53, 53);
+    main_tally(cnt, io_eq(got2, w2));
+    print("sha256 of the empty input\n");
+    return 0;
+}
+
+// unit: one decimal case; the written bytes and the end position must match w.
+fn main_dec_case(cnt: i64, v: i64, w: i64) -> i64 {
+    let buf: i64 = io_new(32);
+    let p: i64 = io_dec(buf, 0, v);
+    let mut ok: i64 = 0;
+    if p == io_len(w) && io_eq(buf, w) == 1 {
+        ok = 1;
+    }
+    main_tally(cnt, ok);
+    print("decimal ");
+    io_line(w);
+    return 0;
+}
+
+// unit: decimal 0, -1234567890, the i64 maximum; the i64 minimum is refused.
+fn main_unit_dec(cnt: i64) -> i64 {
+    let w0: i64 = io_new(8);
+    io_add8(w0, 48, 0, 0, 0, 0, 0, 0, 0);
+    main_dec_case(cnt, 0, w0);
+    let w1: i64 = io_new(16);
+    // "-1234567890"
+    io_add8(w1, 45, 49, 50, 51, 52, 53, 54, 55);
+    io_add8(w1, 56, 57, 48, 0, 0, 0, 0, 0);
+    main_dec_case(cnt, 0 - 1234567890, w1);
+    let w2: i64 = io_new(24);
+    // "9223372036854775807"
+    io_add8(w2, 57, 50, 50, 51, 51, 55, 50, 48);
+    io_add8(w2, 51, 54, 56, 53, 52, 55, 55, 53);
+    io_add8(w2, 56, 48, 55, 0, 0, 0, 0, 0);
+    main_dec_case(cnt, 9223372036854775807, w2);
+    let buf: i64 = io_new(32);
+    let p: i64 = io_dec(buf, 0, 0 - 9223372036854775807 - 1);
+    let mut ok: i64 = 0;
+    if p == 0 - 1 && io_len(buf) == 0 {
+        ok = 1;
+    }
+    main_tally(cnt, ok);
+    print("decimal of the i64 minimum is refused\n");
+    let b: i64 = io_zalloc(8);
+    __mind_store_i8(b + 1, 15);
+    __mind_store_i8(b + 2, 16);
+    __mind_store_i8(b + 3, 255);
+    let h: i64 = io_new(16);
+    let hp: i64 = io_hex(h, 0, b, 4);
+    let wh: i64 = io_new(16);
+    // "000f10ff"
+    io_add8(wh, 48, 48, 48, 102, 49, 48, 102, 102);
+    let mut okh: i64 = 0;
+    if hp == 8 && io_eq(h, wh) == 1 {
+        okh = 1;
+    }
+    main_tally(cnt, okh);
+    print("hex of the bytes 0, 15, 16, 255\n");
+    return 0;
+}
+
+// "unit_<c>.txt"
+fn main_unit_name(c: i64) -> i64 {
+    let s: i64 = io_new(16);
+    io_add8(s, 117, 110, 105, 116, 95, c, 46, 116);
+    io_add8(s, 120, 116, 0, 0, 0, 0, 0, 0);
+    return s;
+}
+
+fn main_is(a: i64, b: i64) -> i64 {
+    if a == b {
+        return 1;
+    }
+    return 0;
+}
+
+// unit: four files in target/ (a "a b c d", b "a b X d", c "a b", d "a b c", one line each).
+fn main_unit_write(od: i64) -> i64 {
+    let s: i64 = io_new(16);
+    io_add8(s, 97, 10, 98, 10, 99, 10, 100, 10);
+    let t: i64 = io_new(16);
+    io_add8(t, 97, 10, 98, 10, 88, 10, 100, 10);
+    let u: i64 = io_new(16);
+    io_add8(u, 97, 10, 98, 10, 0, 0, 0, 0);
+    let v: i64 = io_new(16);
+    io_add8(v, 97, 10, 98, 10, 99, 10, 0, 0);
+    let mut w: i64 = io_write(od, main_unit_name(97), s, 8);
+    w = w + io_write(od, main_unit_name(98), t, 8);
+    w = w + io_write(od, main_unit_name(99), u, 4);
+    w = w + io_write(od, main_unit_name(100), v, 6);
+    return w;
+}
+
+// unit: text and byte compare, write into a missing folder, read of a missing file.
+fn main_unit_files(cnt: i64) -> i64 {
+    let tg: i64 = io_new(8);
+    io_add8(tg, 116, 97, 114, 103, 101, 116, 0, 0);
+    let od: i64 = io_open_dir(0 - 100, tg);
+    let mut okw: i64 = 0;
+    if od >= 0 && main_unit_write(od) == 0 {
+        okw = 1;
+    }
+    main_tally(cnt, okw);
+    print("write four files into target/\n");
+    let a: i64 = main_unit_name(97);
+    let b: i64 = main_unit_name(98);
+    main_tally(cnt, main_is(io_cmp_text(od, a, od, b), 3));
+    print("text compare of two files that differ in line 3 reports 3\n");
+    main_tally(cnt, main_is(io_cmp_text(od, a, od, a), 0));
+    print("text compare of a file with itself reports 0\n");
+    main_tally(cnt, main_is(io_cmp_text(od, main_unit_name(99), od, main_unit_name(100)), 3));
+    print("text compare of a two-line file with its three-line extension reports 3\n");
+    main_tally(cnt, main_is(io_cmp_bin(od, a, od, b), 5));
+    print("byte compare reports the first difference at offset 4 as 5\n");
+    let nd: i64 = io_new(16);
+    // "nodir/x.txt"
+    io_add8(nd, 110, 111, 100, 105, 114, 47, 120, 46);
+    io_add8(nd, 116, 120, 116, 0, 0, 0, 0, 0);
+    let mut okn: i64 = 0;
+    if io_write(od, nd, a, 1) != 0 {
+        okn = 1;
+    }
+    main_tally(cnt, okn);
+    print("write into a missing folder fails\n");
+    let blob: i64 = io_read(od, a);
+    let mut okr: i64 = 0;
+    if io_read(od, main_unit_name(109)) == 0 && blob != 0 {
+        if io_blob_len(blob) == 8 {
+            okr = 1;
+        }
+    }
+    main_tally(cnt, okr);
+    print("read of a missing file fails, read of an 8-byte file gives 8 bytes\n");
+    return 0;
+}
+
+fn main_unit() -> i64 {
+    let cnt: i64 = io_zalloc(16);
+    main_unit_sha(cnt);
+    main_unit_dec(cnt);
+    main_unit_files(cnt);
+    let r: i64 = io_new(48);
+    // "unit: pass="
+    io_add8(r, 117, 110, 105, 116, 58, 32, 112, 97);
+    io_add8(r, 115, 115, 61, 0, 0, 0, 0, 0);
+    io_adddec(r, io_ld(cnt, 0));
+    // " fail="
+    io_add8(r, 32, 102, 97, 105, 108, 61, 0, 0);
+    io_adddec(r, io_ld(cnt, 1));
+    io_line(r);
+    if io_ld(cnt, 1) != 0 || io_ld(cnt, 0) == 0 {
+        return 1;
+    }
+    return 0;
+}
+
+fn main() -> i64 {
+    if io_argc() < 3 {
+        print("usage: pr25gate <mindc> unit\n");
+        return 2;
+    }
+    let m: i64 = io_new(8);
+    // "unit"
+    io_add8(m, 117, 110, 105, 116, 0, 0, 0, 0);
+    if io_eq(io_arg(2), m) == 1 {
+        return main_unit();
+    }
+    print("usage: pr25gate <mindc> unit\n");
+    return 2;
+}

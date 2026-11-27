@@ -1,0 +1,36 @@
+# pr25gate API (plain text)
+
+## io.mind public functions
+# The canonical copy is src/io.mind of this project. Every copy of io.mind in another
+# project holds exactly these lines, in this order, as its `pub fn` lines.
+pub fn io_ld(t: i64, i: i64) -> i64
+pub fn io_st(t: i64, i: i64, v: i64) -> i64
+pub fn io_byte(a: i64, i: i64) -> i64
+pub fn io_zalloc(n: i64) -> i64
+pub fn io_copy_bytes(dst: i64, src: i64, n: i64) -> i64
+pub fn io_new(cap: i64) -> i64
+pub fn io_len(s: i64) -> i64
+pub fn io_addn(s: i64, a: i64, n: i64) -> i64
+pub fn io_add8(s: i64, c0: i64, c1: i64, c2: i64, c3: i64, c4: i64, c5: i64, c6: i64, c7: i64) -> i64
+pub fn io_addz(s: i64, z: i64) -> i64
+pub fn io_adddec(s: i64, v: i64) -> i64
+pub fn io_eq(a: i64, b: i64) -> i64
+pub fn io_dec(buf: i64, pos: i64, v: i64) -> i64
+pub fn io_hex(buf: i64, pos: i64, a: i64, n: i64) -> i64
+pub fn io_argc() -> i64
+pub fn io_arg(i: i64) -> i64
+pub fn io_outn(a: i64, n: i64) -> i64
+pub fn io_out(s: i64) -> i64
+pub fn io_line(s: i64) -> i64
+pub fn io_open_dir(dirfd: i64, path: i64) -> i64
+pub fn io_read(dirfd: i64, path: i64) -> i64
+pub fn io_blob_addr(b: i64) -> i64
+pub fn io_blob_len(b: i64) -> i64
+pub fn io_write(dirfd: i64, path: i64, a: i64, n: i64) -> i64
+pub fn io_copy_file(da: i64, pa: i64, db: i64, pb: i64) -> i64
+pub fn io_first_diff(a: i64, an: i64, b: i64, bn: i64) -> i64
+pub fn io_line_no(a: i64, off: i64) -> i64
+pub fn io_cmp_text(da: i64, pa: i64, db: i64, pb: i64) -> i64
+pub fn io_cmp_bin(da: i64, pa: i64, db: i64, pb: i64) -> i64
+pub fn io_sha_hex(a: i64, n: i64, out: i64) -> i64
+pub fn io_sha_file(dirfd: i64, path: i64, out: i64) -> i64

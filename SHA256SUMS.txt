@@ -140,3 +140,7 @@ cc8fae5d3e40d46b4e6fd225a1e78aa14bc7a20a23b842677329c2c6702c7d25  ./mind_referen
 20353bd867f2b54114c02934fc6fd3876a24879be9e54557f12ba0d4a9d67e39  ./mind_reference/spec/rules/v21.tbl
 7e7ba47ff3f9d568dc5ce601817aa9838148f3bfe1a9010401478099c192c265  ./mind_reference/spec/rules/v22.tbl
 60de6d47136d4c03a97f83d9110453511534a86c34da8235a82c0f9fe9ddf5f9  ./mind_reference/spec/rules/v23.tbl
+3b2206c553d6c167af9d5301d442f4024925b845c930b27dca288247b3f8ccfb  ./mind_reference/gate/API.txt
+61ff20a225adf32064376e6795709b35a4d68b259e8a13208ac9dcf42e780eac  ./mind_reference/gate/Mind.toml
+adaf8658048dd3409475e196ab60b4a69b0b372d3de39b63c8202bd7a26e1b3a  ./mind_reference/gate/src/io.mind
+d75d9dbbedf3602e1f5216fd29e1340bb233193f4c0449fbb8505126c931d940  ./mind_reference/gate/src/main.mind
