@@ -442,3 +442,12 @@ f311d460b5273858a0de489222ef69fa9905ce44a374cc0c155f3d8ad19e62e2  ./mind_referen
 72028cd641b469e6cf9b5e4042047b324a11d0b16025ef4acc6e6fee2d7473da  ./mind_reference/gate/fixtures/tokendiff/empty_operand/b.mind
 83f54d9a3fabdf37c2bf746a4e751c39e76826f9111b820c8f241fef04d5ae0a  ./mind_reference/gate/fixtures/tokendiff/empty_operand/changes.txt
 7f3bcd4b94290b9d5532eb477e4be32acafa1cbb37e626a87e884604b23251e0  ./mind_reference/gate/fixtures/tokendiff/empty_operand/expected.txt
+318058869b4f5e87736f84087c612b0b4e8c4faab66b423dce472b283595ed5f  ./mind_reference/gate/src/g12.mind
+666d46cfe3eb7aebf1a0a19fba07f8b1f73be113d755404d18ea145d727d9353  ./mind_reference/gate/fixtures/lint/PAIRS.txt
+cea9693f993330847bb397df3d39375c75fc94167ec80f9975d94cb352ee667b  ./mind_reference/gate/fixtures/lint/byte_copy/mind_reference/boundary/src/keep.mind
+cea9693f993330847bb397df3d39375c75fc94167ec80f9975d94cb352ee667b  ./mind_reference/gate/fixtures/lint/byte_copy/mind_reference/model/src/keep.mind
+ee6bfb1d23dec25d144f4733d5402d268ac1f07e01db9b4ffbce76bf70510c72  ./mind_reference/gate/fixtures/lint/renamed_copy/mind_reference/judge/src/total.mind
+b7a32b5575316ffae33b6e5785e75f22e55d6056e0b4a82564a444643b569c5b  ./mind_reference/gate/fixtures/lint/renamed_copy/mind_reference/model/src/sum.mind
+c4af1bbb7454e3fa4a1414ecffb2f89562f457f6dd0507df809ede2230338a94  ./mind_reference/gate/fixtures/lint/symlink/mind_reference/model/src/keep.mind
+c4af1bbb7454e3fa4a1414ecffb2f89562f457f6dd0507df809ede2230338a94  ./mind_reference/gate/fixtures/lint/symlink/mind_reference/spec/src/keep.mind
+eae2da40db1fe82cd00526f6191eac0d218b33b0ae2651d02ff6886720fbcf7e  ./mind_reference/gate/fixtures/lint/io_added/mind_reference/spec/src/io.mind

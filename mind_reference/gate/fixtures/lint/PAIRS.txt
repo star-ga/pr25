@@ -1,0 +1,6 @@
+# Committed pairs of the lint core, run by G12 before its compare: <a> <b> <expected>, paths
+# below mind_reference/. The expected text is the compare text of lint.mind (F, H and X lines).
+gate/fixtures/lint/copy/a.mind gate/fixtures/lint/copy/b.mind gate/fixtures/lint/copy/expected.txt
+gate/fixtures/lint/renamed/a.mind gate/fixtures/lint/renamed/b.mind gate/fixtures/lint/renamed/expected.txt
+gate/fixtures/lint/different/a.mind gate/fixtures/lint/different/b.mind gate/fixtures/lint/different/expected.txt
+gate/fixtures/lint/nested/a.mind gate/fixtures/lint/nested/b.mind gate/fixtures/lint/nested/expected.txt

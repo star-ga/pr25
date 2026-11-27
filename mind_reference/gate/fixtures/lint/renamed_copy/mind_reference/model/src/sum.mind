@@ -1,0 +1,11 @@
+// Lint fixture tree: judge/src/total.mind of this tree holds the body of sum_to with every name
+// changed and another layout. Expected: G12 refuses the shared body.
+pub fn sum_to(n: i64) -> i64 {
+    let mut acc: i64 = 0;
+    let mut i: i64 = 1;
+    while i <= n {
+        acc = acc + i;
+        i = i + 1;
+    }
+    return acc;
+}

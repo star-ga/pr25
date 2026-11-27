@@ -1,0 +1,9 @@
+// Lint fixture tree: boundary/src/keep.mind of this tree is a byte copy of this file. Every body
+// here is shorter than 12 tokens, so only the equal SHA-256 refuses the pair.
+pub fn keep_value(x: i64) -> i64 {
+    return x;
+}
+
+pub fn keep_next(x: i64) -> i64 {
+    return x + 1;
+}
