@@ -293,7 +293,7 @@ b11 8,10,12,14,16,18,20,22,24,25,26 2 !N511 * 3 = P256 R127-134
 
 ### B3. Variants 1 to 15 (the selected variants of v0.4)
 
-Variants 1 to 6 keep the original selected faulty variants of v0.4; two of them are coupled (R15; Note p3, section 4). Variants 7 to 15 omit one normal condition, in the helper of the model only (R16, R28-39). The names in the comment lines are those of reference_model/pr25_model_check.py:109-157.
+Variants 1 to 6 keep the original selected faulty variants of v0.4; two of them are coupled (R15; Note p3, section 4). Variants 7 to 15 omit one normal condition, in the helper of the model only (R16, R28-39). The comment lines of v01.tbl to v06.tbl use the names of reference_model/pr25_model_check.py:109-157. The comment lines of v07.tbl to v15.tbl say "v0.4 helper omission": variant K omits flag K - 7 (R31), and reference_model/pr25_verify.py:264-268 names this check omit_shared_ followed by the name of flag K - 7 (pr25_verify.py:38-40).
 
 #### mind_reference/spec/rules/v01.tbl
 
