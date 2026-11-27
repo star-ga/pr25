@@ -1,0 +1,554 @@
+// Gate G11 of the gate runner: the malformed-input boundary. Native backend, i64 only.
+// Gate form (../API.txt): pub fn g11_g11_run(ctx: i64) -> i64, 1 PASS, 0 FAIL.
+// Part 1: pr25boundary and pr25boracle with no argument both exit 0 and print the same
+//   descriptor records, and the SHA-256 of the records is the digest of row d of
+//   mind_reference/expected/w0_digests.txt of the repository (also for a tree, as G0
+//   reads compiler.txt). The first differing record is printed.
+// Part 2: for each line "<id> <code> <origin>" of boundary/corpus/CASES.txt and of
+//   boundary_oracle/cases/CASES.txt of the root, `list <folder>/<id>.lst` of both
+//   programs, run in the folder of that list, exits 0 and prints "L <code>". Each of the
+//   two lists holds at least one case of each of the 11 list codes.
+// Part 3: the model in mode range exits 0 and prints 192 F, 2 W and 6 M lines, then the
+//   last line "T <a> <b>" with a = b and a >= 1 (calls out of range = calls refused).
+// G11 passes only when the three parts pass; each part runs and prints its own lines.
+// Logs in the output folder: g11_desc_b.txt, g11_desc_o.txt, g11_list_b.txt,
+// g11_list_o.txt, g11_range.txt.
+import io;
+import run;
+
+fn g11_dec(v: i64) -> i64 {
+    return io_out(io_adddec(io_new(24), v));
+}
+
+fn g11_w(c0: i64, c1: i64, c2: i64, c3: i64, c4: i64, c5: i64, c6: i64, c7: i64) -> i64 {
+    return io_add8(io_new(64), c0, c1, c2, c3, c4, c5, c6, c7);
+}
+
+// "boundary", or "boundary_oracle" when oracle is 1.
+fn g11_boundary(oracle: i64) -> i64 {
+    let s: i64 = g11_w(98, 111, 117, 110, 100, 97, 114, 121);
+    if oracle == 1 {
+        io_add8(s, 95, 111, 114, 97, 99, 108, 101, 0)
+    }
+    return s;
+}
+
+// "g11_<c0..c3>_<c>.txt": a log of the output folder (c: 98 the classifier, 111 the oracle).
+fn g11_log(c0: i64, c1: i64, c2: i64, c3: i64, c: i64) -> i64 {
+    let s: i64 = g11_w(103, 49, 49, 95, c0, c1, c2, c3);
+    io_add8(s, 95, c, 46, 116, 120, 116, 0, 0);
+    return s;
+}
+
+// The record of the project dir when its ELF exists, or 0 (printed as a FAIL line).
+fn g11_project(ctx: i64, dir: i64) -> i64 {
+    let p: i64 = run_ctx_find(ctx, dir);
+    if p == 0 {
+        print("  FAIL  PROJECTS.txt names no project ");
+        io_line(dir);
+        return 0;
+    }
+    if __mind_sys_newfstatat(run_proj_fd(p), run_elf_rel(run_proj_name(p)), io_zalloc(256), 0) != 0 {
+        print("  FAIL  the ELF of the project is missing: ");
+        io_line(run_proj_elf(p));
+        return 0;
+    }
+    return p;
+}
+
+// 1 when byte c is a lower-case hex digit.
+fn g11_is_hex(c: i64) -> i64 {
+    if c >= 48 && c <= 57 {
+        return 1;
+    }
+    if c >= 97 && c <= 102 {
+        return 1;
+    }
+    return 0;
+}
+
+// From offset j of a (n bytes): spaces, 64 hex digits, then a space. Copies the digits
+// to out (65 bytes, a zero byte last): 1, or 0 when the bytes break this form.
+fn g11_hex_at(a: i64, n: i64, j: i64, out: i64) -> i64 {
+    let mut i: i64 = j;
+    while i < n && io_byte(a, i) == 32 {
+        i = i + 1;
+    }
+    if i + 64 >= n {
+        return 0;
+    }
+    let mut k: i64 = 0;
+    while k < 64 {
+        if g11_is_hex(io_byte(a, i + k)) == 0 {
+            return 0;
+        }
+        k = k + 1;
+    }
+    if io_byte(a, i + 64) != 32 {
+        return 0;
+    }
+    io_copy_bytes(out, a + i, 64);
+    __mind_store_i8(out + 64, 0);
+    return 1;
+}
+
+// The digest of row d ("d", spaces, 64 hex digits, a space, at the start of a line) of
+// mind_reference/expected/w0_digests.txt of the repository into out: 1, or 0.
+fn g11_row_d(ctx: i64, out: i64) -> i64 {
+    let p: i64 = run_add_mr(io_new(64));
+    // "expected/w0_digests.txt"
+    io_add8(p, 101, 120, 112, 101, 99, 116, 101, 100);
+    io_add8(p, 47, 119, 48, 95, 100, 105, 103, 101);
+    io_add8(p, 115, 116, 115, 46, 116, 120, 116, 0);
+    let b: i64 = io_read(run_ctx_repo(ctx), p);
+    if b == 0 {
+        return 0;
+    }
+    let a: i64 = io_blob_addr(b);
+    let n: i64 = io_blob_len(b);
+    let mut i: i64 = 0;
+    while i + 1 < n {
+        let mut start: i64 = 0;
+        if i == 0 {
+            start = 1;
+        } else {
+            if io_byte(a, i - 1) == 10 {
+                start = 1;
+            }
+        }
+        if start == 1 && io_byte(a, i) == 100 && io_byte(a, i + 1) == 32 {
+            return g11_hex_at(a, n, i + 1, out);
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+// The number of line feeds in the file path of the output folder, or -1.
+fn g11_lines(ctx: i64, path: i64) -> i64 {
+    let b: i64 = io_read(run_ctx_out(ctx), path);
+    if b == 0 {
+        return 0 - 1;
+    }
+    let a: i64 = io_blob_addr(b);
+    return io_line_no(a, io_blob_len(b)) - 1;
+}
+
+// Part 1: the descriptor records of the classifier (pb) and the oracle (po).
+fn g11_part1(ctx: i64, pb: i64, po: i64) -> i64 {
+    let eb: i64 = run_proj_elf(pb);
+    let eo: i64 = run_proj_elf(po);
+    let lb: i64 = g11_log(100, 101, 115, 99, 98);
+    let lo: i64 = g11_log(100, 101, 115, 99, 111);
+    let rb: i64 = run_spawn(ctx, eb, run_argv(eb, 0, 0, 0, 0, 0), run_proj_fd(pb), lb);
+    let ro: i64 = run_spawn(ctx, eo, run_argv(eo, 0, 0, 0, 0, 0), run_proj_fd(po), lo);
+    let od: i64 = run_ctx_out(ctx);
+    let d: i64 = io_cmp_text(od, lb, od, lo);
+    let h: i64 = io_zalloc(72);
+    let w: i64 = io_zalloc(72);
+    let hr: i64 = io_sha_file(od, lb, h);
+    let wr: i64 = g11_row_d(ctx, w);
+    let mut hs: i64 = 0;
+    if hr == 0 && wr == 1 && io_eq(h, w) == 1 {
+        hs = 1;
+    }
+    if rb == 0 && ro == 0 && d == 0 && hs == 1 {
+        print("  PASS  part 1: pr25boundary and pr25boracle exit 0 and print the same ");
+        g11_dec(g11_lines(ctx, lb));
+        print(" descriptor records, SHA-256 ");
+        io_out(h);
+        print(" = row d of mind_reference/expected/w0_digests.txt\n");
+        return 1;
+    }
+    if rb != 0 || ro != 0 {
+        print("  FAIL  part 1: exit of pr25boundary ");
+        g11_dec(rb);
+        print(", of pr25boracle ");
+        g11_dec(ro);
+        print("\n");
+    }
+    if d != 0 {
+        print("  FAIL  part 1: the descriptor records of pr25boundary (<) and pr25boracle (>) differ\n");
+    }
+    if hs == 0 {
+        print("  FAIL  part 1: the SHA-256 of the pr25boundary records is not the digest of row d of mind_reference/expected/w0_digests.txt");
+        if wr == 0 {
+            print(" (no row d in the file of the repository)");
+        }
+        print("\n");
+    }
+    return 0;
+}
+
+// 1 when v is one of the 11 list codes: 1, 10 to 14, 20 to 24.
+fn g11_is_code(v: i64) -> i64 {
+    if v == 1 {
+        return 1;
+    }
+    if v >= 10 && v <= 14 {
+        return 1;
+    }
+    if v >= 20 && v <= 24 {
+        return 1;
+    }
+    return 0;
+}
+
+// 1 when byte c may be in a case id: a-z, 0-9, _.
+fn g11_id_byte(c: i64) -> i64 {
+    if c >= 97 && c <= 122 {
+        return 1;
+    }
+    if c >= 48 && c <= 57 {
+        return 1;
+    }
+    if c == 95 {
+        return 1;
+    }
+    return 0;
+}
+
+// One case line at a (n bytes, no line feed): "<id> <code>", then the end or a space.
+// The id (1 to 16 bytes of a-z 0-9 _) is appended to id. Returns the code, or -1 when
+// the line breaks this form or the code is not a list code.
+fn g11_parse_case(a: i64, n: i64, id: i64) -> i64 {
+    let mut i: i64 = 0;
+    while i < n && i < 17 && g11_id_byte(io_byte(a, i)) == 1 {
+        i = i + 1;
+    }
+    if i == 0 || i > 16 || i >= n {
+        return 0 - 1;
+    }
+    if io_byte(a, i) != 32 {
+        return 0 - 1;
+    }
+    io_addn(id, a, i);
+    let mut j: i64 = i + 1;
+    let mut v: i64 = 0;
+    while j < n && j < i + 4 && io_byte(a, j) >= 48 && io_byte(a, j) <= 57 {
+        v = v * 10 + io_byte(a, j) - 48;
+        j = j + 1;
+    }
+    if j == i + 1 {
+        return 0 - 1;
+    }
+    if j < n && io_byte(a, j) != 32 {
+        return 0 - 1;
+    }
+    if g11_is_code(v) == 0 {
+        return 0 - 1;
+    }
+    return v;
+}
+
+// 1 when the log of the output folder holds exactly "L <code>" and a line feed.
+fn g11_is_l(ctx: i64, log: i64, code: i64) -> i64 {
+    let b: i64 = io_read(run_ctx_out(ctx), log);
+    if b == 0 {
+        return 0;
+    }
+    let want: i64 = io_adddec(g11_w(76, 32, 0, 0, 0, 0, 0, 0), code);
+    io_add8(want, 10, 0, 0, 0, 0, 0, 0, 0);
+    if io_blob_len(b) != io_len(want) {
+        return 0;
+    }
+    if io_first_diff(io_blob_addr(b), io_blob_len(b), want, io_len(want)) >= 0 {
+        return 0;
+    }
+    return 1;
+}
+
+// Print "<name> exit <rc>: <first line of the log>" (at most 40 bytes; a byte outside
+// 32..126 is printed as '?').
+fn g11_show(ctx: i64, name: i64, rc: i64, log: i64) -> i64 {
+    io_out(name);
+    print(" exit ");
+    g11_dec(rc);
+    print(": ");
+    let b: i64 = io_read(run_ctx_out(ctx), log);
+    if b == 0 {
+        print("<no log>");
+        return 0;
+    }
+    let a: i64 = io_blob_addr(b);
+    let s: i64 = io_new(48);
+    let mut i: i64 = 0;
+    while i < io_blob_len(b) && i < 40 && io_byte(a, i) != 10 {
+        let mut c: i64 = io_byte(a, i);
+        if c < 32 || c > 126 {
+            c = 63;
+        }
+        io_add8(s, c, 0, 0, 0, 0, 0, 0, 0);
+        i = i + 1;
+    }
+    io_out(s);
+    return 0;
+}
+
+// Add 1 to slot k of the table t.
+fn g11_inc(t: i64, k: i64) -> i64 {
+    io_st(t, k, io_ld(t, k) + 1);
+    return 0;
+}
+
+// The job table of one case list: slot 0 ctx, 1 classifier, 2 oracle, 3 the project of
+// the list, 4 the list folder ("corpus" or "cases"), 5 the code table (slot = code),
+// 6 cases, 7 misses, 8 lines that break the case form.
+// One case line: run `list <folder>/<id>.lst` of both programs in the folder of the list.
+fn g11_case(job: i64, a: i64, n: i64) -> i64 {
+    let ctx: i64 = io_ld(job, 0);
+    let home: i64 = io_ld(job, 3);
+    let path: i64 = io_addz(g11_w(0, 0, 0, 0, 0, 0, 0, 0), io_ld(job, 4));
+    io_add8(path, 47, 0, 0, 0, 0, 0, 0, 0);
+    let code: i64 = g11_parse_case(a, n, path);
+    if code < 0 {
+        g11_inc(job, 8);
+        print("  FAIL  part 2: a line of mind_reference/");
+        io_out(run_proj_dir(home));
+        print("/");
+        io_out(io_ld(job, 4));
+        print("/CASES.txt breaks the form <id> <code> <origin>\n");
+        return 0;
+    }
+    io_add8(path, 46, 108, 115, 116, 0, 0, 0, 0);
+    g11_inc(job, 6);
+    io_st(io_ld(job, 5), code, io_ld(io_ld(job, 5), code) + 1);
+    let lb: i64 = g11_log(108, 105, 115, 116, 98);
+    let lo: i64 = g11_log(108, 105, 115, 116, 111);
+    let word: i64 = g11_w(108, 105, 115, 116, 0, 0, 0, 0);
+    let eb: i64 = run_proj_elf(io_ld(job, 1));
+    let eo: i64 = run_proj_elf(io_ld(job, 2));
+    let rb: i64 = run_spawn(ctx, eb, run_argv(eb, word, path, 0, 0, 0), run_proj_fd(home), lb);
+    let ro: i64 = run_spawn(ctx, eo, run_argv(eo, word, path, 0, 0, 0), run_proj_fd(home), lo);
+    if rb == 0 && ro == 0 && g11_is_l(ctx, lb, code) == 1 && g11_is_l(ctx, lo, code) == 1 {
+        return 1;
+    }
+    g11_inc(job, 7);
+    print("  FAIL  part 2: mind_reference/");
+    io_out(run_proj_dir(home));
+    print("/");
+    io_out(path);
+    print(" expected L ");
+    g11_dec(code);
+    print("; ");
+    g11_show(ctx, run_proj_name(io_ld(job, 1)), rb, lb);
+    print("; ");
+    g11_show(ctx, run_proj_name(io_ld(job, 2)), ro, lo);
+    print("\n");
+    return 0;
+}
+
+// Codes of the list with no case: each printed as a FAIL line. 1 when there is none.
+fn g11_codes_ok(job: i64) -> i64 {
+    let mut ok: i64 = 1;
+    let mut v: i64 = 1;
+    while v <= 24 {
+        if g11_is_code(v) == 1 && io_ld(io_ld(job, 5), v) == 0 {
+            print("  FAIL  part 2: no case of code ");
+            g11_dec(v);
+            print(" in mind_reference/");
+            io_out(run_proj_dir(io_ld(job, 3)));
+            print("/");
+            io_out(io_ld(job, 4));
+            print("/CASES.txt\n");
+            ok = 0;
+        }
+        v = v + 1;
+    }
+    return ok;
+}
+
+// Part 2 for the list <sub>/CASES.txt of the project home.
+fn g11_case_list(ctx: i64, pb: i64, po: i64, home: i64, sub: i64) -> i64 {
+    let job: i64 = io_zalloc(8 * 10);
+    io_st(job, 0, ctx);
+    io_st(job, 1, pb);
+    io_st(job, 2, po);
+    io_st(job, 3, home);
+    io_st(job, 4, sub);
+    io_st(job, 5, io_zalloc(8 * 32));
+    let cf: i64 = io_addz(g11_w(0, 0, 0, 0, 0, 0, 0, 0), sub);
+    // "/CASES.txt"
+    io_add8(cf, 47, 67, 65, 83, 69, 83, 46, 116);
+    io_add8(cf, 120, 116, 0, 0, 0, 0, 0, 0);
+    let b: i64 = io_read(run_proj_fd(home), cf);
+    if b == 0 {
+        print("  FAIL  part 2: cannot read mind_reference/");
+        io_out(run_proj_dir(home));
+        print("/");
+        io_line(cf);
+        return 0;
+    }
+    let a: i64 = io_blob_addr(b);
+    let n: i64 = io_blob_len(b);
+    let mut pos: i64 = 0;
+    while pos < n {
+        let mut e: i64 = pos;
+        while e < n && io_byte(a, e) != 10 {
+            e = e + 1;
+        }
+        if e == n {
+            // The last line has no line feed.
+            g11_inc(job, 8)
+        }
+        g11_case(job, a + pos, e - pos);
+        pos = e + 1;
+    }
+    let codes: i64 = g11_codes_ok(job);
+    let mut r: i64 = 0;
+    if io_ld(job, 7) == 0 && io_ld(job, 8) == 0 && codes == 1 {
+        r = 1;
+        print("  PASS  part 2: mind_reference/");
+    } else {
+        print("  FAIL  part 2: mind_reference/");
+    }
+    io_out(run_proj_dir(home));
+    print("/");
+    io_out(cf);
+    print(": ");
+    g11_dec(io_ld(job, 6));
+    print(" cases, ");
+    g11_dec(io_ld(job, 7));
+    print(" with a result other than the expected L line of both programs, ");
+    g11_dec(io_ld(job, 8));
+    print(" lines out of the case form\n");
+    return r;
+}
+
+// A decimal at a + i (optional '-', 1 to 18 digits) into slot k of t; the offset after
+// it, or -1.
+fn g11_num(a: i64, i: i64, n: i64, t: i64, k: i64) -> i64 {
+    let mut j: i64 = i;
+    let mut neg: i64 = 0;
+    if j < n && io_byte(a, j) == 45 {
+        neg = 1;
+        j = j + 1;
+    }
+    let st: i64 = j;
+    let mut v: i64 = 0;
+    while j < n && j < st + 18 && io_byte(a, j) >= 48 && io_byte(a, j) <= 57 {
+        v = v * 10 + io_byte(a, j) - 48;
+        j = j + 1;
+    }
+    if j == st {
+        return 0 - 1;
+    }
+    if neg == 1 {
+        v = 0 - v;
+    }
+    io_st(t, k, v);
+    return j;
+}
+
+// One line of the range output at a + st .. a + e (e: the offset of its line feed). t:
+// slot 0 F, 1 W, 2 M, 3 T, 4 other lines, 5 and 6 the T counts, 7 the end of the T line.
+fn g11_range_line(a: i64, st: i64, e: i64, t: i64) -> i64 {
+    let c: i64 = io_byte(a, st);
+    if e > st && c == 70 {
+        return g11_inc(t, 0);
+    }
+    if e > st && c == 87 {
+        return g11_inc(t, 1);
+    }
+    if e > st && c == 77 {
+        return g11_inc(t, 2);
+    }
+    if e > st + 1 && c == 84 && io_byte(a, st + 1) == 32 {
+        let j: i64 = g11_num(a, st + 2, e, t, 5);
+        if j > 0 && j < e && io_byte(a, j) == 32 {
+            if g11_num(a, j + 1, e, t, 6) == e {
+                io_st(t, 7, e);
+                return g11_inc(t, 3);
+            }
+        }
+    }
+    return g11_inc(t, 4);
+}
+
+// Part 3: the model in mode range.
+fn g11_part3(ctx: i64, pm: i64) -> i64 {
+    let e: i64 = run_proj_elf(pm);
+    // "g11_range.txt"
+    let log: i64 = g11_w(103, 49, 49, 95, 114, 97, 110, 103);
+    io_add8(log, 101, 46, 116, 120, 116, 0, 0, 0);
+    let word: i64 = g11_w(114, 97, 110, 103, 101, 0, 0, 0);
+    let rc: i64 = run_spawn(ctx, e, run_argv(e, word, 0, 0, 0, 0), run_proj_fd(pm), log);
+    let t: i64 = io_zalloc(8 * 8);
+    io_st(t, 7, 0 - 1);
+    let b: i64 = io_read(run_ctx_out(ctx), log);
+    let mut n: i64 = 0;
+    if b != 0 {
+        let a: i64 = io_blob_addr(b);
+        n = io_blob_len(b);
+        let mut pos: i64 = 0;
+        while pos < n {
+            let mut q: i64 = pos;
+            while q < n && io_byte(a, q) != 10 {
+                q = q + 1;
+            }
+            if q == n {
+                g11_inc(t, 4)
+            } else {
+                g11_range_line(a, pos, q, t)
+            }
+            pos = q + 1;
+        }
+    }
+    let mut ok: i64 = 0;
+    if rc == 0 && io_ld(t, 0) == 192 && io_ld(t, 1) == 2 && io_ld(t, 2) == 6 && io_ld(t, 4) == 0 {
+        if io_ld(t, 3) == 1 && io_ld(t, 7) == n - 1 && io_ld(t, 5) == io_ld(t, 6) && io_ld(t, 5) >= 1 {
+            ok = 1;
+        }
+    }
+    if ok == 1 {
+        print("  PASS  part 3: model range exits 0; 192 F, 2 W and 6 M lines, then T ");
+    } else {
+        print("  FAIL  part 3: model range exit ");
+        g11_dec(rc);
+        print("; ");
+        g11_dec(io_ld(t, 0));
+        print(" F, ");
+        g11_dec(io_ld(t, 1));
+        print(" W, ");
+        g11_dec(io_ld(t, 2));
+        print(" M, ");
+        g11_dec(io_ld(t, 3));
+        print(" T and ");
+        g11_dec(io_ld(t, 4));
+        print(" other lines (want 192, 2, 6, one T line last, 0); T ");
+    }
+    g11_dec(io_ld(t, 5));
+    print(" ");
+    g11_dec(io_ld(t, 6));
+    print(" (calls out of range, calls refused)\n");
+    return ok;
+}
+
+// G11: the malformed-input boundary.
+pub fn g11_g11_run(ctx: i64) -> i64 {
+    let pb: i64 = g11_project(ctx, g11_boundary(0));
+    let po: i64 = g11_project(ctx, g11_boundary(1));
+    let pm: i64 = g11_project(ctx, g11_w(109, 111, 100, 101, 108, 0, 0, 0));
+    let mut r1: i64 = 0;
+    let mut r2: i64 = 0;
+    let mut r3: i64 = 0;
+    if pb != 0 && po != 0 {
+        r1 = g11_part1(ctx, pb, po);
+        let c1: i64 = g11_case_list(ctx, pb, po, pb, g11_w(99, 111, 114, 112, 117, 115, 0, 0));
+        let c2: i64 = g11_case_list(ctx, pb, po, po, g11_w(99, 97, 115, 101, 115, 0, 0, 0));
+        if c1 == 1 && c2 == 1 {
+            r2 = 1;
+        }
+    } else {
+        print("  FAIL  part 1 and part 2: not run, a boundary program is missing\n");
+    }
+    if pm != 0 {
+        r3 = g11_part3(ctx, pm);
+    } else {
+        print("  FAIL  part 3: not run, the model program is missing\n");
+    }
+    if r1 == 1 && r2 == 1 && r3 == 1 {
+        return 1;
+    }
+    return 0;
+}
