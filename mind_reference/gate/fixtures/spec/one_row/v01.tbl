@@ -1,0 +1,2 @@
+# Variant 1 (v0.4 omit_commit_recheck): start does not test the nine conditions or the binding.
+=b02 1 1 * * 2 = 1 R75-77

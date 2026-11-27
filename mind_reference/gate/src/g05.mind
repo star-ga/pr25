@@ -1,0 +1,552 @@
+// Gates G5 and G6 of the gate runner, and the check that INTERFACE.md part B equals the
+// files of mind_reference/spec/rules. Native backend, i64 only. Gate form of ../API.txt.
+// G5: model `table 0` and spec `table mind_reference/spec/rules 0` give the same 221,184
+// records, and their SHA-256 is W0(c); part B of INTERFACE.md equals the rules files.
+// G6: model `table K` and spec `table mind_reference/spec/rules K` for K = 1 to 23.
+// The model runs in its project folder; the spec runs in the context root, so the rules
+// folder is the one of the root. The first differing record is printed as
+// "s e <model value> <spec value> <row id>"; the row id comes from spec mode `why`.
+// Negative control in every run: the rules folder mind_reference/gate/fixtures/spec/one_row
+// of the repository (row b10 of its base.tbl gives output 1 in place of 0) must give the
+// first differing record "0 7 0 1 b10" for table 0 (G5) and table 1 (G6), and its
+// base.tbl must differ from the part B block of base.tbl at line 22 (G5).
+// Logs go to the output folder as g<gate>_<project index>_<what>.
+import io;
+import run;
+
+fn g05_w(c0: i64, c1: i64, c2: i64, c3: i64, c4: i64, c5: i64, c6: i64, c7: i64) -> i64 {
+    return io_add8(io_new(96), c0, c1, c2, c3, c4, c5, c6, c7);
+}
+
+fn g05_dec(v: i64) -> i64 {
+    return io_out(io_adddec(io_new(24), v));
+}
+
+// "mind_reference/spec/rules"
+fn g05_rules() -> i64 {
+    let s: i64 = g05_w(109, 105, 110, 100, 95, 114, 101, 102);
+    io_add8(s, 101, 114, 101, 110, 99, 101, 47, 115);
+    io_add8(s, 112, 101, 99, 47, 114, 117, 108, 101);
+    return io_add8(s, 115, 0, 0, 0, 0, 0, 0, 0);
+}
+
+// "mind_reference/gate/fixtures/spec/one_row"
+fn g05_fixture() -> i64 {
+    let s: i64 = g05_w(109, 105, 110, 100, 95, 114, 101, 102);
+    io_add8(s, 101, 114, 101, 110, 99, 101, 47, 103);
+    io_add8(s, 97, 116, 101, 47, 102, 105, 120, 116);
+    io_add8(s, 117, 114, 101, 115, 47, 115, 112, 101);
+    io_add8(s, 99, 47, 111, 110, 101, 95, 114, 111);
+    return io_add8(s, 119, 0, 0, 0, 0, 0, 0, 0);
+}
+
+// "mind_reference/INTERFACE.md"
+fn g05_iface() -> i64 {
+    let s: i64 = g05_w(109, 105, 110, 100, 95, 114, 101, 102);
+    io_add8(s, 101, 114, 101, 110, 99, 101, 47, 73);
+    io_add8(s, 78, 84, 69, 82, 70, 65, 67, 69);
+    return io_add8(s, 46, 109, 100, 0, 0, 0, 0, 0);
+}
+
+// W0(c): "075d0205e91f03ea7ffa439c2f5d96f37f4469bd3bc058aa6b5e43a52502e417"
+fn g05_w0c() -> i64 {
+    let s: i64 = g05_w(48, 55, 53, 100, 48, 50, 48, 53);
+    io_add8(s, 101, 57, 49, 102, 48, 51, 101, 97);
+    io_add8(s, 55, 102, 102, 97, 52, 51, 57, 99);
+    io_add8(s, 50, 102, 53, 100, 57, 54, 102, 51);
+    io_add8(s, 55, 102, 52, 52, 54, 57, 98, 100);
+    io_add8(s, 51, 98, 99, 48, 53, 56, 97, 97);
+    io_add8(s, 54, 98, 53, 101, 52, 51, 97, 53);
+    return io_add8(s, 50, 53, 48, 50, 101, 52, 49, 55);
+}
+
+// Name i of the 25 rules files: 0 FORMAT.txt, 1 base.tbl, 2..24 v01.tbl..v23.tbl.
+fn g05_rname(i: i64) -> i64 {
+    if i == 0 {
+        return io_add8(g05_w(70, 79, 82, 77, 65, 84, 46, 116), 120, 116, 0, 0, 0, 0, 0, 0);
+    }
+    if i == 1 {
+        return g05_w(98, 97, 115, 101, 46, 116, 98, 108);
+    }
+    return g05_w(118, 48 + (i - 1) / 10, 48 + (i - 1) % 10, 46, 116, 98, 108, 0);
+}
+
+// Index of the project with folder line dir when its ELF exists; else -1 (FAIL printed).
+fn g05_proj(ctx: i64, dir: i64) -> i64 {
+    let mut i: i64 = 0;
+    while i < run_ctx_nproj(ctx) {
+        let p: i64 = run_ctx_proj(ctx, i);
+        if io_eq(run_proj_dir(p), dir) == 1 {
+            if __mind_sys_newfstatat(run_proj_fd(p), run_elf_rel(run_proj_name(p)), io_zalloc(256), 0) == 0 {
+                return i;
+            }
+            print("  FAIL  the ELF is missing: ");
+            io_line(run_proj_elf(p));
+            return 0 - 1;
+        }
+        i = i + 1;
+    }
+    print("  FAIL  PROJECTS.txt names no project ");
+    io_line(dir);
+    return 0 - 1;
+}
+
+// A job of gate g: slots 0 model index, 1 spec index, 2 the folder the spec runs in,
+// 3 the rules folder seen from there, 4 g, 5 1 for the negative control. 0 when a
+// project is missing.
+fn g05_job(ctx: i64, g: i64, ctl: i64) -> i64 {
+    let mi: i64 = g05_proj(ctx, g05_w(109, 111, 100, 101, 108, 0, 0, 0));
+    let si: i64 = g05_proj(ctx, g05_w(115, 112, 101, 99, 0, 0, 0, 0));
+    if mi < 0 || si < 0 {
+        return 0;
+    }
+    let j: i64 = io_zalloc(8 * 8);
+    io_st(j, 0, mi);
+    io_st(j, 1, si);
+    io_st(j, 2, run_ctx_root(ctx));
+    io_st(j, 3, g05_rules());
+    io_st(j, 4, g);
+    io_st(j, 5, ctl);
+    if ctl == 1 {
+        io_st(j, 2, run_ctx_repo(ctx));
+        io_st(j, 3, g05_fixture())
+    }
+    return j;
+}
+
+// "g<g>_<index of who>_[ctl_]<what>" (who 0 the model, 1 the spec; what 0 table.txt, 1 why.txt).
+fn g05_log(j: i64, who: i64, what: i64) -> i64 {
+    let s: i64 = io_adddec(g05_w(103, 0, 0, 0, 0, 0, 0, 0), io_ld(j, 4));
+    io_add8(s, 95, 0, 0, 0, 0, 0, 0, 0);
+    io_adddec(s, io_ld(j, who));
+    io_add8(s, 95, 0, 0, 0, 0, 0, 0, 0);
+    if io_ld(j, 5) == 1 {
+        io_add8(s, 99, 116, 108, 95, 0, 0, 0, 0)
+    }
+    if what == 1 {
+        return io_add8(s, 119, 104, 121, 46, 116, 120, 116, 0);
+    }
+    return io_add8(io_add8(s, 116, 97, 98, 108, 101, 46, 116, 120), 116, 0, 0, 0, 0, 0, 0, 0);
+}
+
+// Run model `table k` (who 0) or spec `table <rules> k` (who 1) into its log: the exit status.
+fn g05_table_run(ctx: i64, j: i64, who: i64, k: i64) -> i64 {
+    let p: i64 = run_ctx_proj(ctx, io_ld(j, who));
+    let e: i64 = run_proj_elf(p);
+    let t: i64 = g05_w(116, 97, 98, 108, 101, 0, 0, 0);
+    let kd: i64 = io_adddec(io_new(8), k);
+    if who == 0 {
+        return run_spawn(ctx, e, run_argv(e, t, kd, 0, 0, 0), run_proj_fd(p), g05_log(j, 0, 0));
+    }
+    return run_spawn(ctx, e, run_argv(e, t, io_ld(j, 3), kd, 0, 0), io_ld(j, 2), g05_log(j, 1, 0));
+}
+
+// The first line of a log file of the output folder (at most 80 bytes), or "?".
+fn g05_first_line(ctx: i64, log: i64) -> i64 {
+    let b: i64 = io_read(run_ctx_out(ctx), log);
+    let s: i64 = io_new(96);
+    if b == 0 || io_blob_len(b) == 0 {
+        return io_add8(s, 63, 0, 0, 0, 0, 0, 0, 0);
+    }
+    let mut n: i64 = 0;
+    while n < io_blob_len(b) && n < 80 && io_byte(io_blob_addr(b), n) != 10 {
+        n = n + 1;
+    }
+    return io_addn(s, io_blob_addr(b), n);
+}
+
+// The row id that fires for the record of r in variant k: spec mode `why`.
+fn g05_why(ctx: i64, j: i64, r: i64, k: i64) -> i64 {
+    let e: i64 = run_proj_elf(run_ctx_proj(ctx, io_ld(j, 1)));
+    let sd: i64 = io_adddec(io_new(8), io_ld(r, 1));
+    let ed: i64 = io_adddec(io_new(8), io_ld(r, 2));
+    let kd: i64 = io_adddec(io_new(8), k);
+    let av: i64 = run_argv(e, g05_w(119, 104, 121, 0, 0, 0, 0, 0), io_ld(j, 3), sd, ed, kd);
+    if run_spawn(ctx, e, av, io_ld(j, 2), g05_log(j, 1, 1)) != 0 {
+        return g05_w(63, 0, 0, 0, 0, 0, 0, 0);
+    }
+    return g05_first_line(ctx, g05_log(j, 1, 1));
+}
+
+// The decimal of line ln (1 = first) of a[0..n), or -1000000 when it has none.
+fn g05_value(a: i64, n: i64, ln: i64) -> i64 {
+    let mut i: i64 = 0;
+    let mut l: i64 = 1;
+    while i < n && l < ln {
+        if io_byte(a, i) == 10 {
+            l = l + 1;
+        }
+        i = i + 1;
+    }
+    let mut sg: i64 = 1;
+    if i < n && io_byte(a, i) == 45 {
+        sg = 0 - 1;
+        i = i + 1;
+    }
+    let mut v: i64 = 0;
+    let mut d: i64 = 0;
+    while i < n && io_byte(a, i) != 10 {
+        let c: i64 = io_byte(a, i);
+        if c < 48 || c > 57 || d >= 12 {
+            return 0 - 1000000;
+        }
+        v = 10 * v + c - 48;
+        d = d + 1;
+        i = i + 1;
+    }
+    if d == 0 {
+        return 0 - 1000000;
+    }
+    return sg * v;
+}
+
+// The count of line feeds of a[0..n); -1 when the last byte is not a line feed.
+fn g05_lines(a: i64, n: i64) -> i64 {
+    if n == 0 || io_byte(a, n - 1) != 10 {
+        return 0 - 1;
+    }
+    let mut c: i64 = 0;
+    let mut i: i64 = 0;
+    while i < n {
+        if io_byte(a, i) == 10 {
+            c = c + 1;
+        }
+        i = i + 1;
+    }
+    return c;
+}
+
+// Run and compare table k of the model and the spec. Result slots: 0 state (0 the same
+// 221,184 records, 1 a record differs, 2 a run failed, 3 the same bytes but not 221,184
+// lines), 1 s, 2 e, 3 model value, 4 spec value, 5 row id (state 2: the first spec
+// output line), 6 model exit, 7 spec exit.
+fn g05_compare(ctx: i64, j: i64, k: i64) -> i64 {
+    let r: i64 = io_zalloc(8 * 8);
+    io_st(r, 6, g05_table_run(ctx, j, 0, k));
+    io_st(r, 7, g05_table_run(ctx, j, 1, k));
+    let mb: i64 = io_read(run_ctx_out(ctx), g05_log(j, 0, 0));
+    let sb: i64 = io_read(run_ctx_out(ctx), g05_log(j, 1, 0));
+    if io_ld(r, 6) != 0 || io_ld(r, 7) != 0 || mb == 0 || sb == 0 {
+        io_st(r, 0, 2);
+        io_st(r, 5, g05_first_line(ctx, g05_log(j, 1, 0)));
+        return r;
+    }
+    let a: i64 = io_blob_addr(mb);
+    let an: i64 = io_blob_len(mb);
+    let b: i64 = io_blob_addr(sb);
+    let bn: i64 = io_blob_len(sb);
+    let off: i64 = io_first_diff(a, an, b, bn);
+    if off < 0 {
+        if g05_lines(a, an) != 221184 {
+            io_st(r, 0, 3)
+        }
+        return r;
+    }
+    let ln: i64 = io_line_no(a, off);
+    io_st(r, 0, 1);
+    io_st(r, 1, (ln - 1) / 27);
+    io_st(r, 2, (ln - 1) % 27);
+    io_st(r, 3, g05_value(a, an, ln));
+    io_st(r, 4, g05_value(b, bn, ln));
+    io_st(r, 5, g05_why(ctx, j, r, k));
+    return r;
+}
+
+// Append " <v>", or " -" for no value.
+fn g05_add_val(s: i64, v: i64) -> i64 {
+    io_add8(s, 32, 0, 0, 0, 0, 0, 0, 0);
+    if v == 0 - 1000000 {
+        return io_add8(s, 45, 0, 0, 0, 0, 0, 0, 0);
+    }
+    return io_adddec(s, v);
+}
+
+// "s e <model value> <spec value> <row id>" of a result.
+fn g05_rec(r: i64) -> i64 {
+    let s: i64 = io_adddec(io_new(160), io_ld(r, 1));
+    g05_add_val(s, io_ld(r, 2));
+    g05_add_val(s, io_ld(r, 3));
+    g05_add_val(s, io_ld(r, 4));
+    io_add8(s, 32, 0, 0, 0, 0, 0, 0, 0);
+    return io_addz(s, io_ld(r, 5));
+}
+
+// Print the line of table k; 1 when the model and the spec give the same records.
+fn g05_say(r: i64, k: i64) -> i64 {
+    let st: i64 = io_ld(r, 0);
+    if st == 0 {
+        print("  PASS  table ");
+        g05_dec(k);
+        print(": model and spec give the same 221184 records\n");
+        return 1;
+    }
+    print("  FAIL  table ");
+    g05_dec(k);
+    if st == 1 {
+        print(": first differing record (s e model spec row) ");
+        io_line(g05_rec(r));
+        return 0;
+    }
+    if st == 3 {
+        print(": model and spec give the same bytes, but not 221184 lines\n");
+        return 0;
+    }
+    print(": model exit ");
+    g05_dec(io_ld(r, 6));
+    print(", spec exit ");
+    g05_dec(io_ld(r, 7));
+    print(", first spec output line: ");
+    io_line(io_ld(r, 5));
+    return 0;
+}
+
+// G5: the SHA-256 of the model table 0 output is W0(c).
+fn g05_digest(ctx: i64, j: i64) -> i64 {
+    let h: i64 = io_new(64);
+    if io_sha_file(run_ctx_out(ctx), g05_log(j, 0, 0), h) != 0 {
+        print("  FAIL  cannot read the model table 0 output\n");
+        return 0;
+    }
+    let ok: i64 = io_eq(h, g05_w0c());
+    if ok == 1 {
+        print("  PASS  sha256 of model table 0 ");
+    } else {
+        print("  FAIL  sha256 of model table 0 ");
+    }
+    io_out(h);
+    if ok == 1 {
+        print(" equals W0(c)\n");
+        return 1;
+    }
+    print(" is not W0(c) ");
+    io_line(g05_w0c());
+    return 0;
+}
+
+// The negative control of gate g: the fixture rules folder gives the record "0 7 0 1 b10"
+// for table k.
+fn g05_control(ctx: i64, g: i64, k: i64) -> i64 {
+    let j: i64 = g05_job(ctx, g, 1);
+    if j == 0 {
+        return 0;
+    }
+    let r: i64 = g05_compare(ctx, j, k);
+    let want: i64 = g05_w(48, 32, 55, 32, 48, 32, 49, 32);
+    io_add8(want, 98, 49, 48, 0, 0, 0, 0, 0);
+    let mut ok: i64 = 0;
+    if io_ld(r, 0) == 1 && io_eq(g05_rec(r), want) == 1 {
+        ok = 1;
+    }
+    if ok == 1 {
+        print("  PASS  ");
+    } else {
+        print("  FAIL  ");
+    }
+    print("negative control, rules folder mind_reference/gate/fixtures/spec/one_row, table ");
+    g05_dec(k);
+    if io_ld(r, 0) == 1 {
+        print(": first differing record (s e model spec row) ");
+        io_out(g05_rec(r))
+    } else {
+        print(": no differing record");
+    }
+    if ok == 1 {
+        print(" (expected)\n");
+        return 1;
+    }
+    print("; expected 0 7 0 1 b10\n");
+    return 0;
+}
+
+// 1 when a[i..) holds the bytes of z and then a line feed.
+fn g05_line_is(a: i64, n: i64, i: i64, z: i64) -> i64 {
+    let m: i64 = io_len(z);
+    if i + m >= n || io_first_diff(a + i, m, z, m) >= 0 {
+        return 0;
+    }
+    if io_byte(a, i + m) != 10 {
+        return 0;
+    }
+    return 1;
+}
+
+// The offset of the line after the line that starts at i.
+fn g05_next(a: i64, n: i64, i: i64) -> i64 {
+    let mut e: i64 = i;
+    while e < n && io_byte(a, e) != 10 {
+        e = e + 1;
+    }
+    return e + 1;
+}
+
+// "#### mind_reference/spec/rules/" (part B block heading), then name.
+fn g05_heading(name: i64) -> i64 {
+    let s: i64 = g05_w(35, 35, 35, 35, 32, 109, 105, 110);
+    io_add8(s, 100, 95, 114, 101, 102, 101, 114, 101);
+    io_add8(s, 110, 99, 101, 47, 115, 112, 101, 99);
+    io_add8(s, 47, 114, 117, 108, 101, 115, 47, 0);
+    return io_addz(s, name);
+}
+
+// The block of name in the text a[0..n): bl slot 0 the start of its first line, slot 1
+// the start of its closing fence line. 1 when exactly one heading line names it, the
+// next line that is not empty is the fence "```text", and a fence line "```" closes it.
+fn g05_block(a: i64, n: i64, name: i64, bl: i64) -> i64 {
+    let h: i64 = g05_heading(name);
+    let tx: i64 = g05_w(96, 96, 96, 116, 101, 120, 116, 0);
+    let fc: i64 = g05_w(96, 96, 96, 0, 0, 0, 0, 0);
+    let mut seen: i64 = 0;
+    let mut i: i64 = 0;
+    while i < n {
+        if g05_line_is(a, n, i, h) == 1 {
+            seen = seen + 1;
+            let mut t: i64 = g05_next(a, n, i);
+            while t < n && io_byte(a, t) == 10 {
+                t = t + 1;
+            }
+            if g05_line_is(a, n, t, tx) == 1 {
+                let st: i64 = g05_next(a, n, t);
+                let mut e: i64 = st;
+                while e < n && g05_line_is(a, n, e, fc) == 0 {
+                    e = g05_next(a, n, e);
+                }
+                if e < n {
+                    io_st(bl, 0, st);
+                    io_st(bl, 1, e)
+                }
+            }
+        }
+        i = g05_next(a, n, i);
+    }
+    if seen == 1 && io_ld(bl, 1) > 0 {
+        return 1;
+    }
+    return 0;
+}
+
+// Compare the part B block of name with the file name of the folder rfd: 0 equal, else
+// the first differing line of the file (1 = first); -1 when there is no single closed
+// block or the file cannot be read.
+fn g05_block_cmp(a: i64, n: i64, name: i64, rfd: i64) -> i64 {
+    let bl: i64 = io_zalloc(16);
+    if g05_block(a, n, name, bl) == 0 {
+        return 0 - 1;
+    }
+    let fb: i64 = io_read(rfd, name);
+    if fb == 0 {
+        return 0 - 1;
+    }
+    let off: i64 = io_first_diff(io_blob_addr(fb), io_blob_len(fb), a + io_ld(bl, 0), io_ld(bl, 1) - io_ld(bl, 0));
+    if off < 0 {
+        return 0;
+    }
+    return io_line_no(io_blob_addr(fb), off);
+}
+
+// The count of lines of a[0..n) that start with the part B heading.
+fn g05_nheads(a: i64, n: i64) -> i64 {
+    let h: i64 = g05_heading(io_new(8));
+    let m: i64 = io_len(h);
+    let mut c: i64 = 0;
+    let mut i: i64 = 0;
+    while i < n {
+        if i + m < n && io_first_diff(a + i, m, h, m) < 0 {
+            c = c + 1;
+        }
+        i = g05_next(a, n, i);
+    }
+    return c;
+}
+
+// Part B check: each of the 25 blocks equals its file of the rules folder of the root,
+// and part B holds no other block heading.
+fn g05_partb(ctx: i64) -> i64 {
+    let ib: i64 = io_read(run_ctx_root(ctx), g05_iface());
+    let rfd: i64 = io_open_dir(run_ctx_root(ctx), g05_rules());
+    if ib == 0 || rfd < 0 {
+        print("  FAIL  cannot read mind_reference/INTERFACE.md or open mind_reference/spec/rules\n");
+        return 0;
+    }
+    let mut bad: i64 = 0;
+    let mut i: i64 = 0;
+    while i < 25 {
+        let d: i64 = g05_block_cmp(io_blob_addr(ib), io_blob_len(ib), g05_rname(i), rfd);
+        if d != 0 {
+            bad = bad + 1;
+            print("  FAIL  INTERFACE.md part B, block ");
+            io_out(g05_rname(i));
+            if d < 0 {
+                print(": not one closed block, or the file cannot be read\n");
+            } else {
+                print(": first difference at line ");
+                io_line(io_adddec(io_new(24), d))
+            }
+        }
+        i = i + 1;
+    }
+    __mind_sys_close(rfd);
+    let heads: i64 = g05_nheads(io_blob_addr(ib), io_blob_len(ib));
+    if heads != 25 {
+        bad = bad + 1;
+        print("  FAIL  INTERFACE.md part B has ");
+        g05_dec(heads);
+        print(" block headings, not 25\n");
+    }
+    if bad == 0 {
+        print("  PASS  INTERFACE.md part B: 25 blocks equal the 25 files of mind_reference/spec/rules\n");
+        return 1;
+    }
+    return 0;
+}
+
+// Negative control of part B: base.tbl of the fixture differs from its block at line 22.
+fn g05_partb_control(ctx: i64) -> i64 {
+    let ib: i64 = io_read(run_ctx_root(ctx), g05_iface());
+    let rfd: i64 = io_open_dir(run_ctx_repo(ctx), g05_fixture());
+    let mut d: i64 = 0 - 1;
+    if ib != 0 && rfd >= 0 {
+        d = g05_block_cmp(io_blob_addr(ib), io_blob_len(ib), g05_rname(1), rfd);
+        __mind_sys_close(rfd)
+    }
+    if d == 22 {
+        print("  PASS  ");
+    } else {
+        print("  FAIL  ");
+    }
+    print("negative control, base.tbl of mind_reference/gate/fixtures/spec/one_row against its part B block: first difference at line ");
+    g05_dec(d);
+    if d == 22 {
+        print(" (expected)\n");
+        return 1;
+    }
+    print("; expected 22\n");
+    return 0;
+}
+
+// G5: part B, table 0 of the model and the spec, the W0(c) digest, the two controls.
+pub fn g05_g05_run(ctx: i64) -> i64 {
+    let mut ok: i64 = g05_partb(ctx);
+    ok = ok * g05_partb_control(ctx);
+    let j: i64 = g05_job(ctx, 5, 0);
+    if j == 0 {
+        return 0;
+    }
+    ok = ok * g05_say(g05_compare(ctx, j, 0), 0);
+    ok = ok * g05_digest(ctx, j);
+    return ok * g05_control(ctx, 5, 0);
+}
+
+// G6: tables 1 to 23 of the model and the spec, and the control on table 1.
+pub fn g05_g06_run(ctx: i64) -> i64 {
+    let j: i64 = g05_job(ctx, 6, 0);
+    if j == 0 {
+        return 0;
+    }
+    let mut ok: i64 = 1;
+    let mut k: i64 = 1;
+    while k <= 23 {
+        ok = ok * g05_say(g05_compare(ctx, j, k), k);
+        k = k + 1;
+    }
+    return ok * g05_control(ctx, 6, 1);
+}

@@ -366,3 +366,7 @@ adaf8658048dd3409475e196ab60b4a69b0b372d3de39b63c8202bd7a26e1b3a  ./mind_referen
 5fa71ff2900cc1a37f08ee9f1cdf4e0a78f1fc28739b0c0a57ff296eeab61215  ./mind_reference/spec/src/modes.mind
 2316acc17b69b4d7c2385bfa4c15bee94b1595749079e3e4e6766de7347524ea  ./mind_reference/spec/src/rules.mind
 954361a823a3a3f833ea6dc5633f44025a2df9379787d707156d75fe038deffa  ./mind_reference/spec/src/step.mind
+02b2c53d2e372d99c6781689461779261c7445a7f647249764d30af1b7a4f481  ./mind_reference/gate/src/g05.mind
+3a4119676b2bf60bc79d4b36898a54cba5a69cb003e66844228e148d5f6b988e  ./mind_reference/gate/fixtures/spec/one_row/base.tbl
+88de458ca6dc65a909223c38d244a1412639549f663809c313d5d5d7f9bf7900  ./mind_reference/gate/fixtures/spec/one_row/v01.tbl
+ae2d5cd776eb0d172b2d3cc8aa808ccfb94b580333a146e0840cdbcd7035e1bb  ./mind_reference/spec/README.md
