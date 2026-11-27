@@ -1,0 +1,55 @@
+// Fixture model of the gate runner (the five expected lines, then the CLOCK_MONOTONIC nanoseconds of this run).
+// Mode selfcheck: the lines below. Any other argument list: no output, exit 2.
+fn fx_is_selfcheck(a: i64) -> i64 {
+    let w: i64 = __mind_alloc(16);
+    __mind_store_i8(w, 115);
+    __mind_store_i8(w + 1, 101);
+    __mind_store_i8(w + 2, 108);
+    __mind_store_i8(w + 3, 102);
+    __mind_store_i8(w + 4, 99);
+    __mind_store_i8(w + 5, 104);
+    __mind_store_i8(w + 6, 101);
+    __mind_store_i8(w + 7, 99);
+    __mind_store_i8(w + 8, 107);
+    __mind_store_i8(w + 9, 0);
+    let mut i: i64 = 0;
+    while i < 10 {
+        if __mind_load_i8(a + i) != __mind_load_i8(w + i) {
+            return 0;
+        }
+        i = i + 1;
+    }
+    return 1;
+}
+
+// Print the decimal of v (v >= 0) and a line feed.
+fn fx_put_dec(v: i64) -> i64 {
+    let b: i64 = __mind_alloc(32);
+    let mut d: i64 = 1;
+    while d <= v / 10 {
+        d = d * 10;
+    }
+    let mut p: i64 = 0;
+    while d > 0 {
+        __mind_store_i8(b + p, 48 + (v / d) % 10);
+        p = p + 1;
+        d = d / 10;
+    }
+    __mind_store_i8(b + p, 10);
+    __mind_write(1, b, p + 1, 0 - 1);
+    return 0;
+}
+
+fn main() -> i64 {
+    if __mind_argc() != 2 {
+        return 2;
+    }
+    if fx_is_selfcheck(__mind_argv(1)) == 0 {
+        return 2;
+    }
+    print("3078\n83106\n271453\n302\n42\n");
+    let ts: i64 = __mind_alloc(16);
+    __mind_sys_clock_gettime(1, ts);
+    fx_put_dec(__mind_load_i64(ts + 8));
+    return 0;
+}

@@ -2,8 +2,12 @@
 // mind_reference/gate after `mindc build`:
 //   target/debug/pr25gate <mindc>             G0, then the gates of the gate table
 //   target/debug/pr25gate <mindc> unit        fixed-vector tests of io and run
+//   target/debug/pr25gate <mindc> exec-table [<dir>]   print the exec table
+// <mindc> is an absolute path. <dir> is a tree laid out like the repository root,
+// relative to the repository root or absolute.
 // Exit status: 0 all pass, 1 a check failed, 2 a bad argument or a bad start folder.
 import io;
+import run;
 
 // unit: count one result (cnt slot 0 pass, slot 1 fail) and start its line.
 fn main_tally(cnt: i64, ok: i64) -> i64 {
@@ -184,11 +188,80 @@ fn main_unit_files(cnt: i64) -> i64 {
     return 0;
 }
 
-fn main_unit() -> i64 {
+// A new string of the bytes c0..c7 up to the first 0.
+fn main_w(c0: i64, c1: i64, c2: i64, c3: i64, c4: i64, c5: i64, c6: i64, c7: i64) -> i64 {
+    return io_add8(io_new(32), c0, c1, c2, c3, c4, c5, c6, c7);
+}
+
+// unit: project lines; "model", "model/pack", "gate" pass, the other seven are refused.
+fn main_unit_lines(cnt: i64) -> i64 {
+    let mp: i64 = main_w(109, 111, 100, 101, 108, 47, 112, 97);
+    io_add8(mp, 99, 107, 0, 0, 0, 0, 0, 0);
+    let mut good: i64 = run_project_ok(main_w(109, 111, 100, 101, 108, 0, 0, 0));
+    good = good + run_project_ok(mp) + run_project_ok(main_w(103, 97, 116, 101, 0, 0, 0, 0));
+    let mk: i64 = main_w(47, 98, 105, 110, 47, 109, 107, 100);
+    io_add8(mk, 105, 114, 0, 0, 0, 0, 0, 0);
+    let mut bad: i64 = run_project_ok(mk) + run_project_ok(main_w(46, 46, 47, 120, 0, 0, 0, 0));
+    bad = bad + run_project_ok(main_w(97, 47, 47, 98, 0, 0, 0, 0)) + run_project_ok(io_new(8));
+    bad = bad + run_project_ok(main_w(97, 47, 0, 0, 0, 0, 0, 0));
+    bad = bad + run_project_ok(main_w(77, 111, 100, 101, 108, 0, 0, 0));
+    bad = bad + run_project_ok(main_w(97, 46, 98, 0, 0, 0, 0, 0));
+    main_tally(cnt, main_is(good * 10 + bad, 30));
+    print("project lines: model, model/pack, gate pass; /bin/mkdir, ../x, a//b, empty, a/, Model, a.b refused\n");
+    return mk;
+}
+
+// unit: the context of the repository, its exec table, spawn.
+fn main_unit_run(cnt: i64, mindc: i64) -> i64 {
+    let mk: i64 = main_unit_lines(cnt);
+    let ctx: i64 = run_ctx_open(mindc, 0);
+    if ctx == 0 {
+        main_tally(cnt, 0);
+        print("context of the repository opens\n");
+        return 0;
+    }
+    let g: i64 = run_ctx_find(ctx, main_w(103, 97, 116, 101, 0, 0, 0, 0));
+    let m: i64 = run_ctx_find(ctx, main_w(109, 111, 100, 101, 108, 0, 0, 0));
+    let mut okc: i64 = 0;
+    if run_ctx_projects_ok(ctx) == 1 && run_ctx_nproj(ctx) == 3 && g != 0 && m != 0 {
+        okc = 1;
+    }
+    main_tally(cnt, okc);
+    print("context of the repository opens with the 3 projects of PROJECTS.txt\n");
+    if okc == 0 {
+        return 0;
+    }
+    let t: i64 = run_ctx_table(ctx);
+    main_tally(cnt, main_is(run_table_has(t, mindc) * 10 + run_table_has(t, mk), 10));
+    print("exec table holds the mindc path, not /bin/mkdir\n");
+    let un: i64 = main_unit_name(115);
+    main_tally(cnt, main_is(run_spawn(ctx, mk, run_argv(mk, 0, 0, 0, 0, 0), run_proj_fd(m), un), 0 - 1));
+    print("spawn of /bin/mkdir is refused\n");
+    let nm: i64 = main_w(112, 114, 50, 53, 103, 97, 116, 101);
+    main_tally(cnt, io_eq(run_proj_name(g), nm));
+    print("package name of the project gate is pr25gate\n");
+    main_tally(cnt, main_is(run_is_self(g) * 10 + run_is_self(m), 10));
+    print("the gate project holds the running program, the model project does not\n");
+    let e: i64 = run_proj_elf(g);
+    let rc: i64 = run_spawn(ctx, e, run_argv(e, 0, 0, 0, 0, 0), run_proj_fd(m), un);
+    let b: i64 = io_read(run_ctx_out(ctx), un);
+    let mut oks: i64 = 0;
+    if rc == 2 && b != 0 {
+        if io_first_diff(io_blob_addr(b), 6, main_w(117, 115, 97, 103, 101, 58, 0, 0), 6) < 0 {
+            oks = 1;
+        }
+    }
+    main_tally(cnt, oks);
+    print("spawn of the gate ELF with no argument in the model folder exits 2 with its usage line\n");
+    return 0;
+}
+
+fn main_unit(mindc: i64) -> i64 {
     let cnt: i64 = io_zalloc(16);
     main_unit_sha(cnt);
     main_unit_dec(cnt);
     main_unit_files(cnt);
+    main_unit_run(cnt, mindc);
     let r: i64 = io_new(48);
     // "unit: pass="
     io_add8(r, 117, 110, 105, 116, 58, 32, 112, 97);
@@ -204,17 +277,52 @@ fn main_unit() -> i64 {
     return 0;
 }
 
-fn main() -> i64 {
-    if io_argc() < 3 {
-        print("usage: pr25gate <mindc> unit\n");
+// exec-table: print the exec table of the repository or of a tree. 0 when printed, 1 when
+// the project list is refused, 2 when the context cannot be opened.
+fn main_exec_table(mindc: i64, tree: i64) -> i64 {
+    let ctx: i64 = run_ctx_open(mindc, tree);
+    if ctx == 0 {
         return 2;
     }
-    let m: i64 = io_new(8);
-    // "unit"
-    io_add8(m, 117, 110, 105, 116, 0, 0, 0, 0);
-    if io_eq(io_arg(2), m) == 1 {
-        return main_unit();
+    if run_ctx_projects_ok(ctx) == 0 {
+        return 1;
     }
-    print("usage: pr25gate <mindc> unit\n");
+    run_table_print(run_ctx_table(ctx));
+    return 0;
+}
+
+fn main_usage() -> i64 {
+    print("usage: pr25gate <absolute mindc path> [unit | tree <dir> | exec-table [<dir>]]\n");
     return 2;
+}
+
+fn main() -> i64 {
+    let n: i64 = io_argc();
+    if n < 2 {
+        return main_usage();
+    }
+    let mindc: i64 = io_arg(1);
+    if io_byte(mindc, 0) != 47 {
+        return main_usage();
+    }
+    if n == 2 {
+        return main_usage();
+    }
+    let mode: i64 = io_arg(2);
+    // "unit"
+    if n == 3 && io_eq(mode, main_w(117, 110, 105, 116, 0, 0, 0, 0)) == 1 {
+        return main_unit(mindc);
+    }
+    let et: i64 = main_w(101, 120, 101, 99, 45, 116, 97, 98);
+    // "exec-table"
+    io_add8(et, 108, 101, 0, 0, 0, 0, 0, 0);
+    if io_eq(mode, et) == 1 {
+        if n == 3 {
+            return main_exec_table(mindc, 0);
+        }
+        if n == 4 {
+            return main_exec_table(mindc, io_arg(3));
+        }
+    }
+    return main_usage();
 }
