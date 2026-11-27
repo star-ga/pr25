@@ -175,3 +175,5 @@ b159ca238f96b4e73d9e0b47a49afb0e0ff5d1db4fab9080082da4b560f82b15  ./mind_referen
 98ad61a25e3683b6adf2474b01bbe1c27de6aad2ce3a80ff4140fe473c14e691  ./mind_reference/gate/fixtures/runner/build_refused/mind_reference/gate/PROJECTS.txt
 2b8102e4730bbeda4315e3c2dbc5aad8e0fbf1e065fe8bdeba39d375b894046e  ./mind_reference/gate/fixtures/runner/build_refused/mind_reference/model/Mind.toml
 fe959f6b30515bd3b600d858a8db29471482d754769158bd5035c6bb5275a445  ./mind_reference/gate/fixtures/runner/build_refused/mind_reference/model/src/main.mind
+245b3de431bebfc69e6b36a1875be6670f02557e355cb871a25734be50f88089  ./mind_reference/boundary/Mind.toml
+975d468d0a1ac1fde00c0a4ffd480bab73b501ff71496633e33f635e1eecf6d5  ./mind_reference/boundary/src/main.mind
