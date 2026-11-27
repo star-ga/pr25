@@ -451,3 +451,6 @@ b7a32b5575316ffae33b6e5785e75f22e55d6056e0b4a82564a444643b569c5b  ./mind_referen
 c4af1bbb7454e3fa4a1414ecffb2f89562f457f6dd0507df809ede2230338a94  ./mind_reference/gate/fixtures/lint/symlink/mind_reference/model/src/keep.mind
 c4af1bbb7454e3fa4a1414ecffb2f89562f457f6dd0507df809ede2230338a94  ./mind_reference/gate/fixtures/lint/symlink/mind_reference/spec/src/keep.mind
 eae2da40db1fe82cd00526f6191eac0d218b33b0ae2651d02ff6886720fbcf7e  ./mind_reference/gate/fixtures/lint/io_added/mind_reference/spec/src/io.mind
+5c58958cb861d0bad43e2ea8d0f06ffbb779253711c8473ac2a19f9ab54aa827  ./mind_reference/v04port/Mind.toml
+9b841e916ceccb25ecca5b688dd5874264b80e94cade669dc303ccad633ed19a  ./mind_reference/v04port/src/main.mind
+d074d7c3d30bb971901b2db1b7e77664413e5a1a360fa7e6312907e795ba1a48  ./mind_reference/v04port/src/model.mind
