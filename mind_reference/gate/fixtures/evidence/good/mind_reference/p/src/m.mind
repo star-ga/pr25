@@ -1,0 +1,4 @@
+// G14 fixture module: one pure function.
+pub fn ev_m_value(s: i64) -> i64 {
+    return s * 2 + 1;
+}

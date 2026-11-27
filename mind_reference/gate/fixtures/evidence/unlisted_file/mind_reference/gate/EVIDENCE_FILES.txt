@@ -1,0 +1,3 @@
+p m.mind deterministic
+p main.mind deterministic
+p sys.mind nondeterministic
