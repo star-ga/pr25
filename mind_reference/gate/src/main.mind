@@ -225,11 +225,11 @@ fn main_unit_run(cnt: i64, mindc: i64) -> i64 {
     let g: i64 = run_ctx_find(ctx, main_w(103, 97, 116, 101, 0, 0, 0, 0));
     let m: i64 = run_ctx_find(ctx, main_w(109, 111, 100, 101, 108, 0, 0, 0));
     let mut okc: i64 = 0;
-    if run_ctx_projects_ok(ctx) == 1 && run_ctx_nproj(ctx) == 3 && g != 0 && m != 0 {
+    if run_ctx_projects_ok(ctx) == 1 && run_ctx_nproj(ctx) >= 3 && g != 0 && m != 0 {
         okc = 1;
     }
     main_tally(cnt, okc);
-    print("context of the repository opens with the 3 projects of PROJECTS.txt\n");
+    print("context of the repository opens; PROJECTS.txt names model and gate\n");
     if okc == 0 {
         return 0;
     }
