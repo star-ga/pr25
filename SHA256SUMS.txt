@@ -324,3 +324,6 @@ bfa42b148eaae49498af7318fdb980f570ddc4aa5f1fa7678a25a8d180e44dda  ./mind_referen
 3454bc097afc703d324e19aa211260ff7e9493179e86ce356627d481a04851d5  ./mind_reference/gate/fixtures/tokendiff/end_extra_a/b.mind
 b1afe92594922c59ad68397436035db49122c5952b14d03683edc5c0b31efce1  ./mind_reference/gate/fixtures/tokendiff/end_extra_a/changes.txt
 4a9b438cd44407e1d4f2e8cd2d582edd93935b020ea8989e62d972b3533367b6  ./mind_reference/gate/fixtures/tokendiff/end_extra_a/expected.txt
+2fcfbcfd2b8e93c36b3b9ef94d5afea1d0930c87521ed3247057db1cc6b8046e  ./mind_reference/gate/fixtures/lint/nested/a.mind
+c2e9f0c5030cdde5c4481241f577634ec8edc8c8bd2e7a284bb59f9c4c2eb307  ./mind_reference/gate/fixtures/lint/nested/b.mind
+1faccd47a3610aa5d682eac462c5c47a31057e368aded0c3ba51a0d12506a3fc  ./mind_reference/gate/fixtures/lint/nested/expected.txt
