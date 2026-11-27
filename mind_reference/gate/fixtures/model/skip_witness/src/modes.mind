@@ -1,8 +1,12 @@
 // Argument modes of the PR-25 data exporter. With no argument the program prints the export
 // (main.mind). Arguments are decimal; any other argument gives no output and exit 2.
 //   selfcheck   the five reference-check lines; exit 0, nonzero when a check fails
-//   table K     model_step(s, e, K) for s = 0..8191, e = 0..26, one decimal per line (K = 0..15)
+//   table K     model_step(s, e, K) for s = 0..8191, e = 0..26, one decimal per line (K = 0..23)
+//   coupled M   search of variant M with the checker that shares the model helper (M = 1..23):
+//               `PASS states transitions` or `FAIL states transitions property trace_length`; exit 0
+//   rdiff K     `R K a b`: records that differ from the baseline over the baseline graph (a), over the graph of K (b)
 import model;
+import variants;
 import out;
 
 // The bytes of argument i packed as base-128 digits (1 to 9 bytes, each 1..127); -1 otherwise.
@@ -54,6 +58,69 @@ fn word_table() -> i64 {
     return (((116 * 128 + 97) * 128 + 98) * 128 + 108) * 128 + 101;
 }
 
+fn word_coupled() -> i64 {
+    // c o u p l e d
+    return (((((99 * 128 + 111) * 128 + 117) * 128 + 112) * 128 + 108) * 128 + 101) * 128 + 100;
+}
+
+// One search of variant m (mode 0 = separated oracle, 1 = shared-helper checker); res as in run_bfs.
+fn search(m: i64, mode: i64, vis: i64, res: i64) -> i64 {
+    let queue: i64 = __mind_alloc(8 * 8192);
+    let pe: i64 = __mind_alloc(8 * 8192);
+    let pv: i64 = __mind_alloc(8 * 8192);
+    let trace: i64 = __mind_alloc(8 * 64);
+    let cnt: i64 = __mind_alloc(8 * 12);
+    return run_bfs(m, mode, vis, queue, pe, pv, trace, res, cnt);
+}
+
+pub fn mode_coupled(m: i64) -> i64 {
+    let vis: i64 = __mind_alloc(8 * 8192);
+    let res: i64 = __mind_alloc(8 * 8);
+    search(m, 1, vis, res);
+    let o: i64 = new_writer();
+    if ld(res, 2) == 0 {
+        put_tag(o, 80);
+        put_tag(o, 65);
+        put_tag(o, 83);
+        put_tag(o, 83);
+        put_val(o, ld(res, 0));
+        put_val(o, ld(res, 1))
+    } else {
+        put_tag(o, 70);
+        put_tag(o, 65);
+        put_tag(o, 73);
+        put_tag(o, 76);
+        put_val(o, ld(res, 0));
+        put_val(o, ld(res, 1));
+        put_val(o, ld(res, 3));
+        put_val(o, ld(res, 4))
+    }
+    end_line(o);
+    return flush(o);
+}
+
+fn word_rdiff() -> i64 {
+    // r d i f f
+    return (((114 * 128 + 100) * 128 + 105) * 128 + 102) * 128 + 102;
+}
+
+// R k a b: a = differing records over the states of the baseline graph, b = over the states of the graph of variant k.
+pub fn mode_rdiff(k: i64) -> i64 {
+    let vis: i64 = __mind_alloc(8 * 8192);
+    let res: i64 = __mind_alloc(8 * 8);
+    search(0, 0, vis, res);
+    let a: i64 = count_differ(vis, k);
+    search(k, 0, vis, res);
+    let b: i64 = count_differ(vis, k);
+    let o: i64 = new_writer();
+    put_tag(o, 82);
+    put_val(o, k);
+    put_val(o, a);
+    put_val(o, b);
+    end_line(o);
+    return flush(o);
+}
+
 pub fn mode_selfcheck() -> i64 {
     return run_reference_checks();
 }
@@ -86,8 +153,14 @@ pub fn run_mode(argc: i64) -> i64 {
         return 2;
     }
     let k: i64 = arg_decimal(2);
-    if w == word_table() && k >= 0 && k <= 15 {
+    if w == word_table() && k >= 0 && k <= 23 {
         return mode_table(k);
+    }
+    if w == word_coupled() && k >= 1 && k <= 23 {
+        return mode_coupled(k);
+    }
+    if w == word_rdiff() && k >= 1 && k <= 23 {
+        return mode_rdiff(k);
     }
     return 2;
 }

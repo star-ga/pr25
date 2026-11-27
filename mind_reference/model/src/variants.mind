@@ -100,6 +100,25 @@ pub fn run_bfs(m: i64, mode: i64, vis: i64, queue: i64, pe: i64, pv: i64, trace:
     return 0;
 }
 
+// Transition records (s, e) with vis[s] = 1 where variant m gives another step result than the baseline.
+pub fn count_differ(vis: i64, m: i64) -> i64 {
+    let mut differ: i64 = 0;
+    let mut s: i64 = 0;
+    while s < 8192 {
+        if ld(vis, s) == 1 {
+            let mut e: i64 = 0;
+            while e < 27 {
+                if model_step(s, e, m) != model_step(s, e, 0) {
+                    differ = differ + 1;
+                }
+                e = e + 1;
+            }
+        }
+        s = s + 1;
+    }
+    return differ;
+}
+
 fn put_trace(o: i64, trace: i64, len: i64) -> i64 {
     put_val(o, len);
     let mut i: i64 = 0;
@@ -130,23 +149,9 @@ pub fn export_variants(o: i64, vis: i64, queue: i64, pe: i64, pv: i64, trace: i6
         if ld(res, 2) == 1 {
             st(acc, 8 + ld(res, 3), ld(acc, 8 + ld(res, 3)) + 1)
         }
-        let mut differ: i64 = 0;
-        let mut s: i64 = 0;
-        while s < 8192 {
-            if ld(vis, s) == 1 {
-                let mut e: i64 = 0;
-                while e < 27 {
-                    if model_step(s, e, m) != model_step(s, e, 0) {
-                        differ = differ + 1;
-                    }
-                    e = e + 1;
-                }
-            }
-            s = s + 1;
-        }
         put_tag(o, 82);
         put_val(o, m);
-        put_val(o, differ);
+        put_val(o, count_differ(vis, m));
         end_line(o);
         put_tag(o, 80);
         put_val(o, m);
