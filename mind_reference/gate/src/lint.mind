@@ -1,7 +1,7 @@
 // Lint core: the function bodies of a token stream and their token-normalized comparison.
 // A function is the token fn, then an identifier (its name), then the tokens up to the first {
 // (its body starts there) or ; (a declaration without a body: skipped). The body runs from that
-// { to its matching }, both counted. A fn inside a body is part of that body.
+// { to its matching }, both counted. A nested function header inside a body is part of that body.
 // Normal form of a body: every identifier token is the one class token (keywords too: the
 // tokenizer does not tell them apart); numbers keep their digits, so a body with one changed
 // number is a different body; punctuation and operators keep their bytes.
@@ -37,7 +37,7 @@ pub fn lint_fn_size(fns: i64, k: i64) -> i64 {
     return lint_fn_last(fns, k) - lint_fn_first(fns, k) + 1;
 }
 
-// 1 when token i is fn and token i + 1 is an identifier.
+// 1 when token i is the keyword fn, followed by an identifier.
 fn lint_is_header(src: i64, i: i64) -> i64 {
     if tok_is2(src, i, 102, 110) == 1 && tok_kind(src, i + 1) == 1 {
         return 1;

@@ -1,0 +1,9 @@
+# Declared token changes from mind_reference/src/pr25_reference_AS_RECEIVED.mind (side A) to
+# mind_reference/src/pr25_reference.mind (side B). Form: see mind_reference/expected/port_declared_changes.txt.
+# The first two rules are the value spelling that mind_reference/docs/token_diff.py makes equal
+# before it compares (true as 1, false as 0). The last two rules are the formatting change:
+# { and } added, 8 times each. Nothing is removed.
+R 16 1 1 true 1
+R 7 1 1 false 0
+R 8 0 1 {
+R 8 0 1 }

@@ -1,0 +1,30 @@
+# Declared token changes from mind_reference/src/pr25_reference.mind (side A) to the port snapshot
+# mind_reference/expected/port_snapshot.mind (side B, a copy of mind_reference/model/src/model.mind).
+# Source of the rules: the hunks of mind_reference/model/TOKEN_COPY_RECEIPT.txt.
+#
+# Form of this file (plain text, read with the tokenizer of mind_reference/gate/src/tok.mind):
+# - A line whose first token is # is a comment line. There is no other comment form here.
+# - A rule line is: R <count> <a> <b> <the a tokens of side A> <the b tokens of side B>
+#   count is the exact number of uses; a and b are the token counts of the two sides (0 = empty side).
+#   Tokens are separated by white space. A rule line holds nothing else.
+# - The token $ stands for one operand: an identifier, then one balanced ( ... ) group when a (
+#   follows it. $ is on both sides once or on no side; the operand tokens are equal on both sides.
+#   So a $ token of a source cannot be declared. Any other line is refused.
+# Meaning: the two token streams are compared from the start. Equal tokens are passed. Where they
+# differ, the first rule in file order whose side A matches at the position of side A and whose
+# side B matches at the position of side B is used, and both positions move past it. Where no rule
+# matches, that is the first undeclared difference. The two sources are equal under this list when
+# both streams end together and each rule was used exactly <count> times. A comparison that a
+# different alignment could pass can fail here; it cannot pass a difference that no rule declares.
+#
+# Hunk 1,2c1,2 (the two header lines): both are comments. The tokenizer drops comments: no rule.
+# fn as pub fn: hunks 18, 28, 41, 46, 59, 145, 185, 200, 237, 277, 298, 313, 335, 354, 370, 398, 446.
+R 17 1 2 fn pub fn
+# bool values as i64: hunks 28, 41, 74, 88, 145, 173 (3 lines), 185, 240 (2 lines), 298, 313, 354,
+# 377, 402, 439.
+R 17 1 1 bool i64
+# ! x as ( x == 0 ): hunks 128, 154, 166, 170, 174, 179, 252, 267 (2 sites), 404, 407, 416, 424,
+# 431, 440.
+R 15 2 5 ! $ ( $ == 0 )
+# main as run_reference_checks: hunk 446.
+R 1 1 1 main run_reference_checks
