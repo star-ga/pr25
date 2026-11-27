@@ -1,0 +1,21 @@
+// Lint fixture: a.mind and b.mind of this folder are byte-equal.
+// Expected: fix_sum_to and fix_keep are reported (bodies of 12 tokens or more);
+// fix_small is not (its body has 11 tokens, below the bound of 12).
+fn fix_sum_to(n: i64) -> i64 {
+    let mut total: i64 = 0;
+    let mut i: i64 = 1;
+    while i <= n {
+        total = total + i;
+        i = i + 1;
+    }
+    return total;
+}
+
+fn fix_keep(v: i64) -> i64 {
+    let w: i64 = v;
+    return w;
+}
+
+fn fix_small(v: i64) -> i64 {
+    return v + v + v + 1;
+}

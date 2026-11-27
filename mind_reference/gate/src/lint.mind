@@ -1,0 +1,259 @@
+// Lint core: the function bodies of a token stream and their token-normalized comparison.
+// A function is the token fn, then an identifier (its name), then the tokens up to the first {
+// (its body starts there) or ; (a declaration without a body: skipped). The body runs from that
+// { to its matching }, both counted. A fn inside a body is part of that body.
+// Normal form of a body: every identifier token is the one class token (keywords too: the
+// tokenizer does not tell them apart); numbers keep their digits, so a body with one changed
+// number is a different body; punctuation and operators keep their bytes.
+// Two bodies are compared only when both have at least lint_min_body() tokens.
+// Function table (i64 slots): 0 count (-1: a body without its closing }), 1 line of the
+// failing {, then 3 slots per function: name token, first token ({), last token (}).
+// Compare result (i64 slots): 0 source a, 1 source b, 2 table a, 3 table b, 4 hit count
+// (-1 when a table failed), 5 hit table (2 slots per hit: function of a, function of b).
+import tok;
+
+pub fn lint_min_body() -> i64 {
+    return 12;
+}
+
+pub fn lint_fn_count(fns: i64) -> i64 {
+    return tok_get(fns, 0);
+}
+
+pub fn lint_fn_name(fns: i64, k: i64) -> i64 {
+    return tok_get(fns, 2 + 3 * k);
+}
+
+pub fn lint_fn_first(fns: i64, k: i64) -> i64 {
+    return tok_get(fns, 3 + 3 * k);
+}
+
+pub fn lint_fn_last(fns: i64, k: i64) -> i64 {
+    return tok_get(fns, 4 + 3 * k);
+}
+
+// Token count of the body of function k.
+pub fn lint_fn_size(fns: i64, k: i64) -> i64 {
+    return lint_fn_last(fns, k) - lint_fn_first(fns, k) + 1;
+}
+
+// 1 when token i is fn and token i + 1 is an identifier.
+fn lint_is_header(src: i64, i: i64) -> i64 {
+    if tok_is2(src, i, 102, 110) == 1 && tok_kind(src, i + 1) == 1 {
+        return 1;
+    }
+    return 0;
+}
+
+// Index of the first { or ; from token i on; the token count when there is none.
+fn lint_body_open(src: i64, i: i64) -> i64 {
+    let n: i64 = tok_count(src);
+    let mut k: i64 = i;
+    while k < n {
+        if tok_is1(src, k, 123) == 1 || tok_is1(src, k, 59) == 1 {
+            return k;
+        }
+        k = k + 1;
+    }
+    return n;
+}
+
+// Index of the } that matches the { at token open; -1 when it is missing.
+fn lint_body_close(src: i64, open: i64) -> i64 {
+    let n: i64 = tok_count(src);
+    let mut depth: i64 = 0;
+    let mut k: i64 = open;
+    while k < n {
+        if tok_is1(src, k, 123) == 1 {
+            depth = depth + 1;
+        }
+        if tok_is1(src, k, 125) == 1 {
+            depth = depth - 1;
+            if depth == 0 {
+                return k;
+            }
+        }
+        k = k + 1;
+    }
+    return 0 - 1;
+}
+
+fn lint_fail(fns: i64, src: i64, open: i64) -> i64 {
+    tok_put(fns, 0, 0 - 1);
+    tok_put(fns, 1, tok_line(src, open));
+    return fns;
+}
+
+// The function table of a source.
+pub fn lint_funcs(src: i64) -> i64 {
+    let n: i64 = tok_count(src);
+    let fns: i64 = __mind_alloc(8 * (3 * n + 2) + 16);
+    tok_put(fns, 1, 0);
+    let mut i: i64 = 0;
+    let mut k: i64 = 0;
+    while i < n {
+        if lint_is_header(src, i) == 1 {
+            let open: i64 = lint_body_open(src, i + 2);
+            if open == n {
+                return lint_fail(fns, src, i);
+            }
+            if tok_is1(src, open, 59) == 1 {
+                i = open;
+            } else {
+                let close: i64 = lint_body_close(src, open);
+                if close < 0 {
+                    return lint_fail(fns, src, open);
+                }
+                tok_put(fns, 2 + 3 * k, i + 1);
+                tok_put(fns, 3 + 3 * k, open);
+                tok_put(fns, 4 + 3 * k, close);
+                k = k + 1;
+                i = close;
+            }
+        }
+        i = i + 1;
+    }
+    tok_put(fns, 0, k);
+    return fns;
+}
+
+// 1 when token i of sa and token j of sb have the same normal form.
+fn lint_same_norm(sa: i64, i: i64, sb: i64, j: i64) -> i64 {
+    let ka: i64 = tok_kind(sa, i);
+    if ka != tok_kind(sb, j) {
+        return 0;
+    }
+    if ka == 1 {
+        return 1;
+    }
+    return tok_same(sa, i, sb, j);
+}
+
+// 1 when body ka of source a and body kb of source b of the compare result are equal and long enough.
+fn lint_same_body(res: i64, ka: i64, kb: i64) -> i64 {
+    let sa: i64 = tok_get(res, 0);
+    let sb: i64 = tok_get(res, 1);
+    let fa: i64 = tok_get(res, 2);
+    let fb: i64 = tok_get(res, 3);
+    let n: i64 = lint_fn_size(fa, ka);
+    if n < lint_min_body() || n != lint_fn_size(fb, kb) {
+        return 0;
+    }
+    let a0: i64 = lint_fn_first(fa, ka);
+    let b0: i64 = lint_fn_first(fb, kb);
+    let mut k: i64 = 0;
+    while k < n {
+        if lint_same_norm(sa, a0 + k, sb, b0 + k) == 0 {
+            return 0;
+        }
+        k = k + 1;
+    }
+    return 1;
+}
+
+// Finds every pair of equal bodies; the hits are in the order of a, then b.
+fn lint_find(res: i64) -> i64 {
+    let na: i64 = lint_fn_count(tok_get(res, 2));
+    let nb: i64 = lint_fn_count(tok_get(res, 3));
+    let hits: i64 = __mind_alloc(16 * na * nb + 16);
+    let mut h: i64 = 0;
+    let mut ka: i64 = 0;
+    while ka < na {
+        let mut kb: i64 = 0;
+        while kb < nb {
+            if lint_same_body(res, ka, kb) == 1 {
+                tok_put(hits, 2 * h, ka);
+                tok_put(hits, 2 * h + 1, kb);
+                h = h + 1;
+            }
+            kb = kb + 1;
+        }
+        ka = ka + 1;
+    }
+    tok_put(res, 5, hits);
+    return h;
+}
+
+// Compares every function body of sa with every function body of sb.
+pub fn lint_compare(sa: i64, sb: i64) -> i64 {
+    let res: i64 = __mind_alloc(48);
+    tok_put(res, 0, sa);
+    tok_put(res, 1, sb);
+    tok_put(res, 2, lint_funcs(sa));
+    tok_put(res, 3, lint_funcs(sb));
+    tok_put(res, 5, 0);
+    if lint_fn_count(tok_get(res, 2)) < 0 || lint_fn_count(tok_get(res, 3)) < 0 {
+        tok_put(res, 4, 0 - 1);
+        return res;
+    }
+    tok_put(res, 4, lint_find(res));
+    return res;
+}
+
+pub fn lint_hits(res: i64) -> i64 {
+    return tok_get(res, 4);
+}
+
+// Function index in a (side 0) or b (side 1) of hit h.
+pub fn lint_hit_fn(res: i64, h: i64, side: i64) -> i64 {
+    return tok_get(tok_get(res, 5), 2 * h + side);
+}
+
+// Number of functions of the table with a body of at least lint_min_body() tokens.
+fn lint_long_count(fns: i64) -> i64 {
+    let mut m: i64 = 0;
+    let mut k: i64 = 0;
+    while k < lint_fn_count(fns) {
+        if lint_fn_size(fns, k) >= lint_min_body() {
+            m = m + 1;
+        }
+        k = k + 1;
+    }
+    return m;
+}
+
+// Text of a compare result:
+//   X a <line> or X b <line>    a body of that source has no closing } (line of its {)
+//   F <functions a> <functions b> <long bodies a> <long bodies b>
+//   H <name in a> <name in b>   one line per equal pair
+pub fn lint_text(res: i64) -> i64 {
+    let t: i64 = tok_buf(256);
+    let fa: i64 = tok_get(res, 2);
+    let fb: i64 = tok_get(res, 3);
+    if lint_fn_count(fa) < 0 || lint_fn_count(fb) < 0 {
+        tok_add(t, 88);
+        tok_add(t, 32);
+        if lint_fn_count(fa) < 0 {
+            tok_add(t, 97);
+            tok_add(t, 32);
+            tok_add_dec(t, tok_get(fa, 1))
+        } else {
+            tok_add(t, 98);
+            tok_add(t, 32);
+            tok_add_dec(t, tok_get(fb, 1))
+        }
+        tok_add(t, 10);
+        return t;
+    }
+    tok_add(t, 70);
+    tok_add(t, 32);
+    tok_add_dec(t, lint_fn_count(fa));
+    tok_add(t, 32);
+    tok_add_dec(t, lint_fn_count(fb));
+    tok_add(t, 32);
+    tok_add_dec(t, lint_long_count(fa));
+    tok_add(t, 32);
+    tok_add_dec(t, lint_long_count(fb));
+    tok_add(t, 10);
+    let mut h: i64 = 0;
+    while h < lint_hits(res) {
+        tok_add(t, 72);
+        tok_add(t, 32);
+        tok_add_tok(t, tok_get(res, 0), lint_fn_name(fa, lint_hit_fn(res, h, 0)));
+        tok_add(t, 32);
+        tok_add_tok(t, tok_get(res, 1), lint_fn_name(fb, lint_hit_fn(res, h, 1)));
+        tok_add(t, 10);
+        h = h + 1;
+    }
+    return t;
+}

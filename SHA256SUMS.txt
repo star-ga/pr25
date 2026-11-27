@@ -299,3 +299,10 @@ bef2c07020441ca44ec9f31b94fe985c8805d6a238d26e808bdb8c8fa31d2500  ./mind_referen
 fde5ddd28553aa777ebfdd8deffba8714d1a2031e49942b47d8af3413f079968  ./mind_reference/boundary_oracle/cases/c51.lst
 7503e2217fba0c543e8431f778c82cbf28d9050f84cd8cde2d3b28a72bea811a  ./mind_reference/boundary_oracle/README.md
 655e562cafb4c6b2170d217f2ea9b58aff7733b15548289eff08e91d54e22d41  ./mind_reference/gate/src/tok.mind
+539e8ebbf97c183e3af3154640c80058457d18290133a8041cc0ac87298f1b87  ./mind_reference/gate/src/lint.mind
+d22772dd40fb13793001c602c3562ef428d60e325a3090cdc6867fe77b39695f  ./mind_reference/gate/fixtures/lint/copy/a.mind
+d22772dd40fb13793001c602c3562ef428d60e325a3090cdc6867fe77b39695f  ./mind_reference/gate/fixtures/lint/copy/b.mind
+1b515dabc10377b302f5ff3f966c793e6793a133f2a74e3ce416ba35fe203bd8  ./mind_reference/gate/fixtures/lint/renamed/a.mind
+e0d37c398f9bc6550820258ef9fc5598244170a4fb3e05c923506877b672f3cf  ./mind_reference/gate/fixtures/lint/renamed/b.mind
+3175b833d11c0362d8aec1a1857baf0b5c29efc69a34ffb3b985ac734d629948  ./mind_reference/gate/fixtures/lint/different/a.mind
+4f987641b06097686158fc3c5ef21fa475b7ed27cdea4da4fb7c1b02ddce3069  ./mind_reference/gate/fixtures/lint/different/b.mind

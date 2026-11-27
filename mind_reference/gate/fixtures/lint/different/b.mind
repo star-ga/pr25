@@ -1,0 +1,20 @@
+// Lint fixture: the second file of a pair with different bodies.
+fn fix_product(n: i64) -> i64 {
+    let mut total: i64 = 0;
+    let mut i: i64 = 1;
+    while i <= n {
+        total = total * i;
+        i = i + 1;
+    }
+    return total;
+}
+
+fn fix_sum_from_two(n: i64) -> i64 {
+    let mut total: i64 = 0;
+    let mut i: i64 = 2;
+    while i <= n {
+        total = total + i;
+        i = i + 1;
+    }
+    return total;
+}
