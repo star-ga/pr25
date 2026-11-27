@@ -49,7 +49,7 @@ printable ASCII).
 | `why <rules dir> s e K` | the id of the row that fires for state s and event e in variant K, or `none` (step 4 of `FORMAT.txt`) |
 | `fires <rules dir>` | variant 0: `S <states> <transitions>` reachable from the initial state 1023, one line `R <id> <count>` per base row (the reachable transitions it fires), `N <count>` (reachable transitions that no row matches), then `Z <id>` for each row with count 0 |
 | `claims <rules dir>` | test, exit 1 on a failure: the reachable set of variant 0 has 3,078 states and equals the closed form of `../INTERFACE.md` A8; in variants 0 to 23 no pair (s, e) matches two rows |
-| `hand <rules dir>` | test, exit 1 on a failure: ten transitions of variant 0 worked by hand from the Verification Note v0.4, pages 2 and 3 |
+| `hand <rules dir>` | test, exit 1 on a failure: ten transitions of variant 0 worked by hand; for each, `src/hand.mind` names what the Verification Note v0.4 (page 3) states, what part A gives, and the part B row (or step 4 of `FORMAT.txt`) that gives the other values |
 | `words` | one line `E <words> <admitted>`: the set definition of the Paper over all words of lengths 0 to 5 |
 | `positional` | one line `E <cases> <admitted> <distinct sequences>`: the set definition over the 302 positional cases |
 
@@ -77,8 +77,12 @@ Results of this program:
 
 ## Tests and their negative controls
 
-- `hand`: ten cases. A rules copy in which row b02 gives output 0 in place of 1
-  fails case 2.
+- `hand`: ten cases. The Note states one point per case (a trace step, a permit that
+  is not ACTIVE, or an output) and no complete next state. The other values come from
+  part A (flag action, closed form) and from named rows of part B, for example row b08
+  for the CONSUMED permit and the PROTECTIVE output of case 3. Those values test that
+  the reader applies the rows as they are written; they do not check the rows against
+  the Note. A rules copy in which row b02 gives output 0 in place of 1 fails case 2.
 - `claims`: a rules copy with two extra rows for replay in variant 5 gives 4 pairs that
   match two rows; a rules copy in which row b10 keeps the binding reaches 4,098 states.
 - The gate G5 and G6 of `../gate/src/g05.mind` compare `table` with the model tables.
