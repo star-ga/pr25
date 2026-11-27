@@ -1,4 +1,4 @@
-1141064ed2630abfb4a4b52385d7e6c5676a9a51c3c01a4884a7cdaf05609a74  ./.gitignore
+1d7dcd85b7058540a2e86cb417feeb5c6354f0fe31e33663408e61adf6761a29  ./.gitignore
 54c5f535f2e6e10f1dcc69cdf01f76fe1394c4f2786cef7ab7452634baf78f8d  ./LICENSE
 cf6abfa23582cdc880be674bb9a4f734d7f16e64120c41cd676eee73b0cbd27f  ./mind_reference/docs/CHANGES_TO_SOURCE.md
 93c1594ec67d29c53a306b96af6e040353c11712f9e3f49a2be4fa029038e618  ./mind_reference/docs/token_diff.py
@@ -144,7 +144,7 @@ b1314c2c8e99770d500983b585774278ca94ef713e14c3b1fe2aaac309fb0c2a  ./mind_referen
 61ff20a225adf32064376e6795709b35a4d68b259e8a13208ac9dcf42e780eac  ./mind_reference/gate/Mind.toml
 adaf8658048dd3409475e196ab60b4a69b0b372d3de39b63c8202bd7a26e1b3a  ./mind_reference/gate/src/io.mind
 0babc907ac95f4d57698d9b197429d830904ff885211c06c2436bfcef58055f5  ./mind_reference/gate/src/main.mind
-743d40192ef1e59b58dc0c3ca6db61726c8ab5235cff2f078d7646e38055b4dd  ./mind_reference/gate/PROJECTS.txt
+4171ff73cdc9bd208b72bd9480d9f1716665c173d540e6af26faed0c53161b7c  ./mind_reference/gate/PROJECTS.txt
 96f7ce8e59d4a40afa5b5a89f8c917f3708c9a4fc1641b63ee93041bf31bf922  ./mind_reference/gate/fixtures/runner/exec_mkdir/mind_reference/EXPECTED_OUTPUT.txt
 8c00cafe9b1a7f7f5fde930f605dfc7b9d5d3ecd1652e8c736f953f1fe1ab6cb  ./mind_reference/gate/fixtures/runner/exec_mkdir/mind_reference/gate/PROJECTS.txt
 2b8102e4730bbeda4315e3c2dbc5aad8e0fbf1e065fe8bdeba39d375b894046e  ./mind_reference/gate/fixtures/runner/exec_mkdir/mind_reference/model/Mind.toml
