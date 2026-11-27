@@ -1,0 +1,8 @@
+// Token difference fixture: b.mind of this folder is this file with true written as 1 (the one
+// declared change of changes.txt) and without the last token of this file.
+// Expected: not equal; the first difference is at the end of b.mind (a.mind has a token more).
+fn end_flag(x: i64) -> bool {
+    let up: bool = x > 0;
+    return up || true;
+}
+;
