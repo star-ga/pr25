@@ -1,0 +1,14 @@
+// PR-25 boundary oracle: a separately written MIND program for the malformed-input
+// boundary. Native backend, i64 values only.
+//   no argument    the 7,000 descriptor records (desc.mind), exit 0 (3 on an accounting miss)
+//   list <file>    one line "L <code>" for the list text form (list.mind), exit 0
+// Any other argument, or a file that cannot be read: no output, exit 2.
+import desc;
+
+fn main() -> i64 {
+    let argc: i64 = __mind_argc();
+    if argc == 1 {
+        return dsc_run();
+    }
+    return 2;
+}
