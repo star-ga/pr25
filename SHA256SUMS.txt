@@ -176,7 +176,7 @@ b159ca238f96b4e73d9e0b47a49afb0e0ff5d1db4fab9080082da4b560f82b15  ./mind_referen
 2b8102e4730bbeda4315e3c2dbc5aad8e0fbf1e065fe8bdeba39d375b894046e  ./mind_reference/gate/fixtures/runner/build_refused/mind_reference/model/Mind.toml
 fe959f6b30515bd3b600d858a8db29471482d754769158bd5035c6bb5275a445  ./mind_reference/gate/fixtures/runner/build_refused/mind_reference/model/src/main.mind
 245b3de431bebfc69e6b36a1875be6670f02557e355cb871a25734be50f88089  ./mind_reference/boundary/Mind.toml
-975d468d0a1ac1fde00c0a4ffd480bab73b501ff71496633e33f635e1eecf6d5  ./mind_reference/boundary/src/main.mind
+060eb61290cbf6af35c330dd3f8c226bcc223eb8182a224c30a9fd79b1fb90a0  ./mind_reference/boundary/src/main.mind
 4db45ee10a2ea1c12685b627309b6f4051c2c653400fc199a64e4fbeb773ad2d  ./mind_reference/boundary/corpus/CASES.txt
 7902699be42c8a8e46fbbb4501726517e86b22c56a189f7625a6da49081b2451  ./mind_reference/boundary/corpus/c01.lst
 f1534392279bddbf9d43dde8701cb5be14b82f76ec6607bf8d6ad557f60f304e  ./mind_reference/boundary/corpus/c02.lst
@@ -238,3 +238,4 @@ e34c25fc2aecfd275f72c70684c4b4e61346cd238beb01b2446abf1149b95957  ./mind_referen
 ab112432a00e0133110eec4d711afe46f67d3307c1dcd35202ef73e0828f476c  ./mind_reference/boundary/corpus/c58.lst
 5e72e06767b27cecdb62d8fc47e3f41e066052cb77ff7d05294dfb5d59c49bc1  ./mind_reference/boundary/corpus/c59.lst
 fb10e3663369ef16f4b09182aea54ada7e7110f24f04e59fdb73f85b8555c499  ./mind_reference/boundary/corpus/c60.lst
+0b269a1688ff92ec88cc46305b14693e57eed6f10090cdf751164c2bb26b8eb2  ./mind_reference/boundary/src/admit.mind
