@@ -152,6 +152,20 @@ the article at https://star.ga/research/pr25 . Their gates are
 `mind_reference/verify/run_native_export_gate.sh` and
 `mind_reference/verify/run_pack_gate.sh`.
 
+The native gate runner `mind_reference/gate/` (package `pr25gate`) builds and checks
+the MIND projects. `MINDC` is the absolute path of the pinned mindc release: its
+SHA-256 is on line 2 of `mind_reference/expected/compiler.txt`. From the repository
+root:
+
+```sh
+cd mind_reference/gate && "$MINDC" build
+target/debug/pr25gate "$MINDC"
+target/debug/pr25gate "$MINDC" tree mind_reference/gate/fixtures/runner/wrong_output
+```
+
+The second command exits 0 only when every gate passes. The third command is the
+negative control: it must exit nonzero.
+
 ---
 
 ## Reviewing this work
