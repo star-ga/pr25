@@ -1,0 +1,6 @@
+// Fixture model of the gate runner (the native backend refuses it: a string literal
+// is allowed only as the argument of print, so G1 fails).
+fn main() -> i64 {
+    __mind_write(1, "3078\n", 5, 0 - 1);
+    return 0;
+}

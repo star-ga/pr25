@@ -185,11 +185,17 @@ pub fn g00_g01_run(ctx: i64) -> i64 {
     return ok;
 }
 
-// The record of the project "model", or 0 (printed as a FAIL line).
+// The record of the project "model" when its ELF exists, or 0 (printed as a FAIL line).
 fn g00_model(ctx: i64) -> i64 {
     let p: i64 = run_ctx_find(ctx, g00_w(109, 111, 100, 101, 108, 0, 0, 0));
     if p == 0 {
         print("  FAIL  PROJECTS.txt names no project model\n");
+        return 0;
+    }
+    if g00_exists(run_proj_fd(p), run_elf_rel(run_proj_name(p))) == 0 {
+        print("  FAIL  the model ELF is missing: ");
+        io_line(run_proj_elf(p));
+        return 0;
     }
     return p;
 }

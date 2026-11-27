@@ -47,7 +47,7 @@ a bad start folder or a folder that cannot be opened.
 |---|---|
 | G0 | precondition, not counted: the SHA-256 of the mindc file equals the digest on line 2 of `../expected/compiler.txt` of the repository. When G0 fails, no gate runs and every gate is FAIL. |
 | G1 | for each project of `PROJECTS.txt`: `mindc check` exits 0, `mindc build --backend native` exits 0, the ELF exists |
-| G2 | the ELF of the project `model` in mode `selfcheck` exits 0 and prints exactly `mind_reference/EXPECTED_OUTPUT.txt` of the root; the first differing line of both files is printed |
+| G2 | the ELF of the project `model` exists, and in mode `selfcheck` it exits 0 and prints exactly `mind_reference/EXPECTED_OUTPUT.txt` of the root; the first differing line of both files is printed |
 | G3 | 10 runs of that mode give one result (one output hash, one exit status) |
 | G4 | for each project: `mindc clean`, build, keep the ELF, `mindc clean`, build, compare the kept ELF with the new one byte by byte |
 
@@ -80,6 +80,7 @@ Logs and copies go to `target/` of this folder (`g<gate>_<project index>_<what>`
 | Tree | Expected result |
 |---|---|
 | `fixtures/runner/good` | `TOTALS: pass=4 fail=0`, exit 0 |
+| `fixtures/runner/build_refused` | G1 FAIL (the native backend refuses the model, build exit 3); G2, G3 FAIL (no model ELF); G4 FAIL; exit 1 |
 | `fixtures/runner/wrong_output` | G2 FAIL (first difference at line 3), exit 1 |
 | `fixtures/runner/nondeterministic` | G2 FAIL (an extra line 6), G3 FAIL (10 results), exit 1 |
 | `fixtures/runner/tampered_pair` | G4 FAIL (`G4_PAIRS.txt` names two ELF files that differ at byte 200), exit 1 |
