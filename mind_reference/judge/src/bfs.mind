@@ -1,0 +1,115 @@
+// bfs: the FIFO breadth-first search of a model table from the initial state 1023
+// (mind_reference/INTERFACE.md part A, A7), events 0 to 26 in order, with a parent table,
+// the census, the first counterexample (property code and trace) and the compare of
+// the visited set with the closed form. Native backend, i64 only.
+// Search slots: 0 visited (8,192 slots, 1 or 0), 1 parent state, 2 parent event,
+// 3 depth, 4 queue (the states in visit order), 5 states, 6 transitions, 7 longest
+// witness, 8 counterexample state, 9 counterexample event, 10 counterexample code
+// (0: none), 11 census (states per permit code 0..3).
+import io;
+import rules;
+
+pub fn bf_vis(b: i64, s: i64) -> i64 {
+    return io_ld(io_ld(b, 0), s);
+}
+
+// Visit n from s by event e at depth d; returns 1 when n is new.
+fn bf_visit(b: i64, n: i64, s: i64, e: i64, d: i64) -> i64 {
+    if bf_vis(b, n) == 1 {
+        return 0;
+    }
+    io_st(io_ld(b, 0), n, 1);
+    io_st(io_ld(b, 1), n, s);
+    io_st(io_ld(b, 2), n, e);
+    io_st(io_ld(b, 3), n, d);
+    io_st(io_ld(b, 4), io_ld(b, 5), n);
+    io_st(b, 5, io_ld(b, 5) + 1);
+    if d > io_ld(b, 7) {
+        io_st(b, 7, d)
+    }
+    return 1;
+}
+
+// The search on table t (221,184 records) with the rules rt.
+pub fn bf_run(t: i64, rt: i64) -> i64 {
+    let b: i64 = io_zalloc(8 * 16);
+    let mut k: i64 = 0;
+    while k < 5 {
+        io_st(b, k, io_zalloc(8 * 8192));
+        k = k + 1;
+    }
+    io_st(b, 11, io_zalloc(8 * 4));
+    let x: i64 = io_zalloc(8 * 12);
+    let p2: i64 = rl_p2(rt);
+    bf_visit(b, 1023, 0 - 1, 0 - 1, 0);
+    let mut head: i64 = 0;
+    while head < io_ld(b, 5) {
+        let s: i64 = io_ld(io_ld(b, 4), head);
+        let d: i64 = io_ld(io_ld(b, 3), s);
+        let mut e: i64 = 0;
+        while e < 27 {
+            let r: i64 = io_ld(t, 27 * s + e);
+            io_st(b, 6, io_ld(b, 6) + 1);
+            rl_ctx(p2, x, s, e, r);
+            if io_ld(b, 10) == 0 {
+                let c: i64 = rl_first(rt, x);
+                if c != 0 {
+                    io_st(b, 8, s);
+                    io_st(b, 9, e);
+                    io_st(b, 10, c)
+                }
+            }
+            if r >= 0 && r <= 32767 {
+                bf_visit(b, r / 4, s, e, d + 1)
+            }
+            e = e + 1;
+        }
+        head = head + 1;
+    }
+    let mut i: i64 = 0;
+    while i < io_ld(b, 5) {
+        let s: i64 = io_ld(io_ld(b, 4), i);
+        let p: i64 = (s / 1024) % 4;
+        io_st(io_ld(b, 11), p, io_ld(io_ld(b, 11), p) + 1);
+        i = i + 1;
+    }
+    return b;
+}
+
+// Print the events of the path from 1023 to s, then e: " <e1> <e2> ...".
+pub fn bf_trace(b: i64, s: i64, e: i64) -> i64 {
+    let path: i64 = io_zalloc(8 * 64);
+    let mut n: i64 = 0;
+    let mut c: i64 = s;
+    while c != 1023 && n < 60 {
+        io_st(path, n, io_ld(io_ld(b, 2), c));
+        c = io_ld(io_ld(b, 1), c);
+        n = n + 1;
+    }
+    while n > 0 {
+        n = n - 1;
+        print(" ");
+        io_out(io_adddec(io_new(24), io_ld(path, n)))
+    }
+    print(" ");
+    io_out(io_adddec(io_new(24), e));
+    return 0;
+}
+
+// Compare the visited set with the set table cft (8,192 slots). Slot 0 of out: the
+// number of encodings that differ; slot 1: the first one (-1: none).
+pub fn bf_cmp(b: i64, cft: i64, out: i64) -> i64 {
+    io_st(out, 0, 0);
+    io_st(out, 1, 0 - 1);
+    let mut s: i64 = 0;
+    while s < 8192 {
+        if bf_vis(b, s) != io_ld(cft, s) {
+            if io_ld(out, 0) == 0 {
+                io_st(out, 1, s)
+            }
+            io_st(out, 0, io_ld(out, 0) + 1)
+        }
+        s = s + 1;
+    }
+    return io_ld(out, 0);
+}

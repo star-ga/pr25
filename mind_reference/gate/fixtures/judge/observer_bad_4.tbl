@@ -1,0 +1,3 @@
+# bad: an event code outside 0..26
+E grant 1,2
+E late 1,27

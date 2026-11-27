@@ -1,0 +1,2 @@
+# a closed-form set with encoding 1023 removed
+remove 1023

@@ -1,0 +1,9 @@
+# syntax sample in the observer row form (C6); these rows are not the observer rules
+E grant 1,2
+E prot 5
+N n1 0 0 nine 0 1 Paper-2.2
+N n2 1 1 nine 1 2 Paper-3.1
+N n3 * 6 * * 0 PR-10
+N n4 2 !prot nine 1 = Paper-4.2
+V H1 0,2 1 * 1 - Paper-3.1
+V H4 * prot !nine 2,3 - PR-03

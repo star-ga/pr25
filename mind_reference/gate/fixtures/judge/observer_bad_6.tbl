@@ -1,0 +1,3 @@
+# bad: a next observer state that is not 0, 1, 2 or =
+E grant 1,2
+N n1 0 1 * * 3 PR-03

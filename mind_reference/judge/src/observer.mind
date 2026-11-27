@@ -1,0 +1,327 @@
+// observer: the reader and syntax check of the observer rows (../rules/observer.tbl, the
+// row contract C6 of the build). Native backend, i64 only. It reads the rows into a table
+// and applies none of them. A file that breaks the contract is refused: the reader
+// names the line.
+// Observer table: slot 0 the row count, slot 1 the set count, slot 2 the sets (slot 2k
+// name, 2k + 1 event mask), slot 3 the powers of 2, slots 4.. the N and V rows.
+// Row slots: 0 kind (1 N, 2 V), 1 row id or property, 2 state mask (bits 0..2),
+// 3 event mask (bits 0..26), 4 condition (0 *, 1 nine, 2 !nine), 5 output mask
+// (bits 0..3), 6 next state (0, 1, 2; 3 for =), 7 source, 8 property 1..4 (V rows).
+import io;
+import rules;
+
+fn ob_fail(st: i64, line: i64, why: i64) -> i64 {
+    io_st(st, 0, line);
+    io_st(st, 1, why);
+    return 0;
+}
+
+// A comma list a[s..e) of decimals in 0..hi in any order: the set as a mask, or -1.
+fn ob_codes(p2: i64, a: i64, s: i64, e: i64, hi: i64) -> i64 {
+    let mut m: i64 = 0;
+    let mut st: i64 = s;
+    let mut i: i64 = s;
+    while i <= e {
+        if i == e || io_byte(a, i) == 44 {
+            let v: i64 = rl_dec(a, st, i);
+            if v < 0 || v > hi {
+                return 0 - 1;
+            }
+            if rl_bit(p2, m, v) == 0 {
+                m = m + io_ld(p2, v);
+            }
+            st = i + 1;
+        }
+        i = i + 1;
+    }
+    return m;
+}
+
+// * (every value 0..hi) or a comma list.
+fn ob_star(p2: i64, a: i64, s: i64, e: i64, hi: i64) -> i64 {
+    if e - s == 1 && io_byte(a, s) == 42 {
+        return io_ld(p2, hi + 1) - 1;
+    }
+    return ob_codes(p2, a, s, e, hi);
+}
+
+// A set name: a lowercase letter, then lowercase letters, digits or _; at most 64 bytes.
+fn ob_name_ok(a: i64, s: i64, e: i64) -> i64 {
+    if e <= s || e - s > 64 || io_byte(a, s) < 97 || io_byte(a, s) > 122 {
+        return 0;
+    }
+    let mut i: i64 = s;
+    while i < e {
+        let c: i64 = io_byte(a, i);
+        if (c < 97 || c > 122) && (c < 48 || c > 57) && c != 95 {
+            return 0;
+        }
+        i = i + 1;
+    }
+    return 1;
+}
+
+// The index of the set named a[s..e), or -1.
+fn ob_set_find(ot: i64, a: i64, s: i64, e: i64) -> i64 {
+    let sets: i64 = io_ld(ot, 2);
+    let mut k: i64 = 0;
+    while k < io_ld(ot, 1) {
+        if rl_span_is(a, s, e, io_ld(sets, 2 * k)) == 1 {
+            return k;
+        }
+        k = k + 1;
+    }
+    return 0 - 1;
+}
+
+// The events field: *, a set name, !name or a comma list. The mask, -1 bad, -2 unknown set.
+fn ob_events(ot: i64, a: i64, s: i64, e: i64) -> i64 {
+    let p2: i64 = io_ld(ot, 3);
+    let mut neg: i64 = 0;
+    let mut ns: i64 = s;
+    if e > s && io_byte(a, s) == 33 {
+        neg = 1;
+        ns = s + 1;
+    }
+    if ob_name_ok(a, ns, e) == 1 {
+        let k: i64 = ob_set_find(ot, a, ns, e);
+        if k < 0 {
+            return 0 - 2;
+        }
+        let m: i64 = io_ld(io_ld(ot, 2), 2 * k + 1);
+        if neg == 1 {
+            return io_ld(p2, 27) - 1 - m;
+        }
+        return m;
+    }
+    if neg == 1 {
+        return 0 - 1;
+    }
+    return ob_star(p2, a, s, e, 26);
+}
+
+// An E row (3 fields): add the set. 0 or the reason.
+fn ob_set_row(ot: i64, a: i64, fs: i64, nf: i64) -> i64 {
+    if nf != 3 {
+        return 1;
+    }
+    let s1: i64 = io_ld(fs, 2);
+    let e1: i64 = io_ld(fs, 3);
+    if ob_name_ok(a, s1, e1) == 0 {
+        return 3;
+    }
+    if ob_set_find(ot, a, s1, e1) >= 0 {
+        return 14;
+    }
+    let m: i64 = ob_codes(io_ld(ot, 3), a, io_ld(fs, 4), io_ld(fs, 5), 26);
+    if m < 0 {
+        return 4;
+    }
+    let k: i64 = io_ld(ot, 1);
+    if k >= 64 {
+        return 18;
+    }
+    io_st(io_ld(ot, 2), 2 * k, rl_token(a, s1, e1, 33, 126, 0, 0));
+    io_st(io_ld(ot, 2), 2 * k + 1, m);
+    io_st(ot, 1, k + 1);
+    return 0;
+}
+
+// The condition field: 0 *, 1 nine, 2 !nine, -1 another word.
+fn ob_cond(a: i64, s: i64, e: i64) -> i64 {
+    let nw: i64 = io_add8(io_new(8), 110, 105, 110, 101, 0, 0, 0, 0);
+    if e - s == 1 && io_byte(a, s) == 42 {
+        return 0;
+    }
+    if rl_span_is(a, s, e, nw) == 1 {
+        return 1;
+    }
+    if e > s && io_byte(a, s) == 33 && rl_span_is(a, s + 1, e, nw) == 1 {
+        return 2;
+    }
+    return 0 - 1;
+}
+
+// Field 2 of an N row (a row id of letters, digits, _ or -) or of a V row (H1 to H4).
+fn ob_id(w: i64, a: i64, s: i64, e: i64, kind: i64) -> i64 {
+    if kind == 2 {
+        if e - s != 2 || io_byte(a, s) != 72 || io_byte(a, s + 1) < 49 || io_byte(a, s + 1) > 52 {
+            return 11;
+        }
+        io_st(w, 8, io_byte(a, s + 1) - 48)
+    } else {
+        let mut i: i64 = s;
+        while i < e {
+            let c: i64 = io_byte(a, i);
+            if (c < 97 || c > 122) && (c < 65 || c > 90) && (c < 48 || c > 57) && c != 95 && c != 45 {
+                return 17;
+            }
+            i = i + 1;
+        }
+    }
+    io_st(w, 1, rl_token(a, s, e, 33, 126, 0, 0));
+    if io_ld(w, 1) == 0 {
+        return 17;
+    }
+    return 0;
+}
+
+// Field 7: the next state of an N row (0, 1, 2 or =) or - for a V row. 0 or the reason.
+fn ob_next(w: i64, a: i64, s: i64, e: i64, kind: i64) -> i64 {
+    let c: i64 = io_byte(a, s);
+    if kind == 2 {
+        if e - s != 1 || c != 45 {
+            return 16;
+        }
+        return 0;
+    }
+    if e - s != 1 || (c != 61 && (c < 48 || c > 50)) {
+        return 9;
+    }
+    if c == 61 {
+        io_st(w, 6, 3)
+    } else {
+        io_st(w, 6, c - 48)
+    }
+    return 0;
+}
+
+// Fields 3 to 6 and 8 of an N or V row. 0 or the reason.
+fn ob_guards(ot: i64, w: i64, a: i64, fs: i64) -> i64 {
+    io_st(w, 2, ob_star(io_ld(ot, 3), a, io_ld(fs, 4), io_ld(fs, 5), 2));
+    if io_ld(w, 2) < 0 {
+        return 5;
+    }
+    io_st(w, 3, ob_events(ot, a, io_ld(fs, 6), io_ld(fs, 7)));
+    if io_ld(w, 3) == 0 - 2 {
+        return 15;
+    }
+    if io_ld(w, 3) < 0 {
+        return 6;
+    }
+    io_st(w, 4, ob_cond(a, io_ld(fs, 8), io_ld(fs, 9)));
+    if io_ld(w, 4) < 0 {
+        return 7;
+    }
+    io_st(w, 5, ob_star(io_ld(ot, 3), a, io_ld(fs, 10), io_ld(fs, 11), 3));
+    if io_ld(w, 5) < 0 {
+        return 8;
+    }
+    io_st(w, 7, rl_token(a, io_ld(fs, 14), io_ld(fs, 15), 33, 126, 0, 0));
+    if io_ld(w, 7) == 0 {
+        return 10;
+    }
+    return 0;
+}
+
+// An N or V row (8 fields): add the row. 0 or the reason.
+fn ob_rule_row(ot: i64, a: i64, fs: i64, nf: i64, kind: i64) -> i64 {
+    if nf != 8 {
+        return 1;
+    }
+    let w: i64 = io_zalloc(8 * 10);
+    io_st(w, 0, kind);
+    let mut r: i64 = ob_id(w, a, io_ld(fs, 2), io_ld(fs, 3), kind);
+    if r == 0 {
+        r = ob_guards(ot, w, a, fs);
+    }
+    if r == 0 {
+        r = ob_next(w, a, io_ld(fs, 12), io_ld(fs, 13), kind);
+    }
+    if r != 0 {
+        return r;
+    }
+    if io_ld(ot, 0) >= 128 {
+        return 18;
+    }
+    io_st(ot, 4 + io_ld(ot, 0), w);
+    io_st(ot, 0, io_ld(ot, 0) + 1);
+    return 0;
+}
+
+// One pass over the lines; pass 1 checks every line form and reads the E rows, pass 2
+// reads the N and V rows. 0 when the pass is clean.
+fn ob_pass(ot: i64, a: i64, n: i64, st: i64, pass: i64) -> i64 {
+    let fs: i64 = io_zalloc(8 * 20);
+    let mut i: i64 = 0;
+    let mut line: i64 = 1;
+    while i < n {
+        let mut e: i64 = i;
+        while e < n && io_byte(a, e) != 10 {
+            e = e + 1;
+        }
+        if e >= n {
+            return ob_fail(st, line, 12) + 1;
+        }
+        if e == i {
+            return ob_fail(st, line, 13) + 1;
+        }
+        if io_byte(a, i) != 35 {
+            let nf: i64 = rl_fields(a, i, e, fs, 9);
+            let k: i64 = io_byte(a, i);
+            let mut r: i64 = 0;
+            if nf < 2 || io_ld(fs, 1) - io_ld(fs, 0) != 1 || (k != 69 && k != 78 && k != 86) {
+                r = 1;
+                if nf >= 2 {
+                    r = 2;
+                }
+            }
+            if r == 0 && pass == 1 && k == 69 {
+                r = ob_set_row(ot, a, fs, nf);
+            }
+            if r == 0 && pass == 1 && k != 69 && nf != 8 {
+                r = 1;
+            }
+            if r == 0 && pass == 2 && k != 69 {
+                r = ob_rule_row(ot, a, fs, nf, (k - 70) / 8);
+            }
+            if r != 0 {
+                return ob_fail(st, line, r) + 1;
+            }
+        }
+        i = e + 1;
+        line = line + 1;
+    }
+    return 0;
+}
+
+// Read observer rows a[0..n). The observer table, or 0 with slot 0 of st the line and
+// slot 1 the reason (see ob_say).
+pub fn ob_parse(a: i64, n: i64, st: i64) -> i64 {
+    let ot: i64 = io_zalloc(8 * 140);
+    io_st(ot, 2, io_zalloc(8 * 130));
+    io_st(ot, 3, rl_pow2());
+    if ob_pass(ot, a, n, st, 1) != 0 || ob_pass(ot, a, n, st, 2) != 0 {
+        return 0;
+    }
+    if io_ld(ot, 0) == 0 {
+        return ob_fail(st, 0, 20);
+    }
+    return ot;
+}
+
+pub fn ob_read(dirfd: i64, path: i64, st: i64) -> i64 {
+    let b: i64 = io_read(dirfd, path);
+    if b == 0 {
+        return ob_fail(st, 0, 19);
+    }
+    return ob_parse(io_blob_addr(b), io_blob_len(b), st);
+}
+
+pub fn ob_rows(ot: i64) -> i64 {
+    return io_ld(ot, 0);
+}
+
+pub fn ob_sets(ot: i64) -> i64 {
+    return io_ld(ot, 1);
+}
+
+// Print the one line of a refused file: "observer: line <n>: reason <k>".
+pub fn ob_say(st: i64) -> i64 {
+    print("observer: line ");
+    io_out(io_adddec(io_new(24), io_ld(st, 0)));
+    print(": reason ");
+    io_out(io_adddec(io_new(24), io_ld(st, 1)));
+    print(" (1 fields, 2 kind, 3 set name, 4 set codes, 5 states, 6 events, 7 condition, 8 outputs, 9 next state, 10 source, 11 property, 12 no line feed at the end, 13 empty line, 14 set named twice, 15 unknown set, 16 V field 7, 17 row id, 18 too many rows, 19 cannot read, 20 no N or V row)\n");
+    return 0;
+}

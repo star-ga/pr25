@@ -1,0 +1,190 @@
+// rowread: the line reader of a Part A rules file (../rules/FORMAT.txt). Native backend,
+// i64 only. A file that breaks the row language is refused: the reader names the line.
+import io;
+import rules;
+
+fn rr_fail(st: i64, line: i64, why: i64) -> i64 {
+    io_st(st, 0, line);
+    io_st(st, 1, why);
+    return 0;
+}
+
+// Field k of the field table: start and end.
+fn rr_fs(fs: i64, k: i64) -> i64 {
+    return io_ld(fs, 2 * k);
+}
+
+fn rr_fe(fs: i64, k: i64) -> i64 {
+    return io_ld(fs, 2 * k + 1);
+}
+
+// Scope and kind words: 0 or 1, -1 for another word.
+fn rr_word2(a: i64, s: i64, e: i64, w0: i64, w1: i64) -> i64 {
+    if rl_span_is(a, s, e, w0) == 1 {
+        return 0;
+    }
+    if rl_span_is(a, s, e, w1) == 1 {
+        return 1;
+    }
+    return 0 - 1;
+}
+
+// 1 when every byte of a[s..e) is a lowercase letter, a digit or _.
+fn rr_name_ok(a: i64, s: i64, e: i64) -> i64 {
+    let mut i: i64 = s;
+    while i < e {
+        let c: i64 = io_byte(a, i);
+        if (c < 97 || c > 122) && (c < 48 || c > 57) && c != 95 {
+            return 0;
+        }
+        i = i + 1;
+    }
+    return 1;
+}
+
+// Parse the row line a[ls..le) into a new row; 0 with the reason in why slot 0.
+fn rr_row(p2: i64, a: i64, ls: i64, le: i64, why: i64) -> i64 {
+    let fs: i64 = io_zalloc(8 * 20);
+    let w: i64 = io_zalloc(8 * 10);
+    io_st(why, 0, 1);
+    if rl_fields(a, ls, le, fs, 9) != 8 {
+        return 0;
+    }
+    io_st(why, 0, 2);
+    if rr_fe(fs, 0) - rr_fs(fs, 0) != 1 || io_byte(a, ls) != 65 {
+        return 0;
+    }
+    io_st(why, 0, 3);
+    let code: i64 = rl_dec(a, rr_fs(fs, 1), rr_fe(fs, 1));
+    if code < 1 || code > 99 {
+        return 0;
+    }
+    io_st(w, 0, code);
+    io_st(why, 0, 4);
+    io_st(w, 1, rl_token(a, rr_fs(fs, 2), rr_fe(fs, 2), 33, 126, 0, 0));
+    if io_ld(w, 1) == 0 || rr_name_ok(a, rr_fs(fs, 2), rr_fe(fs, 2)) == 0 {
+        return 0;
+    }
+    io_st(why, 0, 5);
+    // "all", "reach"
+    io_st(w, 2, rr_word2(a, rr_fs(fs, 3), rr_fe(fs, 3), io_add8(io_new(8), 97, 108, 108, 0, 0, 0, 0, 0), io_add8(io_new(8), 114, 101, 97, 99, 104, 0, 0, 0)));
+    if io_ld(w, 2) < 0 {
+        return 0;
+    }
+    io_st(why, 0, 6);
+    io_st(w, 4, rl_atoms(p2, a, rr_fs(fs, 4), rr_fe(fs, 4), 1));
+    if io_ld(w, 4) == 0 {
+        return 0;
+    }
+    io_st(why, 0, 7);
+    // "forbid", "require"
+    io_st(w, 3, rr_word2(a, rr_fs(fs, 5), rr_fe(fs, 5), io_add8(io_new(8), 102, 111, 114, 98, 105, 100, 0, 0), io_add8(io_new(8), 114, 101, 113, 117, 105, 114, 101, 0)));
+    if io_ld(w, 3) < 0 {
+        return 0;
+    }
+    io_st(why, 0, 8);
+    io_st(w, 5, rl_atoms(p2, a, rr_fs(fs, 6), rr_fe(fs, 6), 0));
+    if io_ld(w, 5) == 0 {
+        return 0;
+    }
+    io_st(why, 0, 9);
+    io_st(w, 6, rl_token(a, rr_fs(fs, 7), rr_fe(fs, 7), 33, 126, 0, 0));
+    if io_ld(w, 6) == 0 {
+        return 0;
+    }
+    io_st(w, 7, ls);
+    io_st(w, 8, le);
+    return w;
+}
+
+// Parse a rules file a[0..n). Returns the rules table, or 0 with slot 0 of st the line and
+// slot 1 the reason: 1 fields, 2 field 1, 3 code, 4 name, 5 scope, 6 trigger, 7 kind,
+// 8 result, 9 source, 10 no line feed at the end, 11 an empty line, 12 no row,
+// 13 more than 64 rows, 14 the file cannot be read, 15 codes not strictly ascending.
+pub fn rr_parse(a: i64, n: i64, st: i64) -> i64 {
+    let rt: i64 = io_zalloc(8 * 72);
+    io_st(rt, 1, rl_pow2());
+    let why: i64 = io_zalloc(16);
+    let mut i: i64 = 0;
+    let mut line: i64 = 1;
+    let mut last: i64 = 0;
+    while i < n {
+        let mut e: i64 = i;
+        while e < n && io_byte(a, e) != 10 {
+            e = e + 1;
+        }
+        if e >= n {
+            return rr_fail(st, line, 10);
+        }
+        if e == i {
+            return rr_fail(st, line, 11);
+        }
+        if io_byte(a, i) != 35 {
+            let w: i64 = rr_row(rl_p2(rt), a, i, e, why);
+            if w == 0 {
+                return rr_fail(st, line, io_ld(why, 0));
+            }
+            if io_ld(w, 0) <= last {
+                return rr_fail(st, line, 15);
+            }
+            if rl_rows(rt) >= 64 {
+                return rr_fail(st, line, 13);
+            }
+            last = io_ld(w, 0);
+            io_st(rt, 2 + rl_rows(rt), w);
+            io_st(rt, 0, rl_rows(rt) + 1)
+        }
+        i = e + 1;
+        line = line + 1;
+    }
+    if rl_rows(rt) == 0 {
+        return rr_fail(st, line, 12);
+    }
+    return rt;
+}
+
+pub fn rr_read(dirfd: i64, path: i64, st: i64) -> i64 {
+    let b: i64 = io_read(dirfd, path);
+    if b == 0 {
+        return rr_fail(st, 0, 14);
+    }
+    return rr_parse(io_blob_addr(b), io_blob_len(b), st);
+}
+
+// Print the one line of a refused rules file: "rules: line <n>: field <k> ...".
+pub fn rr_say(st: i64) -> i64 {
+    let why: i64 = io_ld(st, 1);
+    if why == 14 {
+        print("rules: the file cannot be read\n");
+        return 0;
+    }
+    print("rules: line ");
+    io_out(io_adddec(io_new(24), io_ld(st, 0)));
+    print(": reason ");
+    io_out(io_adddec(io_new(24), why));
+    if why == 1 {
+        print(", not eight fields with one space between two fields");
+    }
+    if why >= 2 && why <= 9 {
+        print(", field ");
+        io_out(io_adddec(io_new(24), why - 1));
+        print(" breaks the row language");
+    }
+    if why == 10 {
+        print(", no line feed at the end of the file");
+    }
+    if why == 11 {
+        print(", an empty line");
+    }
+    if why == 12 {
+        print(", no row");
+    }
+    if why == 13 {
+        print(", more than 64 rows");
+    }
+    if why == 15 {
+        print(", codes not strictly ascending");
+    }
+    print("\n");
+    return 0;
+}

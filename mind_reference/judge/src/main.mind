@@ -1,0 +1,139 @@
+// pr25judge: the Part A judge of a PR-25 model table. Native backend, i64 only.
+//   pr25judge read <table>                    read a table (fails closed on a bad one)
+//   pr25judge rules <rules>                   read a Part A rules file
+//   pr25judge observer <rows>                 syntax check of observer rows
+//   pr25judge nine                            the one-line test of the nine conditions
+//   pr25judge check <table> <rules>           the Part A judgement; one result line
+//   pr25judge test <table> <rules> <fixtures> the red and green fixtures on a base table
+// Exit status: 0 pass, 1 a refused input or a failed judgement or test, 2 a bad argument.
+import io;
+import rules;
+import rowread;
+import table;
+import closed;
+import judge;
+import observer;
+import test;
+
+fn main_w(c0: i64, c1: i64, c2: i64, c3: i64, c4: i64, c5: i64, c6: i64, c7: i64) -> i64 {
+    return io_add8(io_new(16), c0, c1, c2, c3, c4, c5, c6, c7);
+}
+
+fn main_usage() -> i64 {
+    print("usage: pr25judge read <table> | rules <rules> | observer <rows> | nine | check <table> <rules> | test <table> <rules> <fixtures>\n");
+    return 2;
+}
+
+fn main_dec(v: i64) -> i64 {
+    return io_out(io_adddec(io_new(24), v));
+}
+
+fn main_read(p: i64) -> i64 {
+    let st: i64 = io_zalloc(16);
+    if tb_read(0 - 100, p, st) == 0 {
+        tb_say(st);
+        return 1;
+    }
+    print("T 221184 records\n");
+    return 0;
+}
+
+fn main_rules(p: i64) -> i64 {
+    let st: i64 = io_zalloc(16);
+    let rt: i64 = rr_read(0 - 100, p, st);
+    if rt == 0 {
+        rr_say(st);
+        return 1;
+    }
+    print("R ");
+    main_dec(rl_rows(rt));
+    print(" rows\n");
+    return 0;
+}
+
+fn main_observer(p: i64) -> i64 {
+    let st: i64 = io_zalloc(16);
+    let ot: i64 = ob_read(0 - 100, p, st);
+    if ot == 0 {
+        ob_say(st);
+        return 1;
+    }
+    print("O ");
+    main_dec(ob_rows(ot));
+    print(" rows ");
+    main_dec(ob_sets(ot));
+    print(" sets\n");
+    return 0;
+}
+
+fn main_check(tp: i64, rp: i64) -> i64 {
+    let st: i64 = io_zalloc(16);
+    let t: i64 = tb_read(0 - 100, tp, st);
+    if t == 0 {
+        tb_say(st);
+        return 1;
+    }
+    let rt: i64 = rr_read(0 - 100, rp, st);
+    if rt == 0 {
+        rr_say(st);
+        return 1;
+    }
+    let j: i64 = jd_judge(t, rt, cf_table());
+    jd_print(j, rt);
+    if jd_pass(j) == 1 {
+        return 0;
+    }
+    return 1;
+}
+
+fn main_test(tp: i64, rp: i64, fp: i64) -> i64 {
+    let st: i64 = io_zalloc(16);
+    let base: i64 = io_read(0 - 100, tp);
+    let rb: i64 = io_read(0 - 100, rp);
+    let fx: i64 = io_open_dir(0 - 100, fp);
+    if base == 0 || rb == 0 || fx < 0 {
+        print("test: cannot read the table, the rules or the fixture folder\n");
+        return 1;
+    }
+    let t0: i64 = tb_parse(io_blob_addr(base), io_blob_len(base), st);
+    if t0 == 0 {
+        tb_say(st);
+        return 1;
+    }
+    let rt: i64 = rr_parse(io_blob_addr(rb), io_blob_len(rb), st);
+    if rt == 0 {
+        rr_say(st);
+        return 1;
+    }
+    return jt_suite(base, t0, rt, rb, fx);
+}
+
+fn main() -> i64 {
+    let n: i64 = io_argc();
+    if n < 2 {
+        return main_usage();
+    }
+    let m: i64 = io_arg(1);
+    if n == 3 && io_eq(m, main_w(114, 101, 97, 100, 0, 0, 0, 0)) == 1 {
+        return main_read(io_arg(2));
+    }
+    if n == 3 && io_eq(m, main_w(114, 117, 108, 101, 115, 0, 0, 0)) == 1 {
+        return main_rules(io_arg(2));
+    }
+    if n == 3 && io_eq(m, main_w(111, 98, 115, 101, 114, 118, 101, 114)) == 1 {
+        return main_observer(io_arg(2));
+    }
+    if n == 2 && io_eq(m, main_w(110, 105, 110, 101, 0, 0, 0, 0)) == 1 {
+        if jt_nine() == 1 {
+            return 0;
+        }
+        return 1;
+    }
+    if n == 4 && io_eq(m, main_w(99, 104, 101, 99, 107, 0, 0, 0)) == 1 {
+        return main_check(io_arg(2), io_arg(3));
+    }
+    if n == 5 && io_eq(m, main_w(116, 101, 115, 116, 0, 0, 0, 0)) == 1 {
+        return main_test(io_arg(2), io_arg(3), io_arg(4));
+    }
+    return main_usage();
+}

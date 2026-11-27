@@ -1,0 +1,134 @@
+// patch: applies a short patch file to the bytes of a table, so that a committed red
+// fixture can state a changed table in a few lines. Native backend, i64 only.
+// Patch lines: `# ...` a comment; `set <line> <old> <new>` replaces line <line> (it must
+// hold <old>) by <new>; `cut <line> <old>` removes it. Line numbers are those of the
+// table before the patch, strictly ascending. A fault prints one line and gives 0.
+import io;
+import rules;
+
+// A decimal a[s..e) of 1 to 9 digits, no leading zero; -1 otherwise.
+pub fn pt_num(a: i64, s: i64, e: i64) -> i64 {
+    if e <= s || e - s > 9 || (io_byte(a, s) == 48 && e - s > 1) {
+        return 0 - 1;
+    }
+    let mut v: i64 = 0;
+    let mut i: i64 = s;
+    while i < e {
+        let c: i64 = io_byte(a, i);
+        if c < 48 || c > 57 {
+            return 0 - 1;
+        }
+        v = v * 10 + c - 48;
+        i = i + 1;
+    }
+    return v;
+}
+
+fn pt_bad(line: i64) -> i64 {
+    print("patch: line ");
+    io_out(io_adddec(io_new(24), line));
+    print(": not a set or cut line with ascending table lines\n");
+    return 0;
+}
+
+// Read the operations of patch bytes a[0..n): slot 0 the count, then 6 slots per
+// operation: kind (1 set, 2 cut), table line, old start, old end, new start, new end.
+fn pt_ops(a: i64, n: i64) -> i64 {
+    let ops: i64 = io_zalloc(8 * 200);
+    let fs: i64 = io_zalloc(8 * 12);
+    let mut i: i64 = 0;
+    let mut line: i64 = 1;
+    let mut last: i64 = 0;
+    while i < n {
+        let mut e: i64 = i;
+        while e < n && io_byte(a, e) != 10 {
+            e = e + 1;
+        }
+        if e >= n || e == i {
+            return pt_bad(line);
+        }
+        if io_byte(a, i) != 35 {
+            let nf: i64 = rl_fields(a, i, e, fs, 5);
+            let c: i64 = io_byte(a, i);
+            let k: i64 = io_ld(ops, 0);
+            let tl: i64 = pt_num(a, io_ld(fs, 2), io_ld(fs, 3));
+            if nf < 3 || k >= 32 || tl <= last || (c == 115 && nf != 4) || (c == 99 && nf != 3) || (c != 115 && c != 99) || io_ld(fs, 7) - io_ld(fs, 6) > 64 {
+                return pt_bad(line);
+            }
+            io_st(ops, 1 + 6 * k, 1);
+            if c == 99 {
+                io_st(ops, 1 + 6 * k, 2)
+            }
+            io_st(ops, 2 + 6 * k, tl);
+            io_st(ops, 3 + 6 * k, a + io_ld(fs, 4));
+            io_st(ops, 4 + 6 * k, a + io_ld(fs, 5));
+            io_st(ops, 5 + 6 * k, a + io_ld(fs, 6));
+            io_st(ops, 6 + 6 * k, a + io_ld(fs, 7));
+            io_st(ops, 0, k + 1);
+            last = tl;
+        }
+        i = e + 1;
+        line = line + 1;
+    }
+    return ops;
+}
+
+// Apply the patch file name of the folder fx to the table bytes of the blob base.
+// Returns a new blob, or 0 (one line printed). Slot 0 of info: the first table line.
+pub fn pt_apply(base: i64, fx: i64, name: i64, info: i64) -> i64 {
+    let pb: i64 = io_read(fx, name);
+    if pb == 0 {
+        print("patch: cannot read ");
+        io_line(name);
+        return 0;
+    }
+    let ops: i64 = pt_ops(io_blob_addr(pb), io_blob_len(pb));
+    if ops == 0 || io_ld(ops, 0) == 0 {
+        return 0;
+    }
+    io_st(info, 0, io_ld(ops, 2));
+    let a: i64 = io_blob_addr(base);
+    let n: i64 = io_blob_len(base);
+    let out: i64 = __mind_alloc(n + 80 * io_ld(ops, 0) + 16);
+    let mut o: i64 = 0;
+    let mut i: i64 = 0;
+    let mut ln: i64 = 1;
+    let mut k: i64 = 0;
+    while i < n {
+        let mut e: i64 = i;
+        while e < n && io_byte(a, e) != 10 {
+            e = e + 1;
+        }
+        if k < io_ld(ops, 0) && io_ld(ops, 2 + 6 * k) == ln {
+            let os: i64 = io_ld(ops, 3 + 6 * k);
+            let ol: i64 = io_ld(ops, 4 + 6 * k) - os;
+            if ol != e - i || io_first_diff(a + i, e - i, os, ol) >= 0 {
+                print("patch: table line ");
+                io_out(io_adddec(io_new(24), ln));
+                print(" does not hold the old value of the patch\n");
+                return 0;
+            }
+            if io_ld(ops, 1 + 6 * k) == 1 {
+                let ns: i64 = io_ld(ops, 5 + 6 * k);
+                let nl: i64 = io_ld(ops, 6 + 6 * k) - ns;
+                io_copy_bytes(out + o, ns, nl);
+                __mind_store_i8(out + o + nl, 10);
+                o = o + nl + 1;
+            }
+            k = k + 1;
+        } else {
+            io_copy_bytes(out + o, a + i, e + 1 - i);
+            o = o + e + 1 - i;
+        }
+        i = e + 1;
+        ln = ln + 1;
+    }
+    if k < io_ld(ops, 0) {
+        print("patch: a line number past the end of the table\n");
+        return 0;
+    }
+    let bl: i64 = io_zalloc(16);
+    io_st(bl, 0, out);
+    io_st(bl, 1, o);
+    return bl;
+}

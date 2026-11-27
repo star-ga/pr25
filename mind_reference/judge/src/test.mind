@@ -1,0 +1,297 @@
+// test: the red and green fixtures of the judge, run against a base table (a model
+// table 0) and the rules file. Each test prints "  ok   <what>" or "  FAIL <what>"; the
+// last line is "test: pass=N fail=M". Native backend, i64 only.
+import io;
+import rules;
+import rowread;
+import table;
+import closed;
+import scan;
+import judge;
+import observer;
+import patch;
+import names;
+
+pub fn jt_expected() -> i64 {
+    return 39;
+}
+
+fn jt_dec(v: i64) -> i64 {
+    return io_out(io_adddec(io_new(24), v));
+}
+
+// Count one result (slot 0 pass, slot 1 fail) and start its line.
+fn jt_ok(cnt: i64, ok: i64) -> i64 {
+    if ok == 1 {
+        io_st(cnt, 0, io_ld(cnt, 0) + 1);
+        print("  ok   ");
+        return 1;
+    }
+    io_st(cnt, 1, io_ld(cnt, 1) + 1);
+    print("  FAIL ");
+    return 0;
+}
+
+// A patched table of the fixture name: the table, or 0. Slot 0 of info: first line.
+fn jt_table(base: i64, fx: i64, name: i64, info: i64, st: i64) -> i64 {
+    let bl: i64 = pt_apply(base, fx, name, info);
+    if bl == 0 {
+        return 0;
+    }
+    return tb_parse(io_blob_addr(bl), io_blob_len(bl), st);
+}
+
+// The two reader fixtures: 221,183 lines; one x byte.
+fn jt_reader(cnt: i64, base: i64, fx: i64) -> i64 {
+    let info: i64 = io_zalloc(16);
+    let st: i64 = io_zalloc(16);
+    let bl: i64 = pt_apply(base, fx, nm_short(), info);
+    let mut ok: i64 = 0;
+    if bl != 0 && tb_parse(io_blob_addr(bl), io_blob_len(bl), st) == 0 {
+        if io_ld(st, 0) == 221184 && io_ld(st, 1) == 7 {
+            ok = 1;
+        }
+        tb_say(st)
+    }
+    jt_ok(cnt, ok);
+    print("table_short.patch: a table of 221183 lines is refused at line 221184\n");
+    let bx: i64 = pt_apply(base, fx, nm_xbyte(), info);
+    ok = 0;
+    if bx != 0 && tb_parse(io_blob_addr(bx), io_blob_len(bx), st) == 0 {
+        if io_ld(st, 0) == io_ld(info, 0) && io_ld(st, 1) == 1 {
+            ok = 1;
+        }
+        tb_say(st)
+    }
+    jt_ok(cnt, ok);
+    print("table_xbyte.patch: a table with one x byte is refused at the line of the patch\n");
+    return 0;
+}
+
+// Planted table k: a violation of property k and of no other property.
+fn jt_planted(cnt: i64, t: i64, rt: i64, k: i64) -> i64 {
+    let mut ok: i64 = 0;
+    let i: i64 = rl_find(rt, k);
+    let mut v: i64 = 0;
+    if t != 0 && i >= 0 {
+        let j: i64 = jd_judge(t, rt, cf_table());
+        v = sf_viol(io_ld(j, 17), i);
+        if v >= 1 && io_ld(j, 11) == v {
+            ok = 1;
+        }
+    }
+    jt_ok(cnt, ok);
+    io_out(nm_planted(k));
+    print(": property ");
+    jt_dec(k);
+    print(" has ");
+    jt_dec(v);
+    print(" violations and every other property 0\n");
+    return 0;
+}
+
+// Rules file minus_k: the rules file without the row of code k, byte for byte; with it,
+// planted table k passes grant safety.
+fn jt_minus(cnt: i64, t: i64, rt: i64, rb: i64, fx: i64, k: i64) -> i64 {
+    let st: i64 = io_zalloc(16);
+    let mb: i64 = io_read(fx, nm_minus(k));
+    let mut ok: i64 = 0;
+    let i: i64 = rl_find(rt, k);
+    if mb != 0 && t != 0 && i >= 0 {
+        let w: i64 = rl_row(rt, i);
+        let ls: i64 = io_ld(w, 7);
+        let le: i64 = io_ld(w, 8) + 1;
+        let a: i64 = io_blob_addr(rb);
+        let n: i64 = io_blob_len(rb);
+        let m: i64 = io_blob_addr(mb);
+        let mut same: i64 = 0;
+        if io_blob_len(mb) == n - (le - ls) && io_first_diff(m, ls, a, ls) < 0 {
+            if io_first_diff(m + ls, n - le, a + le, n - le) < 0 {
+                same = 1;
+            }
+        }
+        let mr: i64 = rr_parse(m, io_blob_len(mb), st);
+        if same == 1 && mr != 0 {
+            if io_ld(jd_judge(t, mr, cf_table()), 11) == 0 && rl_rows(mr) == rl_rows(rt) - 1 {
+                ok = 1;
+            }
+        }
+    }
+    jt_ok(cnt, ok);
+    io_out(nm_minus(k));
+    print(": the rules without row ");
+    jt_dec(k);
+    print(" let ");
+    io_out(nm_planted(k));
+    print(" pass grant safety\n");
+    return 0;
+}
+
+// closed_minus_one.txt: "remove <s>"; the closed form without s differs from the search.
+fn jt_closed(cnt: i64, t: i64, rt: i64, fx: i64) -> i64 {
+    let b: i64 = io_read(fx, nm_closed());
+    let mut ok: i64 = 0;
+    let mut s: i64 = 0 - 1;
+    if b != 0 {
+        let a: i64 = io_blob_addr(b);
+        let n: i64 = io_blob_len(b);
+        let mut i: i64 = 0;
+        while i < n && io_byte(a, i) == 35 {
+            while i < n && io_byte(a, i) != 10 {
+                i = i + 1;
+            }
+            i = i + 1;
+        }
+        let mut e: i64 = i;
+        while e < n && io_byte(a, e) != 10 {
+            e = e + 1;
+        }
+        if e - i > 7 && io_byte(a, i) == 114 && io_byte(a, i + 6) == 32 {
+            s = pt_num(a, i + 7, e);
+        }
+    }
+    if s >= 0 && s < 8192 {
+        let cft: i64 = cf_table();
+        io_st(cft, s, 0);
+        let j: i64 = jd_judge(t, rt, cft);
+        if jd_pass(j) == 0 && io_ld(j, 9) == 1 && io_ld(j, 10) == s {
+            ok = 1;
+        }
+    }
+    jt_ok(cnt, ok);
+    print("closed_minus_one.txt: a closed form without encoding ");
+    jt_dec(s);
+    print(" fails the set check at that encoding\n");
+    return 0;
+}
+
+// unreach_normal.patch and consumed_no_issue.patch.
+fn jt_red(cnt: i64, base: i64, rt: i64, fx: i64) -> i64 {
+    let info: i64 = io_zalloc(16);
+    let st: i64 = io_zalloc(16);
+    let t1: i64 = jt_table(base, fx, nm_unreach(), info, st);
+    let mut ok: i64 = 0;
+    if t1 != 0 {
+        let j1: i64 = jd_judge(t1, rt, cf_table());
+        if jd_pass(j1) == 0 && io_ld(j1, 12) == 1 {
+            ok = 1;
+        }
+    }
+    jt_ok(cnt, ok);
+    print("unreach_normal.patch: one NORMAL record from an encoding outside the visited set is counted\n");
+    let t2: i64 = jt_table(base, fx, nm_noissue(), info, st);
+    ok = 0;
+    let mut pn: i64 = 0;
+    if t2 != 0 {
+        let j2: i64 = jd_judge(t2, rt, cf_table());
+        pn = io_ld(j2, 13);
+        if jd_pass(j2) == 0 && pn < io_ld(j2, 1) {
+            ok = 1;
+        }
+    }
+    jt_ok(cnt, ok);
+    print("consumed_no_issue.patch: the NORMAL progress count drops to ");
+    jt_dec(pn);
+    print("\n");
+    return 0;
+}
+
+// The reason that observer_bad_k.tbl must give (see ob_say).
+fn jt_why(k: i64) -> i64 {
+    let w: i64 = io_zalloc(8 * 10);
+    io_st(w, 1, 15);
+    io_st(w, 2, 7);
+    io_st(w, 3, 16);
+    io_st(w, 4, 4);
+    io_st(w, 5, 1);
+    io_st(w, 6, 9);
+    io_st(w, 7, 11);
+    io_st(w, 8, 13);
+    io_st(w, 9, 8);
+    return io_ld(w, k);
+}
+
+// The observer samples: observer_good.tbl gives 6 rows and 2 sets; observer_bad_k.tbl
+// is refused at its last line.
+fn jt_observer(cnt: i64, fx: i64) -> i64 {
+    let st: i64 = io_zalloc(16);
+    let ot: i64 = ob_read(fx, nm_ogood(), st);
+    let mut ok: i64 = 0;
+    if ot != 0 {
+        if ob_rows(ot) == 6 && ob_sets(ot) == 2 {
+            ok = 1;
+        }
+    }
+    jt_ok(cnt, ok);
+    print("observer_good.tbl: 6 rows and 2 sets are read\n");
+    let mut k: i64 = 1;
+    while k <= 9 {
+        let b: i64 = io_read(fx, nm_obad(k));
+        ok = 0;
+        if b != 0 && ob_parse(io_blob_addr(b), io_blob_len(b), st) == 0 {
+            if io_ld(st, 0) == io_line_no(io_blob_addr(b), io_blob_len(b)) - 1 && io_ld(st, 1) == jt_why(k) {
+                ok = 1;
+            }
+            ob_say(st)
+        }
+        jt_ok(cnt, ok);
+        print("observer_bad_");
+        jt_dec(k);
+        print(".tbl: refused at its last line with its reason\n");
+        k = k + 1;
+    }
+    return 0;
+}
+
+// The nine conditions: of the 1,024 flag values, exactly 511 and 1023 hold N511.
+pub fn jt_nine() -> i64 {
+    let p2: i64 = rl_pow2();
+    let mut n: i64 = 0;
+    let mut y: i64 = 0;
+    while y < 1024 {
+        n = n + rl_mask(p2, y, 511);
+        y = y + 1;
+    }
+    if n == 2 && rl_mask(p2, 511, 511) == 1 && rl_mask(p2, 1023, 511) == 1 {
+        print("nine: ok, 2 of 1024 flag values hold the nine conditions: 511 and 1023\n");
+        return 1;
+    }
+    print("nine: FAIL, the nine conditions hold for another set of flag values\n");
+    return 0;
+}
+
+// The suite. 0 when every test passed and the count is jt_expected().
+pub fn jt_suite(base: i64, t0: i64, rt: i64, rb: i64, fx: i64) -> i64 {
+    let cnt: i64 = io_zalloc(16);
+    let j0: i64 = jd_judge(t0, rt, cf_table());
+    let mut ok0: i64 = 0;
+    if jd_pass(j0) == 1 && rl_rows(rt) == 11 {
+        ok0 = 1;
+    }
+    jt_ok(cnt, ok0);
+    print("the base table passes with the 11 rows of the rules file\n");
+    jt_reader(cnt, base, fx);
+    let info: i64 = io_zalloc(16);
+    let st: i64 = io_zalloc(16);
+    let mut k: i64 = 1;
+    while k <= 11 {
+        let t: i64 = jt_table(base, fx, nm_planted(k), info, st);
+        jt_planted(cnt, t, rt, k);
+        jt_minus(cnt, t, rt, rb, fx, k);
+        k = k + 1;
+    }
+    jt_closed(cnt, t0, rt, fx);
+    jt_red(cnt, base, rt, fx);
+    jt_observer(cnt, fx);
+    jt_ok(cnt, jt_nine());
+    print("the nine conditions test\n");
+    print("test: pass=");
+    jt_dec(io_ld(cnt, 0));
+    print(" fail=");
+    jt_dec(io_ld(cnt, 1));
+    print("\n");
+    if io_ld(cnt, 1) == 0 && io_ld(cnt, 0) == jt_expected() {
+        return 0;
+    }
+    return 1;
+}

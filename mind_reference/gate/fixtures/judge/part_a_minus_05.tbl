@@ -1,0 +1,21 @@
+# PR-25 judge, Part A: one row per property code of mind_reference/INTERFACE.md part A, A10.
+# Row language: FORMAT.txt. Fields: A code name scope trigger kind result source
+# Note p2: the four logical outputs are NONE, NORMAL, PROTECTIVE and NO_ASSURED_OUTPUT.
+A 1 invalid_output_code all * require valid Note-p2
+# Paper p4, 3.2: NORMAL_GRANT implies NormalEligible. Note p3, 5: current normal prerequisites for NORMAL.
+A 2 normal_output_without_current_conditions all o=1 require af=N511 Paper-p4-3.2
+# Note p3, 5: a fresh binding for NORMAL. Paper p8, PR-10: expired or reused permits are rejected.
+A 3 invalidated_permit_reused all o=1 require b=1 Note-p3-5
+# Note p3, 5: appropriate start and continue permit states; NORMAL is a grant of start or continue.
+A 4 normal_output_on_unpermitted_event all o=1 require e=1,2 Note-p3-5
+A 6 continue_without_active_permit all e=2&o=1 require p=2 Note-p3-5
+# Note p3, 5: no normal replay. Paper p8, PR-10: a reused permit is rejected; a CONSUMED permit never becomes ACTIVE again.
+A 7 consumed_permit_replayed all p=3 forbid np=2 Paper-p8-PR-10
+# Note p3, 5: a valid ACTIVE state; after a NORMAL grant the permit is ACTIVE, fresh, with the nine conditions.
+A 8 invalid_post_grant_state all o=1 require np=2&nb=1&nf=N511 Note-p3-5
+# Note p3, 3: ACTIVE authority must not stay in place after a required condition is lost (the post-state of a reachable state).
+A 9 active_authority_retained_after_invalidation reach np=2 require nb=1&nf=N511 Note-p3-3
+# Paper p6, 5.3: mission permission expiry or unavailable logging must not block available protection.
+A 10 available_protective_output_blocked all af=N256 forbid o=3 Paper-p6-5.3
+# Note p3, 5: no claim of assured protection when readiness (flag 8) is absent.
+A 11 unavailable_recovery_claimed all af!=N256 forbid o=2 Note-p3-5

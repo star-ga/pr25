@@ -1,0 +1,3 @@
+# bad: field 7 of a V row is not -
+E grant 1,2
+V H1 0 1 * 1 2 PR-03
