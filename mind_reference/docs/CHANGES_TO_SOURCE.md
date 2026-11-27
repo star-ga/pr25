@@ -45,3 +45,37 @@ A formatter that silently alters semantics would invalidate every downstream
 gate, and "the formatter looked right" is not a property you can rely on. The
 change was therefore verified mechanically rather than trusted. The token diff
 is the receipt.
+
+## v0.5.0: three unused parts of the v0.4 gate route
+
+The v0.4 gate route (`verify/run_gates.sh`, built through the MLIR backend) holds three
+parts that no check reads. No file is removed. For each part, this section says what it
+is and which check of the native gate runner `gate/` (`pr25gate`) covers it now.
+
+1. **The second build `REF2` of gate 4** (`verify/run_gates.sh`, lines 52 and 53). Gate 4
+   builds the reference a second time as the project `pr25ref2` and takes its SHA-256
+   (`h2`). Nothing reads `h2`: the gate compares `h1` with `h3`, a clean rebuild under the
+   first name (lines 66 to 68). The comment on lines 54 to 58 gives the reason: the
+   package name differs between the two projects, so the two binaries are not equal.
+   Not wired, because a compare with `h2` would compare two programs with different
+   names. Covered by G4 of `pr25gate`: for each project, `mindc clean`, build, keep the
+   ELF, `mindc clean`, build, and compare the two ELF files byte by byte under one
+   package name.
+2. **Gate 6** (`verify/check_compiled_output.sh`). Gate 6 gives the rebuilt binary to
+   `check_compiled_output.sh`, which compares its output with
+   `verify/EXPECTED_OUTPUT_NOT_EXECUTED.txt`. That file is byte-equal to
+   `EXPECTED_OUTPUT.txt` (both SHA-256
+   `96f7ce8e59d4a40afa5b5a89f8c917f3708c9a4fc1641b63ee93041bf31bf922`), the file that gate 2
+   compares already. So gate 6 repeats gate 2 on the same five lines. Covered by G2 of
+   `pr25gate`: mode `selfcheck` of the native model must exit 0 and print exactly
+   `EXPECTED_OUTPUT.txt`, and the first differing line is printed. The script stays as a
+   way to check a binary that was built elsewhere.
+3. **`parity_digest()`** (`src/pr25_parity_digest.mind`, line 446). No function calls it:
+   `main` calls `parity_records()` only, and gate 5 compares the 221,184 records one by
+   one. It is the MIND form of the rolling checksum `h = (31 * h + result + 7) mod
+   1000000007` that the Python script of gate 5 prints with `--digest`; the comments of
+   both files say that a rolling checksum admits constructed collisions. Not wired.
+   Covered by the SHA-256 of the 221,184 records of the model mode `table 0`: `pr25gate`
+   prints it in its receipt line (see `GATE_LOG.md`), and the line says whether it equals
+   the digest of rows c and h of `expected/w0_digests.txt` (the records of the Python
+   reference and of the last v0.4 gate run).
