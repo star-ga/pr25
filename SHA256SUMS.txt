@@ -774,4 +774,4 @@ cfb3fe84825deca113e46d6734bf1bd1f24192fb1e8eea26f132c2c39573b01e  ./mind_referen
 aed86a929b6eacbc7491655e5336fbfc942c3915925ac461fe90effd11f467da  ./mind_reference/judge/src/variants.mind
 34dc13a5a5b2bbc934ac16b3d0cc484c73719c32eb6410310a30ad9658c94218  ./mind_reference/judge/src/vset.mind
 cd1a58e25da9bec4a481e2ef6568b7c6d1d68af71f50ca0ba2d00364a4f3ad33  ./mind_reference/gate/src/g08.mind
-0c913588358177852e0100af121977bc041e0cd8cc030eaf54aaaf08c962d9ad  ./mind_reference/gate/src/g09.mind
+172cc061ec1226a79c535613abe548b765ae834389afe75fc1f91be542a61e83  ./mind_reference/gate/src/g09.mind

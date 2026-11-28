@@ -3,9 +3,11 @@
 // `coupled 9` runs the old checker with the model's own helper on variant 9 (the shared
 // helper without the required-set condition); it must print exactly "PASS 3088 83376". The
 // judge in mode `graph` must reject model table 9 with a property and a trace. G9 passes only
-// when both hold. Red controls in every run: the line check refuses
-// gate/fixtures/judge/coupled_fail.txt, and the rejection check refuses the judge result on
-// table 0 with gate/fixtures/judge/g09_nothing.patch (a table where the judge finds nothing).
+// when both hold. The run and its red controls go through the one verdict function g09_verdict,
+// so a removed guard of the verdict turns a control red. Red controls in every run: the
+// verdict refuses the run with gate/fixtures/judge/coupled_fail.txt in place of the coupled
+// line, with the judge result on table 0 with gate/fixtures/judge/g09_nothing.patch (a table
+// where the judge finds nothing) in place of the judge result, and with model exit 1.
 import io;
 import run;
 import g07;
@@ -71,22 +73,63 @@ fn g09_say(b: i64) -> i64 {
     return 0;
 }
 
-// The two red controls. 1 when the line check refuses coupled_fail.txt and the rejection
-// check refuses the judge result on table 0 with g09_nothing.patch.
-fn g09_controls(ctx: i64, j: i64, t0: i64) -> i64 {
+// "PASS 3088 83376" and a line feed: the line that model coupled 9 must print.
+fn g09_pass_line() -> i64 {
+    return io_add8(io_add8(io_new(64), 80, 65, 83, 83, 32, 51, 48, 56), 56, 32, 56, 51, 51, 55, 54, 10);
+}
+
+// The record of one result: slot 0 the model exit, 1 the coupled line (a blob), 2 the judge
+// exit, 3 the judge log (a blob), 4 the path of table 0 in the judge project.
+fn g09_res(rcc: i64, cb: i64, rcg: i64, gb: i64) -> i64 {
+    let r: i64 = io_zalloc(8 * 5);
+    io_st(r, 0, rcc);
+    io_st(r, 1, cb);
+    io_st(r, 2, rcg);
+    io_st(r, 3, gb);
+    return r;
+}
+
+// The verdict of G9 on the result r: 1 only when the model exit is 0, the coupled line is
+// exactly "PASS 3088 83376" and the judge result rejects the table with a property and a trace.
+fn g09_verdict(r: i64) -> i64 {
+    if io_ld(r, 0) != 0 {
+        return 0;
+    }
+    if g07_equals(io_ld(r, 1), g09_pass_line()) == 0 {
+        return 0;
+    }
+    if g09_rejects(io_ld(r, 2), io_ld(r, 3)) == 0 {
+        return 0;
+    }
+    return 1;
+}
+
+// The three red controls on the real result r. 1 when the verdict refuses r with
+// coupled_fail.txt as the coupled line, r with the judge result on table 0 with
+// g09_nothing.patch (that judge run must exit 0), and r with model exit 1.
+fn g09_controls(ctx: i64, j: i64, r: i64) -> i64 {
     let cf: i64 = io_read(run_ctx_root(ctx), io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_new(96), 109, 105, 110, 100, 95, 114, 101, 102), 101, 114, 101, 110, 99, 101, 47, 103), 97, 116, 101, 47, 102, 105, 120, 116), 117, 114, 101, 115, 47, 106, 117, 100), 103, 101, 47, 99, 111, 117, 112, 108), 101, 100, 95, 102, 97, 105, 108, 46), 116, 120, 116, 0, 0, 0, 0, 0));
     // "g9_nothing.txt", "../gate/fixtures/judge"
     let nl: i64 = io_add8(g07_w(103, 57, 95, 110, 111, 116, 104, 105), 110, 103, 46, 116, 120, 116, 0, 0);
     let fp: i64 = io_add8(g07_w(46, 46, 47, 103, 97, 116, 101, 47), 102, 105, 120, 116, 117, 114, 101, 115);
     io_add8(fp, 47, 106, 117, 100, 103, 101, 0, 0);
-    let rc: i64 = g07_judge(ctx, j, io_add8(io_new(64), 103, 112, 97, 116, 99, 104, 0, 0), t0, fp, io_add8(io_add8(io_add8(io_new(64), 103, 48, 57, 95, 110, 111, 116, 104), 105, 110, 103, 46, 112, 97, 116, 99), 104, 0, 0, 0, 0, 0, 0, 0), nl);
+    let rc: i64 = g07_judge(ctx, j, io_add8(io_new(64), 103, 112, 97, 116, 99, 104, 0, 0), io_ld(r, 4), fp, io_add8(io_add8(io_add8(io_new(64), 103, 48, 57, 95, 110, 111, 116, 104), 105, 110, 103, 46, 112, 97, 116, 99), 104, 0, 0, 0, 0, 0, 0, 0), nl);
     let nb: i64 = io_read(run_ctx_out(ctx), nl);
-    if cf != 0 && g07_equals(cf, io_add8(io_add8(io_new(64), 80, 65, 83, 83, 32, 51, 48, 56), 56, 32, 56, 51, 51, 55, 54, 10)) == 0 && rc == 0 && nb != 0 && g09_rejects(rc, nb) == 0 {
+    let vc: i64 = g09_verdict(g09_res(io_ld(r, 0), cf, io_ld(r, 2), io_ld(r, 3)));
+    let vn: i64 = g09_verdict(g09_res(io_ld(r, 0), io_ld(r, 1), rc, nb));
+    let ve: i64 = g09_verdict(g09_res(1, io_ld(r, 1), io_ld(r, 2), io_ld(r, 3)));
+    if cf != 0 && nb != 0 && rc == 0 && vc == 0 && vn == 0 && ve == 0 {
         return 1;
     }
-    print("  FAIL  G9 red controls: the coupled line check must refuse gate/fixtures/judge/coupled_fail.txt (a file that is not read also fails), and the judge on gate/fixtures/judge/g09_nothing.patch must exit 0 without a rejection (exit ");
+    print("  FAIL  G9 red controls: the verdict must refuse the run with gate/fixtures/judge/coupled_fail.txt as the coupled line (a file that is not read also fails), with the judge result on gate/fixtures/judge/g09_nothing.patch (that run must exit 0 without a rejection: exit ");
     g07_dec(rc);
-    print(")\n");
+    print("), and with model exit 1; the verdicts: ");
+    g07_dec(vc);
+    print(" ");
+    g07_dec(vn);
+    print(" ");
+    g07_dec(ve);
+    print("\n");
     return 0;
 }
 
@@ -106,7 +149,7 @@ pub fn g09_g09_run(ctx: i64) -> i64 {
     let p0: i64 = io_addz(g07_w(116, 97, 114, 103, 101, 116, 47, 0), t0);
     let tw: i64 = g07_w(116, 97, 98, 108, 101, 0, 0, 0);
     let rcc: i64 = g09_model(ctx, m, io_add8(io_new(64), 99, 111, 117, 112, 108, 101, 100, 0), g07_w(57, 0, 0, 0, 0, 0, 0, 0), cl);
-    let coupled: i64 = g07_equals(io_read(run_ctx_out(ctx), cl), io_add8(io_add8(io_new(64), 80, 65, 83, 83, 32, 51, 48, 56), 56, 32, 56, 51, 51, 55, 54, 10));
+    let cb: i64 = io_read(run_ctx_out(ctx), cl);
     let r9: i64 = g09_model(ctx, m, tw, g07_w(57, 0, 0, 0, 0, 0, 0, 0), t9);
     let r0: i64 = g09_model(ctx, m, tw, g07_w(48, 0, 0, 0, 0, 0, 0, 0), t0);
     if r9 != 0 || r0 != 0 || io_copy_file(run_ctx_out(ctx), t9, run_proj_fd(j), p9) != 0 || io_copy_file(run_ctx_out(ctx), t0, run_proj_fd(j), p0) != 0 {
@@ -117,16 +160,18 @@ pub fn g09_g09_run(ctx: i64) -> i64 {
     let rp: i64 = io_add8(g07_w(114, 117, 108, 101, 115, 47, 112, 97), 114, 116, 95, 97, 46, 116, 98, 108);
     let av: i64 = run_argv(je, io_add8(io_new(64), 103, 114, 97, 112, 104, 0, 0, 0), p9, p0, rp, io_add8(io_add8(io_add8(io_new(64), 114, 117, 108, 101, 115, 47, 111, 98), 115, 101, 114, 118, 101, 114, 46, 116), 98, 108, 0, 0, 0, 0, 0, 0));
     let rcg: i64 = run_spawn(ctx, je, av, run_proj_fd(j), gl);
-    return g09_end(ctx, j, p0, rcc, coupled, rcg, gl);
+    let r: i64 = g09_res(rcc, cb, rcg, io_read(run_ctx_out(ctx), gl));
+    io_st(r, 4, p0);
+    return g09_end(ctx, j, r, gl);
 }
 
-// The verdict of G9 from the coupled line, the judge result and the red controls.
-fn g09_end(ctx: i64, j: i64, p0: i64, rcc: i64, coupled: i64, rcg: i64, gl: i64) -> i64 {
-    let gb: i64 = io_read(run_ctx_out(ctx), gl);
-    let rej: i64 = g09_rejects(rcg, gb);
-    let ctl: i64 = g09_controls(ctx, j, p0);
+// G9 from the verdict on the real result r, the red controls and the result keys.
+fn g09_end(ctx: i64, j: i64, r: i64, gl: i64) -> i64 {
+    let gb: i64 = io_ld(r, 3);
+    let v: i64 = g09_verdict(r);
+    let ctl: i64 = g09_controls(ctx, j, r);
     let mut ok: i64 = 0;
-    if rcc == 0 && coupled == 1 && rej == 1 && ctl == 1 {
+    if v == 1 && ctl == 1 {
         let mut n: i64 = 0;
         n = n + g07_put(ctx, io_add8(io_add8(io_add8(io_new(64), 103, 48, 57, 46, 99, 111, 117, 112), 108, 101, 100, 95, 115, 116, 97, 116), 101, 115, 0, 0, 0, 0, 0, 0), 3088);
         n = n + g07_put(ctx, io_add8(io_add8(io_add8(io_new(64), 103, 48, 57, 46, 99, 111, 117, 112), 108, 101, 100, 95, 116, 114, 97, 110), 115, 105, 116, 105, 111, 110, 115, 0), 83376);
@@ -138,17 +183,17 @@ fn g09_end(ctx: i64, j: i64, p0: i64, rcc: i64, coupled: i64, rcg: i64, gl: i64)
     if ok == 1 {
         print("  PASS  model coupled 9 prints PASS 3088 83376 (the old checker with the model's own helper passes the variant without the required-set condition); the judge rejects model table 9: ");
         g09_say(gb);
-        print("; red controls gate/fixtures/judge/coupled_fail.txt (refused) and gate/fixtures/judge/g09_nothing.patch (not rejected)\n");
+        print("; red controls through the same verdict: gate/fixtures/judge/coupled_fail.txt as the coupled line (refused), gate/fixtures/judge/g09_nothing.patch as the judged table (not rejected), model exit 1 (refused)\n");
         return 1;
     }
     print("  FAIL  coupled check: model coupled 9 exit ");
-    g07_dec(rcc);
+    g07_dec(io_ld(r, 0));
     print(" (the line must be PASS 3088 83376: ");
-    g07_dec(coupled);
+    g07_dec(g07_equals(io_ld(r, 1), g09_pass_line()));
     print("), judge graph on table 9 exit ");
-    g07_dec(rcg);
+    g07_dec(io_ld(r, 2));
     print(" (a rejection with a property and a trace: ");
-    g07_dec(rej);
+    g07_dec(g09_rejects(io_ld(r, 2), gb));
     print("); the outputs:\n");
     g07_show(ctx, g09_cl());
     g07_show(ctx, gl);
