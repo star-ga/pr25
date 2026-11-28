@@ -7,10 +7,9 @@
 //   between digits) that equals the value of <key> in results/results.txt.
 // Part 3: the banned list, case-insensitive, in every .md file of the root (not below
 //   reference_model/, mind_reference/gate/fixtures/ or a target/ folder, and not
-//   mind_reference/GATE_LOG.md): the two self-host words (one of them allowed only inside
-//   the last sentence of the compiler sentence), "an external reviewer", "compiled
-//   natively", "certified", "safe robot", and "independent" in a sentence that names
-//   spec/, judge/ or Python.
+//   mind_reference/GATE_LOG.md): items 0 to 5 of g15_words (item 0 allowed only inside
+//   the last sentence of the compiler sentence, item 24), and item 6 in a sentence that
+//   holds item 7, 8 or 9. No source file holds a banned item as literal text.
 // Part 4: README.md and the Note hold the compiler sentence and the oracle sentence; each
 //   file of part 3 that holds the word MAP holds the MAP sentence.
 // The words and sentences are byte stores (g15_words). A space of a sentence matches one
