@@ -26,6 +26,7 @@ import g14;
 import res;
 import g15;
 import res_run;
+import art;
 
 // unit: count one result (cnt slot 0 pass, slot 1 fail) and start its line.
 fn main_tally(cnt: i64, ok: i64) -> i64 {
@@ -632,8 +633,24 @@ fn main_selftest(mindc: i64) -> i64 {
     return sel_run(ctx, main_gate_ids());
 }
 
+// export (which 1) or artifact (which 2): the page data checks of art.mind. 0 all pass,
+// 1 a check failed, 2 the context cannot be opened.
+fn main_check(mindc: i64, which: i64) -> i64 {
+    let ctx: i64 = run_ctx_open(mindc, 0);
+    if ctx == 0 {
+        return 2;
+    }
+    if run_ctx_projects_ok(ctx) == 0 {
+        return 1;
+    }
+    if which == 1 {
+        return art_export_run(ctx);
+    }
+    return art_artifact_run(ctx);
+}
+
 fn main_usage() -> i64 {
-    print("usage: pr25gate <absolute mindc path> [unit | unit-res | selftest | tree <dir> | exec-table [<dir>] | evidence-write [<dir>] | results-write | gate-run]\n");
+    print("usage: pr25gate <absolute mindc path> [unit | unit-res | selftest | export | artifact | tree <dir> | exec-table [<dir>] | evidence-write [<dir>] | results-write | gate-run]\n");
     return 2;
 }
 
@@ -670,6 +687,14 @@ fn main() -> i64 {
     // "selftest"
     if n == 3 && io_eq(mode, main_w(115, 101, 108, 102, 116, 101, 115, 116)) == 1 {
         return main_selftest(mindc);
+    }
+    // "export"
+    if n == 3 && io_eq(mode, main_w(101, 120, 112, 111, 114, 116, 0, 0)) == 1 {
+        return main_check(mindc, 1);
+    }
+    // "artifact"
+    if n == 3 && io_eq(mode, main_w(97, 114, 116, 105, 102, 97, 99, 116)) == 1 {
+        return main_check(mindc, 2);
     }
     // "tree"
     if n == 4 && io_eq(mode, main_w(116, 114, 101, 101, 0, 0, 0, 0)) == 1 {
