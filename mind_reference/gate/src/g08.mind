@@ -8,7 +8,7 @@
 // that differ from table 0, and the rule-row mutants. Red controls in every run:
 // gate/fixtures/judge/v04_record_wrong.txt and gate/fixtures/judge/observer_minus_h1.tbl.
 // The fold part (src/g10.mind, g10_fold_variants): each of the 27 fold variants differs from
-// the specification on a word or on a positional case, and the v0.4 record has its line; with
+// the specification on a word or on a positional case (printed text of foldvar V and foldpos V), and the v0.4 record has its line; with
 // the 15 graph variants this is 42 of 42.
 import io;
 import run;
@@ -180,7 +180,7 @@ pub fn g08_g08_run(ctx: i64) -> i64 {
         g07_dec(io_ld(fs, 1));
         print(" on a word, ");
         g07_dec(io_ld(fs, 2));
-        print(" on a positional case of poslist, derived: the model has no per-variant positional mode) and are recorded as caught in the v0.4 record; with the 15 graph variants 42 of 42\n");
+        print(" on a positional case of foldpos, printed by the model per variant) and are recorded as caught in the v0.4 record; with the 15 graph variants 42 of 42\n");
         return 1;
     }
     print("  FAIL  judge variant set: exit ");

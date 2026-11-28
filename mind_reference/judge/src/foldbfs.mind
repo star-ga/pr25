@@ -28,7 +28,7 @@ fn fb_num(a: i64, n: i64, st: i64) -> i64 {
         p = p + 1;
     }
     if p == q {
-        io_st(st, 1, 1);
+        io_st(st, 1, 1)
     }
     io_st(st, 0, p);
     if neg == 1 {
@@ -53,7 +53,7 @@ fn fb_fill(a: i64, n: i64, t: i64) -> i64 {
                 return 0;
             }
             if acc >= 0 && acc <= 7 && letter >= 0 && letter <= 11 {
-                io_st(t, acc * 12 + letter, next + 2);
+                io_st(t, acc * 12 + letter, next + 2)
             }
         }
         while i < n && io_byte(a, i) != 10 {

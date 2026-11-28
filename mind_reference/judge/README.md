@@ -174,7 +174,7 @@ against the specification `wordlist`, over the 271,453 words. What the data show
 | group | variants | what differs | measured |
 |---|---|---|---|
 | slot variants that a word reaches | 1 to 5 | words of length 1 to 5 | 3421, 3420, 3409, 3330, 2839 words |
-| slot variants that no word reaches | 6 to 25 | no word (no word of length 0 to 5 has a slot 5 to 24) | 0 words; 7 positional cases each (the letters 1, 2, 3, 8, 9, 10, 11 at the slot of the variant), derived from `poslist`: the model has no per-variant positional mode |
+| slot variants that no word reaches | 6 to 25 | no word (no word of length 0 to 5 has a slot 5 to 24) | 0 words; 7 positional cases each (the letters 1, 2, 3, 8, 9, 10, 11 at the slot of the variant), found in the printed text of the model mode `foldpos V` against the P lines of `poslist` |
 | STALE read as PASS | 26 | words | 5425 words |
 | empty set admitted | 27 | words | 1365 words |
 

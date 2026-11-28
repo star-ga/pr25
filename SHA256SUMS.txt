@@ -409,7 +409,7 @@ c299531e284a94954ce2885a4b172afe1a230285e2eae3d4559c91f3ffb10bc9  ./mind_referen
 6b88ee4f32ffb6d5f3996843477eaab232c54b3aa42ba88f04a85ea8ca67cf82  ./mind_reference/gate/fixtures/judge/table_xbyte.patch
 553a78c5859518f073b66a312781d8a3e47a381b1828daef107e3a83daa91928  ./mind_reference/gate/fixtures/judge/unreach_normal.patch
 0717edb284a4b466e422667053a77e031fbb4714ad889a575b40d5b5ee74d1d1  ./mind_reference/judge/Mind.toml
-0796b9ffc021b721d84d754381c0f5ada0833d97d10abad91cef73315ba720d9  ./mind_reference/judge/README.md
+197e015cfb6c976331eaaa96cdbc704b5c0554fd1472400d57a8502858e6e2ec  ./mind_reference/judge/README.md
 ce79b9a006e5a17948dc9a74cdd65dd3db90a40b86017428bcfef2b3f2e6d640  ./mind_reference/judge/rules/FORMAT.txt
 1ee44f035e67c60c70abe85286229a13d14430513c1103e21b97ffba4edb22e2  ./mind_reference/judge/rules/part_a.tbl
 8b9b8899745b453616ae0c0ad85611a81c3bdcfc153df3437e461c70a142b9ad  ./mind_reference/judge/src/bfs.mind
@@ -773,7 +773,7 @@ cfb3fe84825deca113e46d6734bf1bd1f24192fb1e8eea26f132c2c39573b01e  ./mind_referen
 8a26583e1a7b0efb6b19182742a09438312678a845faa36abdfc7ea62dd861e2  ./mind_reference/judge/src/ptest.mind
 aed86a929b6eacbc7491655e5336fbfc942c3915925ac461fe90effd11f467da  ./mind_reference/judge/src/variants.mind
 7e98f8757b8a505a407f12551a442798ef5ff8b051da02625aa51eeb4311cd63  ./mind_reference/judge/src/vset.mind
-82c4265675a913fb7d3edb62b760b48adba73f43f6dc8b26dfba7330870324ef  ./mind_reference/gate/src/g08.mind
+5fdfdd97889533579769d68f5ce21c4c6e50796f2a82604189b9e55ec70e426e  ./mind_reference/gate/src/g08.mind
 172cc061ec1226a79c535613abe548b765ae834389afe75fc1f91be542a61e83  ./mind_reference/gate/src/g09.mind
 cdc98bb125a6127e71669d5841e400252ee503148e153c7dda08bc0750452fb9  ./mind_reference/evidence/gate/g08.mic3
 50021e5fdd874404fcb725848f7f74e3ad31ce31fd8dae127a18b44570908de0  ./mind_reference/evidence/gate/g09.mic3
@@ -834,5 +834,5 @@ db0e68f2bf75ac1166b44489e57430acbf635e4f044f547b874fe98cfa86cd84  ./mind_referen
 e0e88353a56ea2835154271e7e0d6f3d6b13e432150c4ca30291f166a74c5feb  ./mind_reference/gate/fixtures/judge/fold_hand3.txt
 bc496ab42a129954544da479cecccb5cb37eeecfc95d374e97693567e98bbdca  ./mind_reference/gate/fixtures/judge/fold_hand3_out.txt
 b5d496decaadd115315c3fc562e657ab1bcbe64fdc1197d64f28dd8817d3e728  ./mind_reference/gate/fixtures/judge/wordlist_flipped.patch
-becc1007d5041b30e9833e4dbda1495f9c43bcb39518a9cd3ef699ac0350c7ed  ./mind_reference/gate/src/g10.mind
-0c1fa7fff7066a0237db9dcba2b75c7ccfe9843267f7cfc283acd7cf12b2f05f  ./mind_reference/judge/src/foldbfs.mind
+96df97aca46eab26b2c06dbc07da586d69d4fce86bc4a69b6091a0191d26a0ca  ./mind_reference/gate/src/g10.mind
+b574d8f39a31fcb79f45b0af5d1f600dad6aa49e775308baad383bc2a5af1b7d  ./mind_reference/judge/src/foldbfs.mind

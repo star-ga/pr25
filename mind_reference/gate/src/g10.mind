@@ -7,6 +7,8 @@
 //   words: model `words` (r1 = the implementation fold, r2 = the second fold, `-` when the
 //     model has none) against spec `wordlist` over the 271,453 words;
 //   positional: model `positional` against spec `poslist`, 302 lines, equal byte for byte;
+//   fold variants (G8): model `foldvar V` and `foldpos V` for V = 1..27 against `wordlist` and the P lines
+//     of `poslist`, printed text;
 //   end to end: model `e2e` gives NORMAL (output code 1) exactly when `wordlist` admits.
 // Red controls in every run: the judge on the hand fold tables fixtures/judge/fold_hand3.txt
 // and fixtures/judge/fold_hand3_out.txt, and the data patches fixtures/judge/e2e_changed.patch
@@ -128,16 +130,16 @@ fn g10_walk(m: i64, s: i64, o: i64, r: i64) -> i64 {
         if c == 1 {
             io_st(r, 0, io_ld(r, 0) + 1);
             if io_ld(r, 1) < 0 && i < mn {
-                io_st(r, 1, i);
+                io_st(r, 1, i)
             }
         }
         if c == 2 {
-            io_st(r, 2, io_ld(r, 2) + 1);
+            io_st(r, 2, io_ld(r, 2) + 1)
         }
         if j < sn {
             let sv: i64 = g10_fld(sa, sn, j, io_ld(o, 1));
             if sv >= 0 && io_byte(sa, sv) == 49 {
-                io_st(r, 5, io_ld(r, 5) + 1);
+                io_st(r, 5, io_ld(r, 5) + 1)
             }
             io_st(r, 4, io_ld(r, 4) + 1);
             j = g10_eol(sa, sn, j) + 1;
@@ -152,10 +154,14 @@ fn g10_walk(m: i64, s: i64, o: i64, r: i64) -> i64 {
 
 // The same for whole lines (the positional text): slots 0, 1, 3, 4 as in g10_walk.
 fn g10_walk_lines(m: i64, s: i64, r: i64) -> i64 {
+    return g10_walk_lines_to(m, s, io_blob_len(s), r);
+}
+
+// The same, over the first sn bytes of the spec text only (sn = the end of its P lines).
+fn g10_walk_lines_to(m: i64, s: i64, sn: i64, r: i64) -> i64 {
     let ma: i64 = io_blob_addr(m);
     let mn: i64 = io_blob_len(m);
     let sa: i64 = io_blob_addr(s);
-    let sn: i64 = io_blob_len(s);
     let mut i: i64 = 0;
     let mut j: i64 = 0;
     io_st(r, 1, 0 - 1);
@@ -175,7 +181,7 @@ fn g10_walk_lines(m: i64, s: i64, r: i64) -> i64 {
         if same == 0 {
             io_st(r, 0, io_ld(r, 0) + 1);
             if io_ld(r, 1) < 0 && i < mn {
-                io_st(r, 1, i);
+                io_st(r, 1, i)
             }
         }
         if j < sn {
@@ -411,7 +417,7 @@ fn g10_control(ctx: i64, mw: i64, me: i64, wl: i64, e2e: i64) -> i64 {
         m = pb;
     }
     if e2e == 0 {
-        g10_walk(mw, pb, g10_opts(3, 3, 0 - 1, 0), r);
+        g10_walk(mw, pb, g10_opts(3, 3, 0 - 1, 0), r)
     }
     if io_ld(r, 0) != 1 {
         print("  FAIL  control fixtures/judge/");
@@ -474,6 +480,14 @@ pub fn g10_g10_run(ctx: i64) -> i64 {
     ok = ok * g10_positional(mp, pl, k);
     ok = ok * g10_e2e(me, wl, k);
     ok = ok * g10_control(ctx, mw, me, wl, 1) * g10_control(ctx, mw, me, wl, 0);
+    let fs: i64 = io_zalloc(32);
+    ok = ok * g10_fold_variants(ctx, fs);
+    if ok == 1 && io_ld(fs, 0) != 27 {
+        print("  FAIL  fold variants: ");
+        g07_dec(io_ld(fs, 0));
+        print(" of 27 differ from the specification in printed words or printed positional cases\n");
+        ok = 0;
+    }
     if ok == 1 && g10_keys(ctx, k) == 1 {
         print("  PASS  words: 271453 lines of the model and of the specification; r1 against wordlist 0 mismatches; r2: ");
         g07_dec(io_ld(k, 3));
@@ -481,52 +495,26 @@ pub fn g10_g10_run(ctx: i64) -> i64 {
         g07_dec(io_ld(k, 8));
         print(" words\n  PASS  positional: the 302 lines of the model equal the 302 lines of poslist line for line (the two closing lines Q by their value: the model numbers the cases 1 and 2, the specification 300 and 301)\n  PASS  end to end: NORMAL on exactly the words that the wordlist admits (");
         g07_dec(io_ld(k, 6));
-        print(" admitted, 0 mismatches over 271453 words)\n");
+        print(" admitted, 0 mismatches over 271453 words)\n  PASS  fold variants: 27 of 27 differ from the specification in the printed text of foldvar V (");
+        g07_dec(io_ld(fs, 1));
+        print(" on a word) or of foldpos V (");
+        g07_dec(io_ld(fs, 2));
+        print(" on a positional case only)\n");
         return 1;
     }
     return 0;
 }
 
-// The positional cases of `poslist` (the 300 P lines) as a table: d slot s (0..24) = the
-// letters at slot s whose result differs from the result of letter 4 (N/A PASS, a letter that
-// adds nothing to the fold); d slot 25 + s = the first such letter, -1 when none. 1 when the
-// 300 P lines are all there.
-fn g10_slot_diffs(pl: i64, d: i64) -> i64 {
+// Offset where the P lines of the spec positional text end: the start of its first Q line (the
+// text length when it has none).
+fn g10_p_end(pl: i64) -> i64 {
     let a: i64 = io_blob_addr(pl);
     let n: i64 = io_blob_len(pl);
-    let pr: i64 = io_zalloc(8 * 300);
     let mut i: i64 = 0;
-    let mut seen: i64 = 0;
-    while i < n {
-        if io_byte(a, i) == 80 {
-            let sl: i64 = g10_dec_at(a, g10_fld(a, n, i, 1));
-            let lt: i64 = g10_dec_at(a, g10_fld(a, n, i, 2));
-            if sl < 25 && lt < 12 {
-                io_st(pr, sl * 12 + lt, g10_dec_at(a, g10_fld(a, n, i, 3)) + 1);
-                seen = seen + 1;
-            }
-        }
+    while i < n && io_byte(a, i) != 81 {
         i = g10_eol(a, n, i) + 1;
     }
-    let mut sl2: i64 = 0;
-    while sl2 < 25 {
-        io_st(d, 25 + sl2, 0 - 1);
-        let mut lt2: i64 = 0;
-        while lt2 < 12 {
-            if io_ld(pr, sl2 * 12 + lt2) != io_ld(pr, sl2 * 12 + 4) {
-                io_st(d, sl2, io_ld(d, sl2) + 1);
-                if io_ld(d, 25 + sl2) < 0 {
-                    io_st(d, 25 + sl2, lt2);
-                }
-            }
-            lt2 = lt2 + 1;
-        }
-        sl2 = sl2 + 1;
-    }
-    if seen == 300 {
-        return 1;
-    }
-    return 0;
+    return i;
 }
 
 // The line of ../expected/v04_record.txt that records variant v (1 to 27) as caught: the 25
@@ -542,33 +530,27 @@ fn g10_record_word(v: i64) -> i64 {
     return io_addz(w, io_add8(io_add8(io_new(60), 46, 99, 97, 117, 103, 104, 116, 32), 116, 114, 117, 101, 0, 0, 0, 0));
 }
 
-// One line per variant: how it differs from the specification.
-fn g10_say_variant(v: i64, fv: i64, r: i64, d: i64) -> i64 {
+// One line per variant: how many words and how many positional cases differ from the specification.
+fn g10_say_variant(v: i64, fv: i64, r: i64, rp: i64) -> i64 {
     print("        fold variant ");
     g07_dec(v);
     print(": ");
     g07_dec(io_ld(r, 0));
-    print(" words differ");
+    print(" words differ, ");
+    g07_dec(io_ld(rp, 0));
+    print(" cases differ");
     if io_ld(r, 0) > 0 {
         g10_first(io_add8(io_new(56), 44, 32, 102, 105, 114, 115, 116, 32), fv, r);
         return 0;
-    }
-    if v >= 6 && v <= 25 {
-        print("; positional (derived from poslist) ");
-        g07_dec(io_ld(d, v - 1));
-        print(" cases differ, first P ");
-        g07_dec(v - 1);
-        print(" ");
-        g07_dec(io_ld(d, 25 + v - 1));
     }
     print("\n");
     return 0;
 }
 
-// Fold part of G8: each of the 27 fold variants (model `foldvar V`, printed text) must differ
-// from the specification wordlist on a word, or (slot variants 6 to 25, which leave out a slot
-// that no word of length 0 to 5 has) on a positional case of poslist, and v04_record.txt must
-// record the variant as caught. Slots of st: 0 detected, 1 by a word, 2 by a positional case.
+// Fold part of G8: each of the 27 fold variants must differ from the specification, in the printed
+// text of the model `foldvar V` against `wordlist` on a word, or in the printed text of `foldpos V`
+// against the P lines of `poslist` on a case, and v04_record.txt must record the variant as caught.
+// Slots of st: 0 detected, 1 by a word, 2 by a positional case.
 // 1 when 27 of 27.
 pub fn g10_fold_variants(ctx: i64, st: i64) -> i64 {
     let m: i64 = g07_proj(ctx, io_add8(io_new(53), 109, 111, 100, 101, 108, 0, 0, 0));
@@ -580,8 +562,7 @@ pub fn g10_fold_variants(ctx: i64, st: i64) -> i64 {
     }
     let wl: i64 = g10_fetch(ctx, s, io_add8(io_new(56), 119, 111, 114, 100, 108, 105, 115, 116), 0, io_add8(io_add8(io_new(64), 103, 49, 48, 95, 119, 111, 114, 100), 108, 105, 115, 116, 46, 116, 120, 116));
     let pl: i64 = g10_fetch(ctx, s, io_add8(io_new(55), 112, 111, 115, 108, 105, 115, 116, 0), 0, io_add8(io_add8(io_new(63), 103, 49, 48, 95, 112, 111, 115, 108), 105, 115, 116, 46, 116, 120, 116, 0));
-    let d: i64 = io_zalloc(8 * 64);
-    if wl == 0 || pl == 0 || g10_slot_diffs(pl, d) == 0 || g10_has_line(rb, io_add8(io_add8(io_add8(io_new(68), 118, 48, 52, 46, 99, 111, 117, 110), 116, 46, 118, 101, 114, 100, 105, 99), 116, 32, 50, 55, 0, 0, 0, 0)) == 0 {
+    if wl == 0 || pl == 0 || g10_has_line(rb, io_add8(io_add8(io_add8(io_new(68), 118, 48, 52, 46, 99, 111, 117, 110), 116, 46, 118, 101, 114, 100, 105, 99), 116, 32, 50, 55, 0, 0, 0, 0)) == 0 {
         print("  FAIL  fold variants: no wordlist or poslist, or the record has no line v04.count.verdict 27\n");
         return 0;
     }
@@ -592,21 +573,32 @@ pub fn g10_fold_variants(ctx: i64, st: i64) -> i64 {
         if fv == 0 {
             return 0;
         }
+        let pv: i64 = g10_fetch(ctx, m, io_add8(io_new(55), 102, 111, 108, 100, 112, 111, 115, 0), io_adddec(io_new(16), v), io_addz(io_add8(io_new(55), 103, 49, 48, 95, 102, 112, 95, 0), io_add8(io_adddec(io_new(16), v), 46, 116, 120, 116, 0, 0, 0, 0)));
+        if pv == 0 {
+            return 0;
+        }
         let r: i64 = io_zalloc(48);
         g10_walk(fv, wl, g10_opts(3, 3, 0 - 1, 0), r);
+        let rp: i64 = io_zalloc(48);
+        g10_walk_lines_to(pv, pl, g10_p_end(pl), rp);
         let mut by: i64 = 0;
-        if io_ld(r, 3) == 271453 && io_ld(r, 4) == 271453 && g10_has_line(rb, g10_record_word(v)) == 1 {
+        if io_ld(r, 3) == 271453 && io_ld(r, 4) == 271453 && io_ld(rp, 3) == 300 && io_ld(rp, 4) == 300 && g10_has_line(rb, g10_record_word(v)) == 1 {
             if io_ld(r, 0) > 0 {
                 by = 1;
             }
-            if io_ld(r, 0) == 0 && v >= 6 && v <= 25 && io_ld(d, v - 1) > 0 {
+            if io_ld(r, 0) == 0 && io_ld(rp, 0) > 0 {
                 by = 2;
             }
         }
-        g10_say_variant(v, fv, r, d);
+        g10_say_variant(v, fv, r, rp);
+        if by == 0 {
+            print("  FAIL  fold variant ");
+            g07_dec(v);
+            print(" is not detected: its printed words and its printed positional cases equal the specification, or its record line is missing\n");
+        }
         if by > 0 {
             io_st(st, 0, io_ld(st, 0) + 1);
-            io_st(st, by, io_ld(st, by) + 1);
+            io_st(st, by, io_ld(st, by) + 1)
         }
         v = v + 1;
     }
