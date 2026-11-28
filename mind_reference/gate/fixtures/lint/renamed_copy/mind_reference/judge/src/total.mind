@@ -1,3 +1,11 @@
-// Lint fixture tree: model/src/sum.mind of this tree, the names changed, another layout.
-fn total_of(limit: i64) -> i64 { let mut t: i64 = 0; let mut k: i64 = 1;
-    while k <= limit { t = t + k; k = k + 1; } return t; }
+// Lint fixture tree: model/src/sum.mind of this tree with the names changed (formatted;
+// the layout case is the core pair gate/fixtures/lint/renamed).
+fn total_of(limit: i64) -> i64 {
+    let mut t: i64 = 0;
+    let mut k: i64 = 1;
+    while k <= limit {
+        t = t + k;
+        k = k + 1;
+    }
+    return t;
+}
