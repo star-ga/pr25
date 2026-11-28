@@ -111,7 +111,8 @@ pub fn model_step(s: i64, event: i64, mutant: i64) -> i64 {
                     }
                 } else {
                     if event == 4 {
-                        if mutant == 4 && permit == 2 && implementation_normal(s, mutant) { // fixture: permit == 3 written as permit == 2
+                        if mutant == 4 && permit == 2 && implementation_normal(s, mutant) {
+                            // fixture: permit == 3 written as permit == 2
                             permit = 2;
                             output = 1;
                         }

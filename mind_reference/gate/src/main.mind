@@ -14,6 +14,8 @@ import g00_04;
 import selftest;
 import g05;
 import g07;
+import g12;
+import g13;
 
 // unit: count one result (cnt slot 0 pass, slot 1 fail) and start its line.
 fn main_tally(cnt: i64, ok: i64) -> i64 {
@@ -287,7 +289,7 @@ fn main_unit(mindc: i64) -> i64 {
 // added by its id here, its title in main_gate_title and its call in main_gate_run.
 fn main_gate_ids() -> i64 {
     let t: i64 = io_zalloc(8 * 32);
-    io_st(t, 0, 7);
+    io_st(t, 0, 9);
     io_st(t, 1, 1);
     io_st(t, 2, 2);
     io_st(t, 3, 3);
@@ -295,6 +297,8 @@ fn main_gate_ids() -> i64 {
     io_st(t, 5, 5);
     io_st(t, 6, 6);
     io_st(t, 7, 7);
+    io_st(t, 8, 12);
+    io_st(t, 9, 13);
     return t;
 }
 
@@ -327,6 +331,14 @@ fn main_gate_title(id: i64) -> i64 {
         print("== G7: judge BFS census, closed form, grant safety and progress on model table 0 ==\n");
         return 0;
     }
+    if id == 12 {
+        print("== G12: no shared function body, file or symlink across model, spec, judge, boundary, boundary_oracle; io copies ==\n");
+        return 0;
+    }
+    if id == 13 {
+        print("== G13: source chain AS_RECEIVED -> v0.4 reference -> port snapshot -> v04port = model ==\n");
+        return 0;
+    }
     print("== G");
     io_out(io_adddec(io_new(24), id));
     print(": no title ==\n");
@@ -355,6 +367,12 @@ fn main_gate_run(id: i64, ctx: i64) -> i64 {
     }
     if id == 7 {
         return g07_g07_run(ctx);
+    }
+    if id == 12 {
+        return g12_g12_run(ctx);
+    }
+    if id == 13 {
+        return g13_g13_run(ctx);
     }
     return 0 - 1;
 }

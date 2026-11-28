@@ -1,0 +1,4 @@
+// Entry point of the fixture project boundary of this tree: G1 needs a program that builds.
+fn main() -> i64 {
+    return 0;
+}

@@ -43,3 +43,8 @@ mind_reference/gate/fixtures/tokendiff/link2_extra_token G13 wait - -
 mind_reference/gate/fixtures/tokendiff/list_one_sided_operand G13 wait - -
 mind_reference/gate/fixtures/tokendiff/list_short_rule G13 wait - -
 mind_reference/gate/fixtures/tokendiff/operand_differs G13 wait - -
+mind_reference/gate/fixtures/lint/byte_copy G12 fail - -
+mind_reference/gate/fixtures/lint/renamed_copy G12 fail - -
+mind_reference/gate/fixtures/lint/symlink G12 fail - -
+mind_reference/gate/fixtures/lint/io_added G12 fail - -
+mind_reference/gate/fixtures/tokendiff/link3_branch G13 fail - -

@@ -143,8 +143,8 @@ cc8fae5d3e40d46b4e6fd225a1e78aa14bc7a20a23b842677329c2c6702c7d25  ./mind_referen
 f9264ae33deae1c7e548685887983a581f756ed066fa2384afe8c482ef1883d4  ./mind_reference/gate/API.txt
 61ff20a225adf32064376e6795709b35a4d68b259e8a13208ac9dcf42e780eac  ./mind_reference/gate/Mind.toml
 adaf8658048dd3409475e196ab60b4a69b0b372d3de39b63c8202bd7a26e1b3a  ./mind_reference/gate/src/io.mind
-b55b5128b3de682e9f13125e4a3162297a109778dfcbd3c6e5f54b57394191b2  ./mind_reference/gate/src/main.mind
-fb32ff792977521ebc7bc0aad9c78472d68bd2e0f23fe10cf707fc60307d6e46  ./mind_reference/gate/PROJECTS.txt
+3eceb137da70862fa31e58d874624ed7f6409a57b384211f97af7770aa8fd48b  ./mind_reference/gate/src/main.mind
+060eb352cf8056478e9ce26f479d59f5360de8be6c50c72e0b489c43599b8de1  ./mind_reference/gate/PROJECTS.txt
 96f7ce8e59d4a40afa5b5a89f8c917f3708c9a4fc1641b63ee93041bf31bf922  ./mind_reference/gate/fixtures/runner/exec_mkdir/mind_reference/EXPECTED_OUTPUT.txt
 8c00cafe9b1a7f7f5fde930f605dfc7b9d5d3ecd1652e8c736f953f1fe1ab6cb  ./mind_reference/gate/fixtures/runner/exec_mkdir/mind_reference/gate/PROJECTS.txt
 2b8102e4730bbeda4315e3c2dbc5aad8e0fbf1e065fe8bdeba39d375b894046e  ./mind_reference/gate/fixtures/runner/exec_mkdir/mind_reference/model/Mind.toml
@@ -343,7 +343,7 @@ deb9c691c98e06491944ed784ca139129d71941260a4d53002c0a71597e86951  ./mind_referen
 deb9c691c98e06491944ed784ca139129d71941260a4d53002c0a71597e86951  ./mind_reference/gate/fixtures/tokendiff/list_short_rule/b.mind
 3f90a45def49bcfec6ccaad65aec86dc4cafc71ddb95c13699f2dc7b3e084aa4  ./mind_reference/gate/fixtures/tokendiff/list_short_rule/changes.txt
 8e90c263af461e1381969523aebcb1f483efb14129eabec688104aae4980dce9  ./mind_reference/gate/fixtures/tokendiff/list_short_rule/expected.txt
-104e85e76851a24b1000e426eb88a4ca830eacb93bcdc5e11301f6df8bb4765a  ./mind_reference/gate/FIXTURES.txt
+54682f61d18b3bf6b5da085729a4c0465d564f82c436e1dc94a3406d441c52dc  ./mind_reference/gate/FIXTURES.txt
 96f7ce8e59d4a40afa5b5a89f8c917f3708c9a4fc1641b63ee93041bf31bf922  ./mind_reference/gate/fixtures/runner/gate_removed/mind_reference/EXPECTED_OUTPUT.txt
 5740c76a961dbcadd5af0310b47d267c4790d9fb32cfcce7258245cd6d759b53  ./mind_reference/gate/fixtures/runner/gate_removed/mind_reference/expected/compiler.txt
 61ff20a225adf32064376e6795709b35a4d68b259e8a13208ac9dcf42e780eac  ./mind_reference/gate/fixtures/runner/gate_removed/mind_reference/gate/Mind.toml
@@ -459,7 +459,7 @@ abaaa8cee7ebb4431b06b616a10318be1d722e5ae3e6cfe394cede23eb82311d  ./mind_referen
 912add873086c81b2e788eed2d625aa439a74b8b6132805610ab08230054ea20  ./mind_reference/gate/fixtures/tokendiff/link3_branch/mind_reference/gate/PROJECTS.txt
 49257131a68455cd816c872d23d57296b56a51e7715597a6060f3dfb4cf61657  ./mind_reference/gate/fixtures/tokendiff/link3_branch/mind_reference/model/Mind.toml
 01e2e70985f558a6648ee6d47dae8c13c098f297114ef71d8e71c4c95b7fee77  ./mind_reference/gate/fixtures/tokendiff/link3_branch/mind_reference/model/src/main.mind
-4a1f147fe337842ede31215fcb407690489b9430886fc03a81120d4f4f08f53f  ./mind_reference/gate/fixtures/tokendiff/link3_branch/mind_reference/model/src/model.mind
+b03713b4d746adae44fe265a48f1ed6bff7f30e61dc9633ee7b926f6bf90b0b4  ./mind_reference/gate/fixtures/tokendiff/link3_branch/mind_reference/model/src/model.mind
 8727d5ee93e2882b093c1c13cd7983b8a6f4f737bda7540ad6a4a498f141d6c3  ./mind_reference/gate/fixtures/tokendiff/link3_branch/mind_reference/model/src/modes.mind
 2d611fa3084e038c2693096d35f7f08f0586757ffdfc5be34b71dafa5d4af1dd  ./mind_reference/gate/fixtures/tokendiff/link3_branch/mind_reference/model/src/out.mind
 954bc69c1adb98bb9bcab202df13dcf9141b646a439437d23dde4180d831707f  ./mind_reference/gate/fixtures/tokendiff/link3_branch/mind_reference/model/src/pins.mind
@@ -665,3 +665,8 @@ d65f191a7b2fbffe3c7a8078bb2f54f28cd1f7ef1141123f3dcbca9158cf7291  ./mind_referen
 43e786399bc123f19b8ea5499686df23af3bc31e5683df0ed504985fc53eb6c4  ./mind_reference/gate/fixtures/evidence/unlisted_file/mind_reference/p/src/sys.mind
 9a2246556afddc8b8306dccaf529549e6e004a0452f75961196e0f81b08304e6  ./mind_reference/gate/src/g14.mind
 2859e07c0545b6e896fb689527849fb8b084904f2b98f815c9f7f51826dfa25c  ./mind_reference/evidence/README.md
+6f49743f29a41a073faf7c8b746fd88657b31c58af2bcaa7700b14ffa29b14ce  ./mind_reference/gate/fixtures/lint/byte_copy/mind_reference/boundary/src/main.mind
+27f078997bf0d9ff1557d2b95036e7081c9ad75d13cf34f5080c44d09e0915f0  ./mind_reference/gate/fixtures/lint/byte_copy/mind_reference/model/src/main.mind
+680f9613b72d32385f940080baf3f1913a72fb31fd3276d9a206a12625fdfe86  ./mind_reference/gate/fixtures/lint/io_added/mind_reference/spec/src/main.mind
+27f078997bf0d9ff1557d2b95036e7081c9ad75d13cf34f5080c44d09e0915f0  ./mind_reference/gate/fixtures/lint/symlink/mind_reference/model/src/main.mind
+680f9613b72d32385f940080baf3f1913a72fb31fd3276d9a206a12625fdfe86  ./mind_reference/gate/fixtures/lint/symlink/mind_reference/spec/src/main.mind
