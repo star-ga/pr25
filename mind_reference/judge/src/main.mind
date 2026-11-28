@@ -169,20 +169,24 @@ fn main_ptest(tp: i64, op: i64, fp: i64) -> i64 {
 fn main_graph(tp: i64, bp: i64, rp: i64, op: i64) -> i64 {
     let st: i64 = io_zalloc(16);
     let t: i64 = tb_read(0 - 100, tp, st);
-    let base: i64 = tb_read(0 - 100, bp, st);
-    if t == 0 || base == 0 {
+    if t == 0 {
         tb_say(st);
-        return 2;
+        return 1;
+    }
+    let base: i64 = tb_read(0 - 100, bp, st);
+    if base == 0 {
+        tb_say(st);
+        return 1;
     }
     let rt: i64 = rr_read(0 - 100, rp, st);
     if rt == 0 {
         rr_say(st);
-        return 2;
+        return 1;
     }
     let ot: i64 = ob_read(0 - 100, op, st);
     if ot == 0 {
         ob_say(st);
-        return 2;
+        return 1;
     }
     let v: i64 = vr_judge(t, base, bf_run(base, rt), rt, ot);
     vr_print(0, v, rt);
@@ -212,20 +216,20 @@ fn main_gpatch(bp: i64, fp: i64, pn: i64) -> i64 {
     let fx: i64 = io_open_dir(0 - 100, fp);
     if bb == 0 || fx < 0 {
         print("gpatch: cannot read the base table or the fixture folder\n");
-        return 2;
+        return 1;
     }
     let base: i64 = tb_parse(io_blob_addr(bb), io_blob_len(bb), st);
     let pb: i64 = pt_apply(bb, fx, pn, info);
     if base == 0 || pb == 0 {
         print("gpatch: the base table or the patch is refused\n");
-        return 2;
+        return 1;
     }
     let t: i64 = tb_parse(io_blob_addr(pb), io_blob_len(pb), st);
     let rt: i64 = rr_read(0 - 100, rp, st);
     let ot: i64 = ob_read(0 - 100, op, st);
     if t == 0 || rt == 0 || ot == 0 {
         print("gpatch: the patched table, the rules or the observer rows are refused\n");
-        return 2;
+        return 1;
     }
     let v: i64 = vr_judge(t, base, bf_run(base, rt), rt, ot);
     vr_print(0, v, rt);
@@ -245,17 +249,17 @@ fn main_variants(dp: i64, fp: i64, cp: i64) -> i64 {
     let rec: i64 = io_read(0 - 100, cp);
     if fd < 0 || fx < 0 || ob == 0 || rec == 0 {
         print("variants: cannot read the table folder, the fixture folder, the observer rows or the record\n");
-        return 2;
+        return 1;
     }
     let rt: i64 = rr_read(0 - 100, rp, st);
     if rt == 0 {
         rr_say(st);
-        return 2;
+        return 1;
     }
     let ot: i64 = ob_parse(io_blob_addr(ob), io_blob_len(ob), st);
     if ot == 0 {
         ob_say(st);
-        return 2;
+        return 1;
     }
     return vs_run(fd, rt, ot, ob, fx, rec);
 }
