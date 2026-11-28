@@ -425,7 +425,7 @@ fee4b35af73d2bf23f774bfcdc46941f2a2c5f6276ac8da730ee080fa1c1abe9  ./mind_referen
 2f5ec66ed60a3f573a042e82969d2a472fdbee8dca017f746cae27b70f3674c7  ./mind_reference/judge/src/scan.mind
 6c3437091e1901333b384572ae31ffa0f2ae02bea2d5a8fef5342b26b1d34bae  ./mind_reference/judge/src/table.mind
 eba467a11a3f6a3c502165ab4b4778affa357ac10b1b2555b42bec19a0336dfc  ./mind_reference/judge/src/test.mind
-41932216ff4e76a78264483d268b02b9abfc132130e011df20a193bac3485a4c  ./mind_reference/gate/src/g07.mind
+ecaf1986aa986a16569408c354f16fa522588f575b9e486ff53bec9e3a60e7a4  ./mind_reference/gate/src/g07.mind
 69d2468f7d45987522f8cf691b6457d9be2539216ec293b07f84161f30cec53e  ./mind_reference/gate/fixtures/judge/table_long.patch
 7cc81c3622551161724e2e64ceece6930b759552fa8a6c66fa967cb43e48b968  ./mind_reference/gate/fixtures/judge/rules_bad.tbl
 6857aebeed33f36b60193a1891a38d687eceeb97749bf3e0794ed8bffbb0bb48  ./mind_reference/judge/rules/OBSERVER_SOURCES.txt
@@ -773,3 +773,5 @@ cfb3fe84825deca113e46d6734bf1bd1f24192fb1e8eea26f132c2c39573b01e  ./mind_referen
 8a26583e1a7b0efb6b19182742a09438312678a845faa36abdfc7ea62dd861e2  ./mind_reference/judge/src/ptest.mind
 aed86a929b6eacbc7491655e5336fbfc942c3915925ac461fe90effd11f467da  ./mind_reference/judge/src/variants.mind
 34dc13a5a5b2bbc934ac16b3d0cc484c73719c32eb6410310a30ad9658c94218  ./mind_reference/judge/src/vset.mind
+cd1a58e25da9bec4a481e2ef6568b7c6d1d68af71f50ca0ba2d00364a4f3ad33  ./mind_reference/gate/src/g08.mind
+0c913588358177852e0100af121977bc041e0cd8cc030eaf54aaaf08c962d9ad  ./mind_reference/gate/src/g09.mind
