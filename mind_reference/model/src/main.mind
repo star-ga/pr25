@@ -14,16 +14,20 @@
 //   G m digest         digest of the full transition table of mutant m = 0..15
 //   F m got want      a digest that differs from the pin (m = -1: the index-form table)
 //   K n                number of digests that differ from the pinned values (pins.mind); exit 6 if n > 0
+// Mode `export K` (K = 0..23): the same lines, with the S, T, H and C lines computed on the graph of variant K;
+// `export 0` is the output above. For K > 0 the graph is not compared with the closed form, and the H digests
+// are not compared with pins.mind (they pin the baseline). Mode `pins`: the text of src/pins.mind from the digests.
 import model;
 import props;
 import variants;
 import pins;
 import out;
 import modes;
+import page;
 
-// Breadth-first enumeration from the initial state 1023, events in ascending order.
+// Breadth-first enumeration of the graph of variant k from the initial state 1023, events in ascending order.
 // Fills queue, depth, parent encoding and parent event; returns the state count.
-fn enumerate(vis: i64, queue: i64, depth: i64, pe: i64, pv: i64) -> i64 {
+fn enumerate(vis: i64, queue: i64, depth: i64, pe: i64, pv: i64, k: i64) -> i64 {
     let mut head: i64 = 0;
     let mut tail: i64 = 1;
     st(queue, 0, 1023);
@@ -36,7 +40,7 @@ fn enumerate(vis: i64, queue: i64, depth: i64, pe: i64, pv: i64) -> i64 {
         head = head + 1;
         let mut e: i64 = 0;
         while e < 27 {
-            let n: i64 = model_step(s, e, 0) / 4;
+            let n: i64 = model_step(s, e, k) / 4;
             if ld(vis, n) == 0 {
                 st(vis, n, 1);
                 st(depth, n, ld(depth, s) + 1);
@@ -53,8 +57,8 @@ fn enumerate(vis: i64, queue: i64, depth: i64, pe: i64, pv: i64) -> i64 {
 
 // Flag column: bit0 nine conditions hold (specification form), bit1 recovery ready,
 // bit2 some event gives NORMAL, bit3 PROTECTIVE, bit4 binding fresh, bit5 initial,
-// bit6 NO_ASSURED_OUTPUT.
-fn flag_column(s: i64) -> i64 {
+// bit6 NO_ASSURED_OUTPUT. The outputs are those of variant k.
+fn flag_column(s: i64, k: i64) -> i64 {
     let mut f: i64 = 0;
     if specification_normal(s) {
         f = f + 1;
@@ -67,7 +71,7 @@ fn flag_column(s: i64) -> i64 {
     let mut seen_a: i64 = 0;
     let mut e: i64 = 0;
     while e < 27 {
-        let out: i64 = model_step(s, e, 0) % 4;
+        let out: i64 = model_step(s, e, k) % 4;
         if out == 1 {
             seen_n = 1;
         }
@@ -90,7 +94,7 @@ fn flag_column(s: i64) -> i64 {
     return f;
 }
 
-fn export_states(o: i64, vis: i64, depth: i64, pe: i64, pv: i64, idx: i64) -> i64 {
+fn export_states(o: i64, vis: i64, depth: i64, pe: i64, pv: i64, idx: i64, k: i64) -> i64 {
     let mut s: i64 = 0;
     while s < 8192 {
         if ld(vis, s) == 1 {
@@ -112,7 +116,7 @@ fn export_states(o: i64, vis: i64, depth: i64, pe: i64, pv: i64, idx: i64) -> i6
             }
             put_val(o, (s / 1024) % 4);
             put_val(o, s / 4096);
-            put_val(o, flag_column(s));
+            put_val(o, flag_column(s, k));
             end_line(o)
         }
         s = s + 1;
@@ -124,7 +128,7 @@ fn export_states(o: i64, vis: i64, depth: i64, pe: i64, pv: i64, idx: i64) -> i6
             put_val(o, ld(idx, s));
             let mut e: i64 = 0;
             while e < 27 {
-                let r: i64 = model_step(s, e, 0);
+                let r: i64 = model_step(s, e, k);
                 put_val(o, 4 * ld(idx, r / 4) + r % 4);
                 e = e + 1;
             }
@@ -145,7 +149,7 @@ fn put_pin_check(o: i64, tag: i64, m: i64, got: i64, want: i64) -> i64 {
 }
 
 // Digest of the exported (index-form) table, two moduli: h = (h * mult + 4 * idx + out + 2) mod p.
-fn table_digest(vis: i64, idx: i64, which: i64) -> i64 {
+fn table_digest(vis: i64, idx: i64, which: i64, k: i64) -> i64 {
     let mut mult: i64 = 1000003;
     let mut p: i64 = 4294967291;
     if which == 1 {
@@ -158,7 +162,7 @@ fn table_digest(vis: i64, idx: i64, which: i64) -> i64 {
         if ld(vis, s) == 1 {
             let mut e: i64 = 0;
             while e < 27 {
-                let r: i64 = model_step(s, e, 0);
+                let r: i64 = model_step(s, e, k);
                 h = (h * mult + 4 * ld(idx, r / 4) + r % 4 + 2) % p;
                 e = e + 1;
             }
@@ -168,8 +172,37 @@ fn table_digest(vis: i64, idx: i64, which: i64) -> i64 {
     return h;
 }
 
-// The export of the no-argument run.
-fn export_all() -> i64 {
+// The graph of variant k: vis, the enumeration, and idx = the rank of each reached state in encoding order
+// (-1 when not reached). For k = 0 the reached set must equal the closed-form reachable set of the reference.
+// Returns the state count, or -4 (a state differs from the closed form) or -5 (rank and count differ).
+fn index_graph(k: i64, vis: i64, queue: i64, depth: i64, pe: i64, pv: i64, idx: i64) -> i64 {
+    let mut s: i64 = 0;
+    while s < 8192 {
+        st(vis, s, 0);
+        st(idx, s, 0 - 1);
+        s = s + 1;
+    }
+    let count: i64 = enumerate(vis, queue, depth, pe, pv, k);
+    let mut rank: i64 = 0;
+    s = 0;
+    while s < 8192 {
+        if k == 0 && ld(vis, s) != reachable(s) {
+            return 0 - 4;
+        }
+        if ld(vis, s) == 1 {
+            st(idx, s, rank);
+            rank = rank + 1;
+        }
+        s = s + 1;
+    }
+    if rank != count {
+        return 0 - 5;
+    }
+    return count;
+}
+
+// The export of the no-argument run (k = 0) and of mode `export K`.
+fn export_all(k: i64) -> i64 {
     let checks: i64 = run_reference_checks();
     if checks != 0 {
         return 3;
@@ -188,36 +221,17 @@ fn export_all() -> i64 {
     let cnt: i64 = __mind_alloc(8 * 12);
     let acc: i64 = __mind_alloc(8 * 40);
     let mut s: i64 = 0;
-    while s < 8192 {
-        st(vis, s, 0);
-        st(idx, s, 0 - 1);
-        s = s + 1;
-    }
-    s = 0;
     while s < 40 {
         st(acc, s, 0);
         s = s + 1;
     }
-    let count: i64 = enumerate(vis, queue, depth, pe, pv);
-    // The enumerated set must equal the closed-form reachable set of the reference.
-    let mut rank: i64 = 0;
-    s = 0;
-    while s < 8192 {
-        if ld(vis, s) != reachable(s) {
-            return 4;
-        }
-        if ld(vis, s) == 1 {
-            st(idx, s, rank);
-            rank = rank + 1;
-        }
-        s = s + 1;
+    let count: i64 = index_graph(k, vis, queue, depth, pe, pv, idx);
+    if count < 0 {
+        return 0 - count;
     }
-    if rank != count {
-        return 5;
-    }
-    export_states(o, vis, depth, pe, pv, idx);
-    let ta: i64 = table_digest(vis, idx, 0);
-    let tb: i64 = table_digest(vis, idx, 1);
+    export_states(o, vis, depth, pe, pv, idx, k);
+    let ta: i64 = table_digest(vis, idx, 0, k);
+    let tb: i64 = table_digest(vis, idx, 1, k);
     put_tag(o, 72);
     put_val(o, ta);
     put_val(o, tb);
@@ -233,7 +247,7 @@ fn export_all() -> i64 {
     put_val(o, ld(acc, 2) + ld(acc, 1));
     end_line(o);
     let mut bad: i64 = 0;
-    if ta != pin_table_a() || tb != pin_table_b() {
+    if k == 0 && (ta != pin_table_a() || tb != pin_table_b()) {
         bad = bad + 1;
         put_pin_check(o, 70, 0 - 1, ta, pin_table_a())
     }
@@ -260,11 +274,47 @@ fn export_all() -> i64 {
     return 0;
 }
 
-// No argument: the export. Any argument: a mode of modes.mind.
+// Mode `pins`: the text of src/pins.mind, computed from the digests of the baseline (H and G lines).
+fn mode_pins() -> i64 {
+    let vis: i64 = __mind_alloc(8 * 8192);
+    let queue: i64 = __mind_alloc(8 * 8192);
+    let depth: i64 = __mind_alloc(8 * 8192);
+    let pe: i64 = __mind_alloc(8 * 8192);
+    let pv: i64 = __mind_alloc(8 * 8192);
+    let idx: i64 = __mind_alloc(8 * 8192);
+    let count: i64 = index_graph(0, vis, queue, depth, pe, pv, idx);
+    if count < 0 {
+        return 0 - count;
+    }
+    return print_pins(table_digest(vis, idx, 0, 0), table_digest(vis, idx, 1, 0));
+}
+
+fn word_export() -> i64 {
+    // e x p o r t
+    return ((((101 * 128 + 120) * 128 + 112) * 128 + 111) * 128 + 114) * 128 + 116;
+}
+
+fn word_pins() -> i64 {
+    // p i n s
+    return ((112 * 128 + 105) * 128 + 110) * 128 + 115;
+}
+
+// No argument: the export. `export K` and `pins`: here. Any other argument: a mode of modes.mind.
 fn main() -> i64 {
     let argc: i64 = __mind_argc();
     if argc == 1 {
-        return export_all();
+        return export_all(0);
+    }
+    let w: i64 = arg_word(1);
+    if argc == 2 && w == word_pins() {
+        return mode_pins();
+    }
+    if argc == 3 && w == word_export() {
+        let k: i64 = arg_decimal(2);
+        if k >= 0 && k <= 23 {
+            return export_all(k);
+        }
+        return 2;
     }
     return run_mode(argc);
 }
