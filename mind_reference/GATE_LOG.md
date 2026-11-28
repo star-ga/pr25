@@ -414,3 +414,28 @@ The receipt line of the first command:
 ```
 RECEIPT W0(h): counts 3078 83106 271453 302 42, table 0 records 221184, sha256 075d0205e91f03ea7ffa439c2f5d96f37f4469bd3bc058aa6b5e43a52502e417: equal to mind_reference/EXPECTED_OUTPUT.txt and row h of mind_reference/expected/w0_digests.txt
 ```
+
+## 2026-11-28 wave 3b join (gate G10 registered, 16 gates)
+
+Head before this entry: 10336ff8f78caa57f0a8861554f309939cd543bb. Full gate on a copy of the committed tree (compiler mind 0.10.4, native backend):
+
+```
+PASS G10
+FAIL G15
+TOTALS: pass=15 fail=1
+```
+
+G15 fails as ruled until the documents are rewritten. `pr25gate <mindc> selftest`, exit status 0:
+
+```
+SELFTEST: lines=135 held=135 failed=0
+```
+
+Red runs of G10 on a copy of the tree with the fixture as the model (the line form of FIXTURES.txt holds these two as data):
+
+```
+gate/fixtures/model/write_inverted: FAIL  words: lines model 0, spec 271453; mismatches r1 271453, r2 271453 (TOTALS: pass=12 fail=4)
+gate/fixtures/model/e2e_swap: FAIL  end to end: lines model 271453, spec 271453, NORMAL differs from the admission on 1365 words (TOTALS: pass=13 fail=3)
+```
+
+Older gates: run_native_export_gate.sh TOTALS: pass=7 fail=0; run_pack_gate.sh TOTALS: pass=23 fail=0; run_artifact_gate.sh TOTALS: pass=21 fail=0. Fixture tree runner/wrong_output: exit status 1.
