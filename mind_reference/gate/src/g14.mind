@@ -610,6 +610,10 @@ fn g14_file(ctx: i64, en: i64, k: i64, write: i64) -> i64 {
     if rc == 0 && (cmp == 0 || cmp == 0 - 3) && v1 == 0 && v2 == 1 && io_ld(en, 6) != 0 {
         ok = 1;
     }
+    if write == 0 {
+        // the keys g14.<project>.<stem>.emit_rc, verify_rc, det_rc ("<project>/<stem>")
+        res_g14_rcs(ctx, io_addz(io_add8(io_addz(io_new(140), io_ld(en, 0)), 47, 0, 0, 0, 0, 0, 0, 0), io_ld(en, 4)), det, rc, v1, v2)
+    }
     return g14_report(en, ok, rc, cmp, v1, v2);
 }
 

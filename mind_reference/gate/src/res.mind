@@ -151,6 +151,21 @@ pub fn res_key(gate: i64, mid: i64, name: i64) -> i64 {
     return io_addz(k, name);
 }
 
+// G14's numbers of one listed file, as its result line prints them: "g14.<mid>.emit_rc",
+// then for a deterministic file (det 1) "det_rc" = v1 (verify --require-deterministic);
+// else "verify_rc" = v1 and "det_rc" = v2. mid: "<project>/<stem>". The count stored.
+pub fn res_g14_rcs(ctx: i64, mid: i64, det: i64, rc: i64, v1: i64, v2: i64) -> i64 {
+    // "emit_rc", "det_rc", "verify_rc"
+    let er: i64 = io_add8(io_new(16), 101, 109, 105, 116, 95, 114, 99, 0);
+    let dr: i64 = io_add8(io_new(16), 100, 101, 116, 95, 114, 99, 0, 0);
+    let vr: i64 = io_add8(io_add8(io_new(16), 118, 101, 114, 105, 102, 121, 95, 114), 99, 0, 0, 0, 0, 0, 0, 0);
+    let n: i64 = res_ki(ctx, res_key(14, mid, er), rc);
+    if det == 1 {
+        return n + res_ki(ctx, res_key(14, mid, dr), v1);
+    }
+    return n + res_ki(ctx, res_key(14, mid, vr), v1) + res_ki(ctx, res_key(14, mid, dr), v2);
+}
+
 // Store each line "key value" of the n bytes at a (each line ends with a line feed).
 // The count stored, or -1 at the first line that is refused.
 pub fn res_add_lines(ctx: i64, a: i64, n: i64) -> i64 {
@@ -480,6 +495,42 @@ fn res_t_text(cnt: i64, ctx: i64, v: i64) -> i64 {
     return 0;
 }
 
+// unit-res: G14's keys of a nondeterministic file and of a deterministic file.
+fn res_t_g14(cnt: i64) -> i64 {
+    let c: i64 = io_zalloc(8 * 16);
+    let a: i64 = io_new(16);
+    // "model/pack/main"
+    io_add8(a, 109, 111, 100, 101, 108, 47, 112, 97);
+    io_add8(a, 99, 107, 47, 109, 97, 105, 110, 0);
+    let b: i64 = io_new(16);
+    // "gate/res"
+    io_add8(b, 103, 97, 116, 101, 47, 114, 101, 115);
+    let n: i64 = res_g14_rcs(c, a, 0, 0 - 1, 0, 1) + res_g14_rcs(c, b, 1, 0, 0, 7);
+    let e: i64 = io_new(144);
+    // "g14.gate.res.det_rc 0\n...emit_rc 0\n...main.det_rc 1\n...main.emit_rc -1\n...main.verify_rc 0\n"
+    io_add8(e, 103, 49, 52, 46, 103, 97, 116, 101);
+    io_add8(e, 46, 114, 101, 115, 46, 100, 101, 116);
+    io_add8(e, 95, 114, 99, 32, 48, 10, 103, 49);
+    io_add8(e, 52, 46, 103, 97, 116, 101, 46, 114);
+    io_add8(e, 101, 115, 46, 101, 109, 105, 116, 95);
+    io_add8(e, 114, 99, 32, 48, 10, 103, 49, 52);
+    io_add8(e, 46, 109, 111, 100, 101, 108, 46, 112);
+    io_add8(e, 97, 99, 107, 46, 109, 97, 105, 110);
+    io_add8(e, 46, 100, 101, 116, 95, 114, 99, 32);
+    io_add8(e, 49, 10, 103, 49, 52, 46, 109, 111);
+    io_add8(e, 100, 101, 108, 46, 112, 97, 99, 107);
+    io_add8(e, 46, 109, 97, 105, 110, 46, 101, 109);
+    io_add8(e, 105, 116, 95, 114, 99, 32, 45, 49);
+    io_add8(e, 10, 103, 49, 52, 46, 109, 111, 100);
+    io_add8(e, 101, 108, 46, 112, 97, 99, 107, 46);
+    io_add8(e, 109, 97, 105, 110, 46, 118, 101, 114);
+    io_add8(e, 105, 102, 121, 95, 114, 99, 32, 48);
+    io_add8(e, 10, 0, 0, 0, 0, 0, 0, 0);
+    res_t_say(cnt, res_t_is(n * 2 + io_eq(res_text(c), e), 11));
+    print("G14 keys: emit, verify and det rc of a nondeterministic file; emit and det rc of a deterministic file\n");
+    return 0;
+}
+
 // Mode unit-res: fixed-vector tests of this file. 0 when every test passed.
 pub fn res_unit() -> i64 {
     let cnt: i64 = io_zalloc(16);
@@ -487,11 +538,12 @@ pub fn res_unit() -> i64 {
     let v: i64 = res_t_vec();
     res_t_store(cnt, ctx, v);
     res_t_text(cnt, ctx, v);
+    res_t_g14(cnt);
     print("unit-res: pass=");
     io_out(io_adddec(io_new(24), io_ld(cnt, 0)));
     print(" fail=");
     io_line(io_adddec(io_new(24), io_ld(cnt, 1)));
-    if io_ld(cnt, 1) != 0 || io_ld(cnt, 0) != 9 {
+    if io_ld(cnt, 1) != 0 || io_ld(cnt, 0) != 10 {
         return 1;
     }
     return 0;
