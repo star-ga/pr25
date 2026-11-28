@@ -39,3 +39,10 @@ g09_nothing.patch        one changed record of an encoding outside the reachable
                          finds the table (it differs from table 0 in 1 record)
 coupled_fail.txt         a coupled line with FAIL: the line check of the omitted required-set variant
                          refuses it
+
+Fold and admission controls of G10 (data; every run of G10 uses them):
+fold_hand3.txt           hand fold table of 3 states (5, 6, 7), 36 transitions: `foldbfs` gives B 3 36
+fold_hand3_out.txt       the same with one transition out of range: `foldbfs` gives B 3 35
+e2e_changed.patch        line 2 of the e2e text (an admitted word) changed from 1 to 0: one mismatch, the word A 1 0 0
+wordlist_flipped.patch   line 2 of the wordlist flipped from 1 to 0: one mismatch against the model words
+Patch form: `# comment`, `set <line> <old> <new>` (the last field of the line is the byte <old>; it becomes <new>).

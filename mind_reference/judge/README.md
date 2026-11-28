@@ -155,3 +155,31 @@ invalidates the condition that the name gives (Note p3 names variant 9 and its t
 `../gate/fixtures/judge/README.txt` lists the red and green fixtures. A full table is not
 committed: each changed table is a short patch of table 0 that the mode `test` applies,
 or (for the table without PROTECTIVE output) a change that the mode `test` makes itself.
+
+## Fold search and the fold variants
+
+Mode `pr25judge foldbfs <F lines>` reads the lines `F <acc> <letter> <next>` (the fold
+text of the model mode `range`; other lines are skipped), searches from the initial fold
+state 5 over the letters 0 to 11 and prints `B <states> <transitions>`. A transition counts
+when `<next>` lies in 0..7. On the model text it gives `B 6 72`. The hand tables
+`../gate/fixtures/judge/fold_hand3.txt` (3 states, 36 transitions) and `fold_hand3_out.txt`
+(one transition leaves the range: 3 states, 35) are the controls. The search started from
+state 0 would reach 2 states and 24 transitions: the initial state of INTERFACE.md part A9
+is 5.
+
+The gate checks the 27 fold variants of v0.4 (the 25 slot variants, the variant that reads
+STALE as PASS, the variant that admits the empty set) with the model mode `foldvar V`
+against the specification `wordlist`, over the 271,453 words. What the data shows:
+
+| group | variants | what differs | measured |
+|---|---|---|---|
+| slot variants that a word reaches | 1 to 5 | words of length 1 to 5 | 3421, 3420, 3409, 3330, 2839 words |
+| slot variants that no word reaches | 6 to 25 | no word (no word of length 0 to 5 has a slot 5 to 24) | 0 words; 7 positional cases each (the letters 1, 2, 3, 8, 9, 10, 11 at the slot of the variant), derived from `poslist`: the model has no per-variant positional mode |
+| STALE read as PASS | 26 | words | 5425 words |
+| empty set admitted | 27 | words | 1365 words |
+
+The 25 slot variants are one fault at 25 positions of a fold that has no position input;
+the words of length 0 to 5 reach only the first 5 positions. The 9 helper variants
+(graph variants 7 to 15, one omitted normal condition each) are one fault at 9
+conditions; each differs from table 0 on 92 records. Two of the 6 supervisor variants are
+coupled (the checker shares the model helper). With the 15 graph variants, 42 of 42.

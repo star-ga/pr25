@@ -7,10 +7,13 @@
 // with both parts (reported apart from the 42, never summed with them), the count of records
 // that differ from table 0, and the rule-row mutants. Red controls in every run:
 // gate/fixtures/judge/v04_record_wrong.txt and gate/fixtures/judge/observer_minus_h1.tbl.
-// The 27 fold variants are not part of this gate.
+// The fold part (src/g10.mind, g10_fold_variants): each of the 27 fold variants differs from
+// the specification on a word or on a positional case, and the v0.4 record has its line; with
+// the 15 graph variants this is 42 of 42.
 import io;
 import run;
 import g07;
+import g10;
 
 // Run the model in mode `table k` into the output folder and copy the table into
 // target/table_<kk>.txt of the judge project j. 1 when both hold.
@@ -121,6 +124,25 @@ fn g08_keys(ctx: i64, b: i64) -> i64 {
     return 0;
 }
 
+// The fold keys of G8: g08.fold_variants_detected 27, g08.fold_by_word, g08.fold_by_positional,
+// g08.detected_total (15 graph variants and the fold variants). 1 when every key is stored.
+fn g08_fold_keys(ctx: i64, fs: i64) -> i64 {
+    let mut n: i64 = 0;
+    // "g08.fold_variants_detected"
+    n = n + g07_put(ctx, io_add8(io_add8(io_add8(io_add8(io_new(64), 103, 48, 56, 46, 102, 111, 108, 100), 95, 118, 97, 114, 105, 97, 110, 116), 115, 95, 100, 101, 116, 101, 99, 116), 101, 100, 0, 0, 0, 0, 0, 0), io_ld(fs, 0));
+    // "g08.fold_by_word"
+    n = n + g07_put(ctx, io_add8(io_add8(io_new(64), 103, 48, 56, 46, 102, 111, 108, 100), 95, 98, 121, 95, 119, 111, 114, 100), io_ld(fs, 1));
+    // "g08.fold_by_positional"
+    n = n + g07_put(ctx, io_add8(io_add8(io_add8(io_new(64), 103, 48, 56, 46, 102, 111, 108, 100), 95, 98, 121, 95, 112, 111, 115, 105), 116, 105, 111, 110, 97, 108, 0, 0), io_ld(fs, 2));
+    // "g08.detected_total"
+    n = n + g07_put(ctx, io_add8(io_add8(io_add8(io_new(64), 103, 48, 56, 46, 100, 101, 116, 101), 99, 116, 101, 100, 95, 116, 111, 116), 97, 108, 0, 0, 0, 0, 0, 0), 15 + io_ld(fs, 0));
+    if n == 4 {
+        return 1;
+    }
+    print("  FAIL  G8: a fold result key is malformed or stored twice\n");
+    return 0;
+}
+
 pub fn g08_g08_run(ctx: i64) -> i64 {
     let m: i64 = g07_proj(ctx, g07_w(109, 111, 100, 101, 108, 0, 0, 0));
     let j: i64 = g07_proj(ctx, g07_w(106, 117, 100, 103, 101, 0, 0, 0));
@@ -141,11 +163,17 @@ pub fn g08_g08_run(ctx: i64) -> i64 {
     let rc: i64 = g07_judge(ctx, j, io_add8(io_new(64), 118, 97, 114, 105, 97, 110, 116, 115), io_add8(io_new(64), 116, 97, 114, 103, 101, 116, 0, 0), fp, io_add8(io_add8(io_add8(io_add8(io_new(64), 46, 46, 47, 101, 120, 112, 101, 99), 116, 101, 100, 47, 118, 48, 52, 95), 114, 101, 99, 111, 114, 100, 46, 116), 120, 116, 0, 0, 0, 0, 0, 0), vl);
     let b: i64 = io_read(run_ctx_out(ctx), vl);
     let mut ok: i64 = 0;
-    if rc == 0 && g08_pins(b) == 1 {
-        ok = g08_keys(ctx, b);
+    let fs: i64 = io_zalloc(32);
+    if rc == 0 && g08_pins(b) == 1 && g10_fold_variants(ctx, fs) == 1 && io_ld(fs, 0) == 27 {
+        ok = g08_keys(ctx, b) * g08_fold_keys(ctx, fs);
     }
     if ok == 1 {
         print("  PASS  graph part: 15 of 15 graph variants found by part A on their own graphs, each with a property name and a trace, 15 of 15 equal to the v0.4 record in property and trace length; G8b (variants 16 to 23, apart from the 42): part A 0 of 8, observer 7 of 8, table difference 8 of 8 (variant 22 only as a table difference); rule-row mutants: without the H1 rows variant 16 passes with the table gate/fixtures/judge/observer_minus_h1.tbl, 1 of 11 part A rows has a known-bad variant that passes without it; red control gate/fixtures/judge/v04_record_wrong.txt gives 14 of 15\n");
+        print("  PASS  fold part: 27 of 27 fold variants differ from the specification (");
+        g07_dec(io_ld(fs, 1));
+        print(" on a word, ");
+        g07_dec(io_ld(fs, 2));
+        print(" on a positional case of poslist, derived: the model has no per-variant positional mode) and are recorded as caught in the v0.4 record; with the 15 graph variants 42 of 42\n");
         return 1;
     }
     print("  FAIL  judge variant set: exit ");

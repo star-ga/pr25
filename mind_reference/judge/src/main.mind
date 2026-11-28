@@ -10,6 +10,7 @@
 //   pr25judge graph <table> <base> <rules> <observer>  both parts on a variant table
 //   pr25judge variants <dir> <fixtures> <record>    tables 0 to 23 of <dir>, the variant set
 //   pr25judge gpatch <base> <fixtures> <patch>      graph on a patched base table
+//   pr25judge foldbfs <F lines>                     the fold search: one line B <states> <transitions>
 // The modes variants and gpatch read rules/part_a.tbl and rules/observer.tbl of the folder
 // they run in.
 // Exit status: 0 pass, 1 a refused input or a failed judgement or test, 2 a bad argument.
@@ -27,13 +28,14 @@ import bfs;
 import variants;
 import vset;
 import patch;
+import foldbfs;
 
 fn main_w(c0: i64, c1: i64, c2: i64, c3: i64, c4: i64, c5: i64, c6: i64, c7: i64) -> i64 {
     return io_add8(io_new(16), c0, c1, c2, c3, c4, c5, c6, c7);
 }
 
 fn main_usage() -> i64 {
-    print("usage: pr25judge read <table> | rules <rules> | observer <rows> | nine | check <table> <rules> | test <table> <rules> <fixtures> | product <table> <observer> | ptest <table> <observer> <fixtures> | graph <table> <base> <rules> <observer> | variants <dir> <fixtures> <record> | gpatch <base> <fixtures> <patch>\n");
+    print("usage: pr25judge read <table> | rules <rules> | observer <rows> | nine | check <table> <rules> | test <table> <rules> <fixtures> | product <table> <observer> | ptest <table> <observer> <fixtures> | graph <table> <base> <rules> <observer> | variants <dir> <fixtures> <record> | gpatch <base> <fixtures> <patch> | foldbfs <F lines>\n");
     return 2;
 }
 
@@ -305,6 +307,9 @@ fn main() -> i64 {
     }
     if n == 5 && io_eq(m, main_w(118, 97, 114, 105, 97, 110, 116, 115)) == 1 {
         return main_variants(io_arg(2), io_arg(3), io_arg(4));
+    }
+    if n == 3 && io_eq(m, main_w(102, 111, 108, 100, 98, 102, 115, 0)) == 1 {
+        return fb_run(io_arg(2));
     }
     return main_usage();
 }

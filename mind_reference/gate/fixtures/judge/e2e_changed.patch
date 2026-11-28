@@ -1,0 +1,3 @@
+# data patch for the end-to-end text of the model (mode e2e): line 2 is the admitted word of length 1 and value 0
+# the output code on that line changes from 1 (NORMAL) to 0
+set 2 1 0
