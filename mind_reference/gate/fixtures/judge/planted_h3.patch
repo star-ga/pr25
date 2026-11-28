@@ -1,0 +1,3 @@
+# property H3: state 1023 (observer state 0), event 0 (issue) gives NORMAL, next state kept;
+# only the row V H3 * !start_cont_replay * 1 matches this record
+set 27622 24572 24573

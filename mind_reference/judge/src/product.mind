@@ -1,0 +1,232 @@
+// product: Part B of the judge. The observer rows (../rules/observer.tbl) applied over the
+// product of (model state, observer state): a FIFO breadth-first search from (1023, 0),
+// events 0 to 26 in order. On each valid record the first V row in file order that
+// matches (observer state before the event, event, the nine conditions before the event,
+// output) is the hit; the first N row that matches gives the next observer state (no
+// match: the state stays). The observer reads the event, the output and the nine
+// condition bits only; it does not read the permit or the binding. Native backend.
+// Product state q = 3 * s + g (s the model state 0..8191, g the observer state 0..2).
+// Search slots: 0 visited (24,576 slots), 1 parent, 2 parent event, 3 queue, 4 states,
+// 5 transitions, 6 hits, 7 hits per property (slots 1..4), 8 first hit state q, 9 its
+// event, 10 its property (0: none), 11 longest witness.
+import io;
+import rules;
+import observer;
+
+fn pb_dec(v: i64) -> i64 {
+    return io_out(io_adddec(io_new(24), v));
+}
+
+// 1 when the N or V row w matches observer state g, event e, nine (1 the nine conditions
+// hold before the event, 0 not) and output o.
+pub fn pb_match(p2: i64, w: i64, g: i64, e: i64, nine: i64, o: i64) -> i64 {
+    if rl_bit(p2, io_ld(w, 2), g) == 0 || rl_bit(p2, io_ld(w, 3), e) == 0 || rl_bit(p2, io_ld(w, 5), o) == 0 {
+        return 0;
+    }
+    let c: i64 = io_ld(w, 4);
+    if (c == 1 && nine == 0) || (c == 2 && nine == 1) {
+        return 0;
+    }
+    return 1;
+}
+
+// The property 1..4 of the first V row that matches, or 0.
+pub fn pb_hit(ot: i64, g: i64, e: i64, nine: i64, o: i64) -> i64 {
+    let p2: i64 = rl_pow2();
+    let mut i: i64 = 0;
+    while i < ob_rows(ot) {
+        let w: i64 = ob_row(ot, i);
+        if io_ld(w, 0) == 2 && pb_match(p2, w, g, e, nine, o) == 1 {
+            return io_ld(w, 8);
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+// The next observer state: that of the first N row that matches (= keeps g), else g.
+pub fn pb_next(ot: i64, g: i64, e: i64, nine: i64, o: i64) -> i64 {
+    let p2: i64 = rl_pow2();
+    let mut i: i64 = 0;
+    while i < ob_rows(ot) {
+        let w: i64 = ob_row(ot, i);
+        if io_ld(w, 0) == 1 && pb_match(p2, w, g, e, nine, o) == 1 {
+            if io_ld(w, 6) == 3 {
+                return g;
+            }
+            return io_ld(w, 6);
+        }
+        i = i + 1;
+    }
+    return g;
+}
+
+// The hit and next-state tables of the rows: slot (g * 27 + e) * 8 + nine * 4 + o.
+fn pb_tables(ot: i64, hit: i64, nxt: i64) -> i64 {
+    let mut k: i64 = 0;
+    while k < 648 {
+        let g: i64 = k / 216;
+        let e: i64 = (k / 8) % 27;
+        let nine: i64 = (k / 4) % 2;
+        let o: i64 = k % 4;
+        io_st(hit, k, pb_hit(ot, g, e, nine, o));
+        io_st(nxt, k, pb_next(ot, g, e, nine, o));
+        k = k + 1;
+    }
+    return 0;
+}
+
+// Visit q from the product state pq by event e at depth d.
+fn pb_visit(b: i64, q: i64, pq: i64, e: i64, d: i64) -> i64 {
+    if io_ld(io_ld(b, 0), q) != 0 {
+        return 0;
+    }
+    io_st(io_ld(b, 0), q, d + 1);
+    io_st(io_ld(b, 1), q, pq);
+    io_st(io_ld(b, 2), q, e);
+    io_st(io_ld(b, 3), io_ld(b, 4), q);
+    io_st(b, 4, io_ld(b, 4) + 1);
+    if d > io_ld(b, 11) {
+        io_st(b, 11, d)
+    }
+    return 1;
+}
+
+// Count the hit h of the record (q, e) into the search b.
+fn pb_count(b: i64, h: i64, q: i64, e: i64) -> i64 {
+    io_st(b, 6, io_ld(b, 6) + 1);
+    io_st(io_ld(b, 7), h, io_ld(io_ld(b, 7), h) + 1);
+    if io_ld(b, 10) == 0 {
+        io_st(b, 8, q);
+        io_st(b, 9, e);
+        io_st(b, 10, h)
+    }
+    return 0;
+}
+
+// The product search on table t (221,184 records) with the observer table ot.
+pub fn pb_run(t: i64, ot: i64) -> i64 {
+    let b: i64 = io_zalloc(8 * 16);
+    let mut k: i64 = 0;
+    while k < 4 {
+        io_st(b, k, io_zalloc(8 * 24576));
+        k = k + 1;
+    }
+    io_st(b, 7, io_zalloc(8 * 8));
+    let hit: i64 = io_zalloc(8 * 648);
+    let nxt: i64 = io_zalloc(8 * 648);
+    pb_tables(ot, hit, nxt);
+    pb_visit(b, 3 * 1023, 0 - 1, 0 - 1, 0);
+    let mut head: i64 = 0;
+    while head < io_ld(b, 4) {
+        let q: i64 = io_ld(io_ld(b, 3), head);
+        let s: i64 = q / 3;
+        let g: i64 = q % 3;
+        let d: i64 = io_ld(io_ld(b, 0), q) - 1;
+        let mut nine: i64 = 0;
+        if s % 512 == 511 {
+            nine = 1;
+        }
+        let mut e: i64 = 0;
+        while e < 27 {
+            let r: i64 = io_ld(t, 27 * s + e);
+            io_st(b, 5, io_ld(b, 5) + 1);
+            if r >= 0 && r <= 32767 {
+                let slot: i64 = (g * 27 + e) * 8 + nine * 4 + r % 4;
+                let h: i64 = io_ld(hit, slot);
+                if h != 0 {
+                    pb_count(b, h, q, e)
+                }
+                pb_visit(b, 3 * (r / 4) + io_ld(nxt, slot), q, e, d + 1)
+            }
+            e = e + 1;
+        }
+        head = head + 1;
+    }
+    return b;
+}
+
+pub fn pb_states(b: i64) -> i64 {
+    return io_ld(b, 4);
+}
+
+pub fn pb_hits(b: i64) -> i64 {
+    return io_ld(b, 6);
+}
+
+// The hits of property h (1..4).
+pub fn pb_prop_hits(b: i64, h: i64) -> i64 {
+    return io_ld(io_ld(b, 7), h);
+}
+
+pub fn pb_first(b: i64) -> i64 {
+    return io_ld(b, 10);
+}
+
+// Print the events of the path from (1023, 0) to q, then e: " <e1> <e2> ...".
+fn pb_trace(b: i64, q: i64, e: i64) -> i64 {
+    let path: i64 = io_zalloc(8 * 64);
+    let mut n: i64 = 0;
+    let mut c: i64 = q;
+    while c != 3 * 1023 && n < 60 {
+        io_st(path, n, io_ld(io_ld(b, 2), c));
+        c = io_ld(io_ld(b, 1), c);
+        n = n + 1;
+    }
+    while n > 0 {
+        n = n - 1;
+        print(" ");
+        pb_dec(io_ld(path, n))
+    }
+    print(" ");
+    pb_dec(e);
+    return 0;
+}
+
+// Print the result line "B states S transitions T hits N H1 a H2 b H3 c H4 d first H<k>"
+// (first 0: no hit), then for a hit the line "B trace H<k> state <s> observer <g> event
+// <e> output <o>: <events>" of the first hit in visit order.
+pub fn pb_print(b: i64, t: i64) -> i64 {
+    print("B states ");
+    pb_dec(io_ld(b, 4));
+    print(" transitions ");
+    pb_dec(io_ld(b, 5));
+    print(" hits ");
+    pb_dec(io_ld(b, 6));
+    let mut h: i64 = 1;
+    while h <= 4 {
+        print(" H");
+        pb_dec(h);
+        print(" ");
+        pb_dec(pb_prop_hits(b, h));
+        h = h + 1;
+    }
+    print(" first ");
+    if io_ld(b, 10) == 0 {
+        print("0\n");
+        return 0;
+    }
+    print("H");
+    pb_dec(io_ld(b, 10));
+    let q: i64 = io_ld(b, 8);
+    let e: i64 = io_ld(b, 9);
+    print("\nB trace H");
+    pb_dec(io_ld(b, 10));
+    print(" state ");
+    pb_dec(q / 3);
+    print(" observer ");
+    pb_dec(q % 3);
+    print(" event ");
+    pb_dec(e);
+    print(" output ");
+    pb_dec(io_ld(t, 27 * (q / 3) + e) % 4);
+    print(":");
+    pb_trace(b, q, e);
+    print("\n");
+    return 0;
+}
+
+// Print the events of the path to the first hit: " <e1> <e2> ...".
+pub fn pb_first_trace(b: i64) -> i64 {
+    return pb_trace(b, io_ld(b, 8), io_ld(b, 9));
+}

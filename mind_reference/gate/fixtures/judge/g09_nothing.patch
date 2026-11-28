@@ -1,0 +1,3 @@
+# a table where the judge finds nothing: state 2048 (permit ACTIVE with a stale binding, outside the
+# reachable set), event 0 now gives state 0 with output NONE; no search reaches the record
+set 55297 8192 0

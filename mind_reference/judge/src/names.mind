@@ -84,3 +84,18 @@ pub fn nm_long() -> i64 {
 pub fn nm_rbad() -> i64 {
     return nm_tbl(io_add8(nm_w(114, 117, 108, 101, 115, 95, 98, 97), 100, 0, 0, 0, 0, 0, 0, 0));
 }
+
+// "planted_h<k>.patch" (k 1..4)
+pub fn nm_planted_h(k: i64) -> i64 {
+    return nm_patch(io_add8(nm_w(112, 108, 97, 110, 116, 101, 100, 95), 104, 48 + k, 0, 0, 0, 0, 0, 0));
+}
+
+// "observer_minus_h1.tbl" (b 0) or "observer_minus_h3b.tbl" (b 1)
+pub fn nm_ominus(b: i64) -> i64 {
+    let s: i64 = nm_w(111, 98, 115, 101, 114, 118, 101, 114);
+    io_add8(s, 95, 109, 105, 110, 117, 115, 95, 104);
+    if b == 0 {
+        return nm_tbl(io_add8(s, 49, 0, 0, 0, 0, 0, 0, 0));
+    }
+    return nm_tbl(io_add8(s, 51, 98, 0, 0, 0, 0, 0, 0));
+}

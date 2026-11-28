@@ -5,7 +5,8 @@
 // Search slots: 0 visited (8,192 slots, 1 or 0), 1 parent state, 2 parent event,
 // 3 depth, 4 queue (the states in visit order), 5 states, 6 transitions, 7 longest
 // witness, 8 counterexample state, 9 counterexample event, 10 counterexample code
-// (0: none), 11 census (states per permit code 0..3).
+// (0: none), 11 census (states per permit code 0..3), 12 and 13 the states and the
+// transitions counted when the counterexample was found.
 import io;
 import rules;
 
@@ -56,7 +57,9 @@ pub fn bf_run(t: i64, rt: i64) -> i64 {
                 if c != 0 {
                     io_st(b, 8, s);
                     io_st(b, 9, e);
-                    io_st(b, 10, c)
+                    io_st(b, 10, c);
+                    io_st(b, 12, io_ld(b, 5));
+                    io_st(b, 13, io_ld(b, 6))
                 }
             }
             if r >= 0 && r <= 32767 {

@@ -1,0 +1,175 @@
+// ptest: the red and green fixtures of Part B (the observer rows over the product search),
+// run against a base table (a model table 0) and the observer rows. Each test prints
+// "  ok   <what>" or "  FAIL <what>"; the last line is "ptest: pass=N fail=M".
+// Native backend, i64 only.
+import io;
+import table;
+import observer;
+import patch;
+import names;
+import product;
+
+pub fn jp_expected() -> i64 {
+    return 7;
+}
+
+fn jp_dec(v: i64) -> i64 {
+    return io_out(io_adddec(io_new(24), v));
+}
+
+// Count one result (slot 0 pass, slot 1 fail) and start its line.
+fn jp_ok(cnt: i64, ok: i64) -> i64 {
+    if ok == 1 {
+        io_st(cnt, 0, io_ld(cnt, 0) + 1);
+        print("  ok   ");
+        return 1;
+    }
+    io_st(cnt, 1, io_ld(cnt, 1) + 1);
+    print("  FAIL ");
+    return 0;
+}
+
+// The base table with the patch file name of the folder fx applied, or 0.
+fn jp_table(base: i64, fx: i64, name: i64) -> i64 {
+    let info: i64 = io_zalloc(16);
+    let st: i64 = io_zalloc(16);
+    let bl: i64 = pt_apply(base, fx, name, info);
+    if bl == 0 {
+        return 0;
+    }
+    return tb_parse(io_blob_addr(bl), io_blob_len(bl), st);
+}
+
+// 1 when the line a[i..e) starts with "V H<k> ".
+fn jp_is_vk(a: i64, i: i64, e: i64, k: i64) -> i64 {
+    if e - i < 5 || io_byte(a, i) != 86 || io_byte(a, i + 1) != 32 || io_byte(a, i + 2) != 72 {
+        return 0;
+    }
+    if io_byte(a, i + 3) != 48 + k || io_byte(a, i + 4) != 32 {
+        return 0;
+    }
+    return 1;
+}
+
+// The count of whole lines of the rows a[0..n) that the mutant m[0..mn) lacks, when the
+// mutant is those rows with only V rows of property H<k> removed (order and bytes kept);
+// else -1.
+pub fn jp_removed(a: i64, n: i64, m: i64, mn: i64, k: i64) -> i64 {
+    let mut i: i64 = 0;
+    let mut j: i64 = 0;
+    let mut gone: i64 = 0;
+    while i < n {
+        let mut e: i64 = i;
+        while e < n && io_byte(a, e) != 10 {
+            e = e + 1;
+        }
+        let len: i64 = e + 1 - i;
+        if j + len <= mn && io_first_diff(a + i, len, m + j, len) < 0 {
+            j = j + len;
+        } else {
+            if jp_is_vk(a, i, e, k) == 0 {
+                return 0 - 1;
+            }
+            gone = gone + 1;
+        }
+        i = e + 1;
+    }
+    if j != mn {
+        return 0 - 1;
+    }
+    return gone;
+}
+
+// The count of V rows of property k in the observer table ot.
+pub fn jp_vrows(ot: i64, k: i64) -> i64 {
+    let mut n: i64 = 0;
+    let mut i: i64 = 0;
+    while i < ob_rows(ot) {
+        let w: i64 = ob_row(ot, i);
+        if io_ld(w, 0) == 2 && io_ld(w, 8) == k {
+            n = n + 1;
+        }
+        i = i + 1;
+    }
+    return n;
+}
+
+// planted_h<k>.patch: the first hit in visit order is H<k>.
+fn jp_planted(cnt: i64, base: i64, ot: i64, fx: i64, k: i64) -> i64 {
+    let t: i64 = jp_table(base, fx, nm_planted_h(k));
+    let mut ok: i64 = 0;
+    let mut n: i64 = 0;
+    if t != 0 {
+        let b: i64 = pb_run(t, ot);
+        pb_print(b, t);
+        n = pb_prop_hits(b, k);
+        if pb_first(b) == k && n >= 1 {
+            ok = 1;
+        }
+    }
+    jp_ok(cnt, ok);
+    io_out(nm_planted_h(k));
+    print(": the first observer hit is H");
+    jp_dec(k);
+    print(" (");
+    jp_dec(n);
+    print(" hits of H");
+    jp_dec(k);
+    print(")\n");
+    return 0;
+}
+
+// Mutant mb of the observer rows ob (blob) without gone V rows of property k: it must be
+// those rows minus exactly that many V rows of H<k>, and on planted_h<k>.patch it must
+// find no H<k> where the full rows find one. 1 when both hold.
+fn jp_mutant(base: i64, ob: i64, ot: i64, fx: i64, mb: i64, k: i64, gone: i64) -> i64 {
+    let st: i64 = io_zalloc(16);
+    if mb == 0 {
+        return 0;
+    }
+    let r: i64 = jp_removed(io_blob_addr(ob), io_blob_len(ob), io_blob_addr(mb), io_blob_len(mb), k);
+    let mt: i64 = ob_parse(io_blob_addr(mb), io_blob_len(mb), st);
+    let t: i64 = jp_table(base, fx, nm_planted_h(k));
+    if r != gone || r < 1 || mt == 0 || t == 0 {
+        return 0;
+    }
+    if pb_prop_hits(pb_run(t, ot), k) >= 1 && pb_prop_hits(pb_run(t, mt), k) == 0 {
+        return 1;
+    }
+    return 0;
+}
+
+// The suite. 0 when every test passed and the count is jp_expected().
+pub fn jp_suite(base: i64, t0: i64, ob: i64, ot: i64, fx: i64) -> i64 {
+    let cnt: i64 = io_zalloc(16);
+    let b0: i64 = pb_run(t0, ot);
+    pb_print(b0, t0);
+    let mut ok: i64 = 0;
+    if pb_hits(b0) == 0 && pb_states(b0) > 0 {
+        ok = 1;
+    }
+    jp_ok(cnt, ok);
+    print("the base table: 0 observer hits in ");
+    jp_dec(pb_states(b0));
+    print(" product states\n");
+    let mut k: i64 = 1;
+    while k <= 4 {
+        jp_planted(cnt, base, ot, fx, k);
+        k = k + 1;
+    }
+    let m1: i64 = io_read(fx, nm_ominus(0));
+    jp_ok(cnt, jp_mutant(base, ob, ot, fx, m1, 1, jp_vrows(ot, 1)));
+    print("observer_minus_h1.tbl: the rows without every V row of H1 find no H1 on planted_h1.patch\n");
+    let m3: i64 = io_read(fx, nm_ominus(1));
+    jp_ok(cnt, jp_mutant(base, ob, ot, fx, m3, 3, 1));
+    print("observer_minus_h3b.tbl: the rows without the row V H3 * !start_cont_replay * 1 find no H3 on planted_h3.patch\n");
+    print("ptest: pass=");
+    jp_dec(io_ld(cnt, 0));
+    print(" fail=");
+    jp_dec(io_ld(cnt, 1));
+    print("\n");
+    if io_ld(cnt, 1) == 0 && io_ld(cnt, 0) == jp_expected() {
+        return 0;
+    }
+    return 1;
+}

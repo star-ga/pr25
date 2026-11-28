@@ -1,6 +1,6 @@
 // observer: the reader and syntax check of the observer rows (../rules/observer.tbl, the
-// row contract C6 of the build). Native backend, i64 only. It reads the rows into a table
-// and applies none of them. A file that breaks the contract is refused: the reader
+// row contract C6 of the build). Native backend, i64 only. It reads the rows into a table;
+// product.mind applies them. A file that breaks the contract is refused: the reader
 // names the line.
 // Observer table: slot 0 the row count, slot 1 the set count, slot 2 the sets (slot 2k
 // name, 2k + 1 event mask), slot 3 the powers of 2, slots 4.. the N and V rows.
@@ -314,6 +314,11 @@ pub fn ob_rows(ot: i64) -> i64 {
 
 pub fn ob_sets(ot: i64) -> i64 {
     return io_ld(ot, 1);
+}
+
+// Row i (0 <= i < ob_rows) in file order; the row slots are those of the header.
+pub fn ob_row(ot: i64, i: i64) -> i64 {
+    return io_ld(ot, 4 + i);
 }
 
 // Print the one line of a refused file: "observer: line <n>: reason <k>".

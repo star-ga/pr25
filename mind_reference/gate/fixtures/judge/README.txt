@@ -22,3 +22,20 @@ observer_bad_1 .. 9.tbl  each refused at its last line, with the reason of its c
 rules_bad.tbl            a rules file with codes out of order: refused at line 3 with reason 15
 (no file)                no PROTECTIVE output: the test mode makes it from table 0 (every PROTECTIVE
                          output becomes NONE); only the PROTECTIVE progress count fails
+
+Part B (the observer rows ../../../judge/rules/observer.tbl over the product search). The mode
+`pr25judge ptest <table 0> <observer rows> <this folder>` runs these on table 0:
+planted_h1 .. h4.patch   one changed record each: the first observer hit in visit order is H1 .. H4
+observer_minus_h1.tbl    the observer rows without every V row of H1 (checked line for line): it finds
+                         no H1 on planted_h1.patch; with it, model table 16 passes both parts
+observer_minus_h3b.tbl   the observer rows without the row V H3 * !start_cont_replay * 1: it finds no
+                         H3 on planted_h3.patch (that row is the only row that hits there)
+The mode `pr25judge variants <folder of table_00 .. table_23> <rules> <observer rows> <this folder>
+<v0.4 record>` reads these as red controls:
+v04_record_wrong.txt     the v0.4 record with one changed trace length (omit_shared_profile 4): 14 of
+                         the 15 graph variants equal it
+The mode `pr25judge gpatch <table 0> <this folder> <patch> <rules> <observer rows>` reads:
+g09_nothing.patch        one changed record of an encoding outside the reachable set: neither part
+                         finds the table (it differs from table 0 in 1 record)
+coupled_fail.txt         a coupled line with FAIL: the line check of the omitted required-set variant
+                         refuses it
