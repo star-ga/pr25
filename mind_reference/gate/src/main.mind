@@ -27,6 +27,7 @@ import res;
 import g15;
 import res_run;
 import art;
+import g16;
 
 // unit: count one result (cnt slot 0 pass, slot 1 fail) and start its line.
 fn main_tally(cnt: i64, ok: i64) -> i64 {
@@ -300,7 +301,7 @@ fn main_unit(mindc: i64) -> i64 {
 // added by its id here, its title in main_gate_title and its call in main_gate_run.
 fn main_gate_ids() -> i64 {
     let t: i64 = io_zalloc(8 * 32);
-    io_st(t, 0, 14);
+    io_st(t, 0, 15);
     io_st(t, 1, 1);
     io_st(t, 2, 2);
     io_st(t, 3, 3);
@@ -314,7 +315,8 @@ fn main_gate_ids() -> i64 {
     io_st(t, 11, 12);
     io_st(t, 12, 13);
     io_st(t, 13, 14);
-    io_st(t, 14, 15);
+    io_st(t, 14, 16);
+    io_st(t, 15, 15);
     return t;
 }
 
@@ -371,6 +373,10 @@ fn main_gate_title(id: i64) -> i64 {
         print("== G14: per-source-file evidence: second emit byte-equal, verify, trace hashes ==\n");
         return 0;
     }
+    if id == 16 {
+        print("== G16: page data: the five tables, the records, the event summaries and the 3,078 states equal the exporter ==\n");
+        return 0;
+    }
     if id == 15 {
         print("== G15: results/results.txt equals the store of the run; markers, banned list, required sentences ==\n");
         return 0;
@@ -424,6 +430,9 @@ fn main_gate_run(id: i64, ctx: i64) -> i64 {
     }
     if id == 15 {
         return g15_g15_run(ctx);
+    }
+    if id == 16 {
+        return g16_g16_run(ctx);
     }
     return 0 - 1;
 }
@@ -646,11 +655,14 @@ fn main_check(mindc: i64, which: i64) -> i64 {
     if which == 1 {
         return art_export_run(ctx);
     }
+    if which == 3 {
+        return 1 - main_gate(16, ctx, 1);
+    }
     return art_artifact_run(ctx);
 }
 
 fn main_usage() -> i64 {
-    print("usage: pr25gate <absolute mindc path> [unit | unit-res | selftest | export | artifact | tree <dir> | exec-table [<dir>] | evidence-write [<dir>] | results-write | gate-run]\n");
+    print("usage: pr25gate <absolute mindc path> [unit | unit-res | selftest | export | artifact | g16 | tree <dir> | exec-table [<dir>] | evidence-write [<dir>] | results-write | gate-run]\n");
     return 2;
 }
 
@@ -695,6 +707,10 @@ fn main() -> i64 {
     // "artifact"
     if n == 3 && io_eq(mode, main_w(97, 114, 116, 105, 102, 97, 99, 116)) == 1 {
         return main_check(mindc, 2);
+    }
+    // "g16"
+    if n == 3 && io_eq(mode, main_w(103, 49, 54, 0, 0, 0, 0, 0)) == 1 {
+        return main_check(mindc, 3);
     }
     // "tree"
     if n == 4 && io_eq(mode, main_w(116, 114, 101, 101, 0, 0, 0, 0)) == 1 {

@@ -1,0 +1,731 @@
+// Gate G16 of the gate runner (prefix g16_): the page data. Native backend, i64 only. Gate
+// form: pub fn g16_g16_run(ctx: i64) -> i64, 1 PASS, 0 FAIL. It checks, on the model exporter
+// output (no argument) and the five tables of the native packer:
+//   1 the five tables equal model/pack/PACK_SHA256SUMS.txt, the sizes and the W0(g) rows of
+//     mind_reference/expected/w0_digests.txt, and the manifest records of records.txt
+//   2 the computed records of model/artifact/records.txt (the variants of the graph part,
+//     the property totals and the counts) equal the lines M, O, R, P, Q, C, X of the exporter
+//   3 the ten event summaries (lines Y of `events 0`) equal the events records
+//   4 each of the 3,078 states: the fields of the S line equal the decoded entries of the
+//     states, depth, flags and parent tables; each of the 83,106 T values equals the table
+//   5 `export 7` gives another page data set
+// Red controls in every run, through the same functions: records with the logging row
+// marked as a normal condition, one changed state entry, one flipped byte of a table file.
+import io;
+import run;
+import g07;
+import art;
+import res;
+
+// ---- records and exporter line readers ----
+
+// The offset after "key=" in the records blob rb, or -1.
+fn g16_rpos(rb: i64, key: i64) -> i64 {
+    let k: i64 = io_addz(io_new(io_len(key) + 8), key);
+    io_add8(k, 61, 0, 0, 0, 0, 0, 0, 0);
+    let p: i64 = art_line_with(io_blob_addr(rb), io_blob_len(rb), k);
+    if p < 0 {
+        return 0 - 1;
+    }
+    return p + io_len(k);
+}
+
+// The integer of the record key (value "i<digits>"), or -1.
+fn g16_rint(rb: i64, key: i64) -> i64 {
+    let p: i64 = g16_rpos(rb, key);
+    if p < 0 || io_byte(io_blob_addr(rb), p) != 105 {
+        return 0 - 1;
+    }
+    return art_num(io_blob_addr(rb), io_blob_len(rb), p + 1);
+}
+
+// 1 when the value of the record key is the text w (the value is "s" and w), 0 otherwise.
+fn g16_rtxt(rb: i64, key: i64, w: i64) -> i64 {
+    let p: i64 = g16_rpos(rb, key);
+    let a: i64 = io_blob_addr(rb);
+    let n: i64 = io_blob_len(rb);
+    if p < 0 || io_byte(a, p) != 115 {
+        return 0;
+    }
+    return (art_eol(a, n, p) - p - 1 == io_len(w)) * art_at(a, n, p + 1, w);
+}
+
+// A new string "<head>NN.<tail>" with NN two digits of v.
+fn g16_dd(head: i64, v: i64, tail: i64) -> i64 {
+    let s: i64 = io_addz(io_new(io_len(head) + io_len(tail) + 24), head);
+    io_add8(s, 48 + v / 10, 48 + v % 10, 0, 0, 0, 0, 0, 0);
+    return io_addz(s, tail);
+}
+
+// The key of a variant record: ga.star.pr25.variants.#NN.<tail>.
+fn g16_vk(nn: i64, tail: i64) -> i64 {
+    return g16_dd(io_add8(io_add8(io_add8(io_new(39), 103, 97, 46, 115, 116, 97, 114, 46), 112, 114, 50, 53, 46, 118, 97, 114), 105, 97, 110, 116, 115, 46, 35, 0), nn, tail);
+}
+
+// A checking state: slot 0 the records blob, 1 exporter bytes, 2 their length, 3 the count of
+// mismatches, 4 the count of compared values.
+fn g16_miss(st: i64, key: i64) -> i64 {
+    io_st(st, 3, io_ld(st, 3) + 1);
+    if io_ld(st, 3) <= 6 {
+        print("  FAIL  records: ");
+        io_line(key)
+    }
+    return 0;
+}
+
+// Compare the integer record key with want.
+fn g16_eqi(st: i64, key: i64, want: i64) -> i64 {
+    io_st(st, 4, io_ld(st, 4) + 1);
+    if g16_rint(io_ld(st, 0), key) != want {
+        return g16_miss(st, key);
+    }
+    return 1;
+}
+
+// Compare the boolean record key (b1, b0) with want.
+fn g16_eqb(st: i64, key: i64, want: i64) -> i64 {
+    io_st(st, 4, io_ld(st, 4) + 1);
+    let p: i64 = g16_rpos(io_ld(st, 0), key);
+    if p < 0 || io_byte(io_blob_addr(io_ld(st, 0)), p) != 98 || io_byte(io_blob_addr(io_ld(st, 0)), p + 1) != 48 + want {
+        return g16_miss(st, key);
+    }
+    return 1;
+}
+
+// Compare the values of two record keys (the whole value, as text).
+fn g16_eqk(st: i64, k1: i64, k2: i64) -> i64 {
+    io_st(st, 4, io_ld(st, 4) + 1);
+    let rb: i64 = io_ld(st, 0);
+    let a: i64 = io_blob_addr(rb);
+    let n: i64 = io_blob_len(rb);
+    let p: i64 = g16_rpos(rb, k1);
+    let q: i64 = g16_rpos(rb, k2);
+    if p < 0 || q < 0 {
+        return g16_miss(st, k1);
+    }
+    let e1: i64 = art_eol(a, n, p);
+    if e1 - p != art_eol(a, n, q) - q || io_first_diff(a + p, e1 - p, a + q, e1 - p) >= 0 {
+        return g16_miss(st, k1);
+    }
+    return 1;
+}
+
+// Parse the integers of the exporter line at ls (after the tag) into the table v (slot 0
+// the count, then the values). Returns the count.
+fn g16_vals(a: i64, n: i64, ls: i64, v: i64) -> i64 {
+    let e: i64 = art_eol(a, n, ls);
+    let mut p: i64 = ls + 1;
+    let mut c: i64 = 0;
+    while p < e && c < 60 {
+        while p < e && io_byte(a, p) == 32 {
+            p = p + 1;
+        }
+        let mut neg: i64 = 0;
+        if p < e && io_byte(a, p) == 45 {
+            neg = 1;
+            p = p + 1;
+        }
+        let x: i64 = art_num(a, e, p);
+        if x < 0 {
+            io_st(v, 0, 0 - 1);
+            return 0 - 1;
+        }
+        while p < e && io_byte(a, p) >= 48 && io_byte(a, p) <= 57 {
+            p = p + 1;
+        }
+        c = c + 1;
+        io_st(v, c, x - 2 * x * neg)
+    }
+    io_st(v, 0, c);
+    return c;
+}
+
+// The values of the exporter line "<tag> <k> ..." (k: -1 for a line with no key, e.g. C and
+// X) into v, or 0 when the line is missing.
+fn g16_line(st: i64, tag: i64, k: i64, v: i64) -> i64 {
+    let p: i64 = io_add8(io_new(24), tag, 32, 0, 0, 0, 0, 0, 0);
+    if k >= 0 {
+        io_adddec(p, k);
+        io_add8(p, 32, 0, 0, 0, 0, 0, 0, 0)
+    }
+    let a: i64 = io_ld(st, 1);
+    let ls: i64 = art_line_with(a, io_ld(st, 2), p);
+    if ls < 0 {
+        return 0;
+    }
+    g16_vals(a, io_ld(st, 2), ls, v);
+    return 1;
+}
+
+// ---- part 2: the variant records ----
+
+// "ga.star.pr25.properties.#NN.name" of the property with code c (1..11).
+fn g16_pname(c: i64) -> i64 {
+    return g16_dd(io_add8(io_add8(io_add8(io_add8(io_new(41), 103, 97, 46, 115, 116, 97, 114, 46), 112, 114, 50, 53, 46, 112, 114, 111), 112, 101, 114, 116, 105, 101, 115, 46), 35, 0, 0, 0, 0, 0, 0, 0), c - 1, io_add8(io_new(21), 46, 110, 97, 109, 101, 0, 0, 0));
+}
+
+// A trace of the variant record nn: the names array (a tail such as ".shortest_trace") and
+// the events array (".trace_events") against the events of the exporter line v (slot 6 the
+// length, then the events).
+fn g16_trace(st: i64, nn: i64, names: i64, ints: i64, v: i64) -> i64 {
+    let len: i64 = io_ld(v, 6);
+    let mut j: i64 = 0;
+    while j < len {
+        let ev: i64 = io_ld(v, 7 + j);
+        g16_eqi(st, g16_vk(nn, io_addz(io_addz(io_new(96), ints), g16_idx(len, j))), ev);
+        g16_eqk(st, g16_vk(nn, io_addz(io_addz(io_new(96), names), g16_idx(len, j))), g16_dd(io_add8(io_add8(io_add8(io_new(37), 103, 97, 46, 115, 116, 97, 114, 46), 112, 114, 50, 53, 46, 101, 118, 101), 110, 116, 115, 46, 35, 0, 0, 0), ev, io_add8(io_new(21), 46, 110, 97, 109, 101, 0, 0, 0)));
+        j = j + 1;
+    }
+    return 0;
+}
+
+// ".#<j>" padded with zeros to the width of the largest index (len - 1) of the array.
+fn g16_idx(len: i64, j: i64) -> i64 {
+    let s: i64 = io_add8(io_new(24), 46, 35, 0, 0, 0, 0, 0, 0);
+    if len > 10 && j < 10 {
+        io_add8(s, 48, 0, 0, 0, 0, 0, 0, 0)
+    }
+    return io_adddec(s, j);
+}
+
+// The lines M, R, O of one graph variant k (1..15) against its records.
+fn g16_variant(st: i64, k: i64) -> i64 {
+    let v: i64 = io_zalloc(8 * 64);
+    let nn: i64 = k - 1;
+    g16_eqi(st, g16_vk(nn, io_add8(io_add8(io_new(28), 46, 109, 105, 110, 100, 95, 109, 117), 116, 97, 110, 116, 0, 0, 0, 0)), k);
+    if g16_line(st, 77, k, v) == 0 {
+        return g16_miss(st, io_add8(io_add8(io_add8(io_new(39), 101, 120, 112, 111, 114, 116, 101, 114), 32, 108, 105, 110, 101, 32, 77, 32), 109, 105, 115, 115, 105, 110, 103, 0));
+    }
+    g16_eqi(st, g16_vk(nn, io_add8(io_add8(io_add8(io_new(37), 46, 118, 97, 114, 105, 97, 110, 116), 95, 103, 114, 97, 112, 104, 46, 115), 116, 97, 116, 101, 115, 0, 0, 0)), io_ld(v, 2));
+    g16_eqi(st, g16_vk(nn, io_add8(io_add8(io_add8(io_add8(io_new(42), 46, 118, 97, 114, 105, 97, 110, 116), 95, 103, 114, 97, 112, 104, 46, 116), 114, 97, 110, 115, 105, 116, 105, 111), 110, 115, 0, 0, 0, 0, 0, 0)), io_ld(v, 3));
+    g16_eqb(st, g16_vk(nn, io_add8(io_add8(io_new(25), 46, 100, 101, 116, 101, 99, 116, 101), 100, 0, 0, 0, 0, 0, 0, 0)), io_ld(v, 4));
+    g16_eqi(st, g16_vk(nn, io_add8(io_add8(io_new(26), 46, 116, 114, 97, 99, 101, 95, 108), 101, 110, 0, 0, 0, 0, 0, 0)), io_ld(v, 6));
+    g16_eqk(st, g16_vk(nn, io_add8(io_add8(io_new(28), 46, 100, 101, 116, 101, 99, 116, 101), 100, 95, 98, 121, 0, 0, 0, 0)), g16_pname(io_ld(v, 5)));
+    g16_trace(st, nn, io_add8(io_add8(io_new(31), 46, 115, 104, 111, 114, 116, 101, 115), 116, 95, 116, 114, 97, 99, 101, 0), io_add8(io_add8(io_new(29), 46, 116, 114, 97, 99, 101, 95, 101), 118, 101, 110, 116, 115, 0, 0, 0), v);
+    let r: i64 = io_zalloc(8 * 8);
+    if g16_line(st, 82, k, r) == 0 {
+        return g16_miss(st, io_add8(io_add8(io_add8(io_new(39), 101, 120, 112, 111, 114, 116, 101, 114), 32, 108, 105, 110, 101, 32, 82, 32), 109, 105, 115, 115, 105, 110, 103, 0));
+    }
+    g16_eqi(st, g16_vk(nn, io_add8(io_add8(io_add8(io_add8(io_new(44), 46, 114, 101, 99, 111, 114, 100, 115), 95, 99, 104, 97, 110, 103, 101, 100), 95, 118, 115, 95, 98, 97, 115, 101), 108, 105, 110, 101, 0, 0, 0, 0)), io_ld(r, 2));
+    let o: i64 = io_zalloc(8 * 64);
+    if g16_line(st, 79, k, o) == 0 {
+        return g16_miss(st, io_add8(io_add8(io_add8(io_new(39), 101, 120, 112, 111, 114, 116, 101, 114), 32, 108, 105, 110, 101, 32, 79, 32), 109, 105, 115, 115, 105, 110, 103, 0));
+    }
+    g16_eqi(st, g16_vk(nn, io_add8(io_add8(io_add8(io_new(34), 46, 111, 108, 100, 95, 111, 114, 97), 99, 108, 101, 46, 115, 116, 97, 116), 101, 115, 0, 0, 0, 0, 0, 0)), io_ld(o, 2));
+    g16_eqi(st, g16_vk(nn, io_add8(io_add8(io_add8(io_new(39), 46, 111, 108, 100, 95, 111, 114, 97), 99, 108, 101, 46, 116, 114, 97, 110), 115, 105, 116, 105, 111, 110, 115, 0)), io_ld(o, 3));
+    g16_eqb(st, g16_vk(nn, io_add8(io_add8(io_add8(io_new(36), 46, 111, 108, 100, 95, 111, 114, 97), 99, 108, 101, 46, 100, 101, 116, 101), 99, 116, 101, 100, 0, 0, 0, 0)), io_ld(o, 4));
+    if io_ld(o, 4) == 1 {
+        g16_eqk(st, g16_vk(nn, io_add8(io_add8(io_add8(io_new(36), 46, 111, 108, 100, 95, 111, 114, 97), 99, 108, 101, 46, 112, 114, 111, 112), 101, 114, 116, 121, 0, 0, 0, 0)), g16_pname(io_ld(o, 5)));
+        g16_trace(st, nn, io_add8(io_add8(io_add8(io_new(33), 46, 111, 108, 100, 95, 111, 114, 97), 99, 108, 101, 46, 116, 114, 97, 99), 101, 0, 0, 0, 0, 0, 0, 0), io_add8(io_add8(io_add8(io_new(40), 46, 111, 108, 100, 95, 111, 114, 97), 99, 108, 101, 46, 116, 114, 97, 99), 101, 95, 101, 118, 101, 110, 116, 115), o)
+    }
+    return g16_props(st, nn, k);
+}
+
+// The line P of variant k: the count of each property the graph hits, against
+// ".all_properties_hit_in_graph.<name>" (a record exists only for a count above 0).
+fn g16_props(st: i64, nn: i64, k: i64) -> i64 {
+    let p: i64 = io_zalloc(8 * 16);
+    if g16_line(st, 80, k, p) == 0 {
+        return g16_miss(st, io_add8(io_add8(io_add8(io_new(39), 101, 120, 112, 111, 114, 116, 101, 114), 32, 108, 105, 110, 101, 32, 80, 32), 109, 105, 115, 115, 105, 110, 103, 0));
+    }
+    let rb: i64 = io_ld(st, 0);
+    let mut c: i64 = 1;
+    while c <= 11 {
+        let nm: i64 = g16_pname(c);
+        let pos: i64 = g16_rpos(rb, nm);
+        let a: i64 = io_blob_addr(rb);
+        let tail: i64 = io_add8(io_new(160), 46, 97, 108, 108, 95, 112, 114, 111);
+        io_add8(tail, 112, 101, 114, 116, 105, 101, 115, 95);
+        io_add8(tail, 104, 105, 116, 95, 105, 110, 95, 103);
+        io_add8(tail, 114, 97, 112, 104, 46, 0, 0, 0);
+        io_addn(tail, a + pos + 1, art_eol(a, io_blob_len(rb), pos) - pos - 1);
+        let want: i64 = io_ld(p, 1 + c);
+        if want > 0 {
+            g16_eqi(st, g16_vk(nn, tail), want)
+        } else {
+            io_st(st, 4, io_ld(st, 4) + 1);
+            if g16_rpos(rb, g16_vk(nn, tail)) >= 0 {
+                g16_miss(st, g16_vk(nn, tail))
+            }
+        }
+        c = c + 1;
+    }
+    return 0;
+}
+
+// The totals: lines Q (per property), C and X against the properties and manifest records.
+fn g16_totals(st: i64) -> i64 {
+    let q: i64 = io_zalloc(8 * 8);
+    let mut c: i64 = 1;
+    while c <= 11 {
+        if g16_line(st, 81, c, q) == 0 {
+            return g16_miss(st, io_add8(io_add8(io_add8(io_new(39), 101, 120, 112, 111, 114, 116, 101, 114), 32, 108, 105, 110, 101, 32, 81, 32), 109, 105, 115, 115, 105, 110, 103, 0));
+        }
+        g16_eqi(st, g16_dd(io_add8(io_add8(io_add8(io_add8(io_new(41), 103, 97, 46, 115, 116, 97, 114, 46), 112, 114, 50, 53, 46, 112, 114, 111), 112, 101, 114, 116, 105, 101, 115, 46), 35, 0, 0, 0, 0, 0, 0, 0), c - 1, io_add8(io_add8(io_add8(io_add8(io_new(44), 46, 102, 105, 114, 115, 116, 95, 104), 105, 116, 95, 111, 102, 95, 103, 114), 97, 112, 104, 95, 118, 97, 114, 105), 97, 110, 116, 115, 0, 0, 0, 0)), io_ld(q, 2));
+        g16_eqi(st, g16_dd(io_add8(io_add8(io_add8(io_add8(io_new(41), 103, 97, 46, 115, 116, 97, 114, 46), 112, 114, 50, 53, 46, 112, 114, 111), 112, 101, 114, 116, 105, 101, 115, 46), 35, 0, 0, 0, 0, 0, 0, 0), c - 1, io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_new(60), 46, 102, 105, 114, 115, 116, 95, 104), 105, 116, 95, 116, 114, 97, 110, 115), 105, 116, 105, 111, 110, 115, 95, 105), 110, 95, 97, 108, 108, 95, 103, 114), 97, 112, 104, 95, 118, 97, 114, 105), 97, 110, 116, 115, 0, 0, 0, 0)), io_ld(q, 3));
+        c = c + 1;
+    }
+    let l: i64 = io_zalloc(8 * 16);
+    if g16_line(st, 67, 0 - 1, l) == 0 || g16_line(st, 88, 0 - 1, io_zalloc(8 * 16)) == 0 {
+        return g16_miss(st, io_add8(io_add8(io_add8(io_add8(io_new(44), 101, 120, 112, 111, 114, 116, 101, 114), 32, 108, 105, 110, 101, 32, 67, 32), 111, 114, 32, 88, 32, 109, 105, 115), 115, 105, 110, 103, 0, 0, 0, 0));
+    }
+    let b: i64 = io_add8(io_add8(io_add8(io_add8(io_new(45), 103, 97, 46, 115, 116, 97, 114, 46), 112, 114, 50, 53, 46, 109, 97, 110), 105, 102, 101, 115, 116, 46, 99, 111), 117, 110, 116, 115, 46, 0, 0, 0);
+    g16_eqi(st, io_addz(io_addz(io_new(96), b), io_add8(io_new(22), 115, 116, 97, 116, 101, 115, 0, 0)), io_ld(l, 1));
+    g16_eqi(st, io_addz(io_addz(io_new(96), b), io_add8(io_add8(io_new(27), 116, 114, 97, 110, 115, 105, 116, 105), 111, 110, 115, 0, 0, 0, 0, 0)), io_ld(l, 2));
+    g16_eqi(st, io_addz(io_addz(io_new(96), b), io_add8(io_new(22), 101, 118, 101, 110, 116, 115, 0, 0)), io_ld(l, 3));
+    g16_eqi(st, io_addz(io_addz(io_new(96), b), io_add8(io_add8(io_new(30), 103, 114, 97, 112, 104, 95, 118, 97), 114, 105, 97, 110, 116, 115, 0, 0)), io_ld(l, 4));
+    g16_eqi(st, io_addz(io_addz(io_new(96), b), io_add8(io_add8(io_new(29), 102, 111, 108, 100, 95, 118, 97, 114), 105, 97, 110, 116, 115, 0, 0, 0)), io_ld(l, 5));
+    g16_eqi(st, io_addz(io_addz(io_new(96), b), io_add8(io_new(24), 118, 97, 114, 105, 97, 110, 116, 115)), io_ld(l, 6));
+    let x: i64 = io_zalloc(8 * 16);
+    g16_line(st, 88, 0 - 1, x);
+    g16_eqi(st, io_addz(io_addz(io_new(96), b), io_add8(io_add8(io_add8(io_new(34), 100, 101, 116, 101, 99, 116, 101, 100), 46, 102, 111, 108, 100, 95, 115, 105), 100, 101, 0, 0, 0, 0, 0, 0)), io_ld(x, 1));
+    g16_eqi(st, io_addz(io_addz(io_new(96), b), io_add8(io_add8(io_add8(io_add8(io_new(47), 100, 101, 116, 101, 99, 116, 101, 100), 46, 103, 114, 97, 112, 104, 95, 115), 101, 112, 97, 114, 97, 116, 101, 100), 95, 111, 114, 97, 99, 108, 101, 0)), io_ld(x, 2));
+    g16_eqi(st, io_addz(io_addz(io_new(96), b), io_add8(io_add8(io_add8(io_add8(io_add8(io_new(52), 100, 101, 116, 101, 99, 116, 101, 100), 46, 103, 114, 97, 112, 104, 95, 115), 104, 97, 114, 101, 100, 95, 104, 101), 108, 112, 101, 114, 95, 99, 104, 101), 99, 107, 101, 114, 0, 0, 0, 0)), io_ld(x, 3));
+    g16_eqi(st, io_addz(io_addz(io_new(96), b), io_add8(io_add8(io_add8(io_add8(io_new(47), 100, 101, 116, 101, 99, 116, 101, 100), 46, 116, 111, 116, 97, 108, 95, 115), 101, 112, 97, 114, 97, 116, 101, 100), 95, 111, 114, 97, 99, 108, 101, 0)), io_ld(x, 4));
+    g16_eqi(st, io_addz(io_addz(io_new(96), b), io_add8(io_add8(io_add8(io_add8(io_add8(io_new(52), 100, 101, 116, 101, 99, 116, 101, 100), 46, 116, 111, 116, 97, 108, 95, 115), 104, 97, 114, 101, 100, 95, 104, 101), 108, 112, 101, 114, 95, 99, 104, 101), 99, 107, 101, 114, 0, 0, 0, 0)), io_ld(x, 5));
+    return 0;
+}
+
+// Part 2 on the records blob rb and the exporter output: the count of mismatches (the number
+// of compared values in slot 4 of the returned state).
+fn g16_records(rb: i64, a: i64, n: i64) -> i64 {
+    let st: i64 = io_zalloc(8 * 8);
+    io_st(st, 0, rb);
+    io_st(st, 1, a);
+    io_st(st, 2, n);
+    let mut k: i64 = 1;
+    while k <= 15 {
+        g16_variant(st, k);
+        k = k + 1;
+    }
+    g16_totals(st);
+    return st;
+}
+
+// ---- part 3: the event summaries ----
+
+// 1 when the text w occurs in a[from..to).
+fn g16_occurs(a: i64, from: i64, to: i64, w: i64) -> i64 {
+    let mut i: i64 = from;
+    while i + io_len(w) <= to {
+        if art_at(a, to, i, w) == 1 {
+            return 1;
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+// The count of rows of the events records rb that differ from the lines Y of the blob yb
+// (`events 0`): the flag of the invalidate and restore event, the normal condition (the
+// meaning says the flag is not one of the nine normal conditions or not) and the stale
+// binding (the meaning of the invalidate event says the binding becomes stale).
+pub fn g16_events(rb: i64, yb: i64) -> i64 {
+    let a: i64 = io_blob_addr(rb);
+    let n: i64 = io_blob_len(rb);
+    let ya: i64 = io_blob_addr(yb);
+    let yn: i64 = io_blob_len(yb);
+    let mut bad: i64 = 0;
+    let mut f: i64 = 0;
+    while f < 10 {
+        let v: i64 = io_zalloc(8 * 8);
+        let ls: i64 = art_line_with(ya, yn, io_adddec(io_add8(io_new(24), 89, 32, 0, 0, 0, 0, 0, 0), f));
+        if ls < 0 {
+            bad = bad + 1;
+        } else {
+            g16_vals(ya, yn, ls, v);
+            let ek: i64 = g16_dd(io_add8(io_add8(io_add8(io_new(37), 103, 97, 46, 115, 116, 97, 114, 46), 112, 114, 50, 53, 46, 101, 118, 101), 110, 116, 115, 46, 35, 0, 0, 0), 7 + 2 * f, io_add8(io_new(24), 46, 109, 101, 97, 110, 105, 110, 103));
+            let p: i64 = g16_rpos(rb, ek);
+            if p < 0 {
+                bad = bad + 1;
+            } else {
+                let e: i64 = art_eol(a, n, p);
+                let normal: i64 = 1 - g16_occurs(a, p, e, io_add8(io_add8(io_add8(io_add8(io_add8(io_new(53), 110, 111, 116, 32, 111, 110, 101, 32), 111, 102, 32, 116, 104, 101, 32, 110), 105, 110, 101, 32, 110, 111, 114, 109), 97, 108, 32, 99, 111, 110, 100, 105), 116, 105, 111, 110, 115, 0, 0, 0));
+                let stale: i64 = g16_occurs(a, p, e, io_add8(io_add8(io_add8(io_new(37), 98, 105, 110, 100, 105, 110, 103, 32), 98, 101, 99, 111, 109, 101, 115, 32), 115, 116, 97, 108, 101, 0, 0, 0));
+                bad = bad + (normal != io_ld(v, 2)) + (stale != io_ld(v, 3));
+            }
+            bad = bad + (g16_rint(rb, g16_dd(io_add8(io_add8(io_add8(io_new(37), 103, 97, 46, 115, 116, 97, 114, 46), 112, 114, 50, 53, 46, 101, 118, 101), 110, 116, 115, 46, 35, 0, 0, 0), 7 + 2 * f, io_add8(io_new(21), 46, 102, 108, 97, 103, 0, 0, 0))) != f);
+            bad = bad + (g16_rint(rb, g16_dd(io_add8(io_add8(io_add8(io_new(37), 103, 97, 46, 115, 116, 97, 114, 46), 112, 114, 50, 53, 46, 101, 118, 101), 110, 116, 115, 46, 35, 0, 0, 0), 8 + 2 * f, io_add8(io_new(21), 46, 102, 108, 97, 103, 0, 0, 0))) != f);
+        }
+        f = f + 1;
+    }
+    return bad;
+}
+
+// ---- part 4: the states and transitions against the tables ----
+
+// The u16 little-endian entry i of the bytes at a.
+fn g16_u16(a: i64, i: i64) -> i64 {
+    return io_byte(a, 2 * i) + 256 * io_byte(a, 2 * i + 1);
+}
+
+// The decoded fields of the state entry at stt (13 bits: 10 bits, permit, binding) and depth,
+// flag and parent entries i against the S line values v (index, encoding, depth, parent index,
+// parent event, ten bits, permit, binding, flag). Returns the count of fields that differ.
+fn g16_state(v: i64, i: i64, tb: i64) -> i64 {
+    let s: i64 = g16_u16(io_blob_addr(io_ld(tb, 0)), i);
+    let mut bad: i64 = (io_ld(v, 2) != s) + (io_ld(v, 3) != io_byte(io_blob_addr(io_ld(tb, 1)), i));
+    bad = bad + (io_ld(v, 18) != io_byte(io_blob_addr(io_ld(tb, 2)), i));
+    let pa: i64 = io_blob_addr(io_ld(tb, 3));
+    let mut pi: i64 = io_ld(v, 4);
+    let mut pe: i64 = io_ld(v, 5);
+    if pi < 0 {
+        pi = 65535;
+        pe = 255;
+    }
+    bad = bad + (pi != io_byte(pa, 3 * i) + 256 * io_byte(pa, 3 * i + 1)) + (pe != io_byte(pa, 3 * i + 2));
+    let mut b: i64 = 0;
+    while b < 10 {
+        bad = bad + (io_ld(v, 6 + b) != (s / g16_pow2(b)) % 2);
+        b = b + 1;
+    }
+    return bad + (io_ld(v, 16) != (s / 1024) % 4) + (io_ld(v, 17) != s / 4096);
+}
+
+fn g16_pow2(b: i64) -> i64 {
+    let mut p: i64 = 1;
+    let mut i: i64 = 0;
+    while i < b {
+        p = p * 2;
+        i = i + 1;
+    }
+    return p;
+}
+
+// The count of fields that differ between the exporter output a[0..n) (lines S and T) and
+// the table blobs tb (slot 0 states, 1 depth, 2 flags, 3 parent, 4 transitions); the count
+// of compared fields in slot 5 of tb. A table of the wrong size counts as 1000000.
+pub fn g16_tables(a: i64, n: i64, tb: i64) -> i64 {
+    let mut bad: i64 = 0;
+    let sizes: i64 = io_zalloc(8 * 8);
+    io_st(sizes, 0, 6156);
+    io_st(sizes, 1, 3078);
+    io_st(sizes, 2, 3078);
+    io_st(sizes, 3, 9234);
+    io_st(sizes, 4, 166212);
+    let mut t: i64 = 0;
+    while t < 5 {
+        if io_ld(tb, t) == 0 || io_blob_len(io_ld(tb, t)) != io_ld(sizes, t) {
+            return 1000000;
+        }
+        t = t + 1;
+    }
+    let v: i64 = io_zalloc(8 * 64);
+    let ta: i64 = io_blob_addr(io_ld(tb, 4));
+    let mut p: i64 = 0;
+    let mut si: i64 = 0;
+    let mut ti: i64 = 0;
+    let mut cmp: i64 = 0;
+    while p < n {
+        let e: i64 = art_eol(a, n, p);
+        let tag: i64 = io_byte(a, p);
+        if tag == 83 && g16_vals(a, n, p, v) == 18 && io_ld(v, 1) == si && si < 3078 {
+            bad = bad + g16_state(v, si, tb);
+            cmp = cmp + 17;
+            si = si + 1;
+        }
+        if tag == 84 && g16_vals(a, n, p, v) == 28 && io_ld(v, 1) == ti && ti < 3078 {
+            let mut k: i64 = 0;
+            while k < 27 {
+                let x: i64 = io_ld(v, 2 + k);
+                bad = bad + (g16_u16(ta, ti * 27 + k) != x / 4 + 4096 * (x % 4));
+                k = k + 1;
+            }
+            cmp = cmp + 27;
+            ti = ti + 1;
+        }
+        p = e + 1;
+    }
+    io_st(tb, 5, cmp);
+    if si != 3078 || ti != 3078 {
+        bad = bad + 1000000;
+    }
+    return bad;
+}
+
+// ---- part 1: the packer and the pinned tables ----
+
+// The five file names of the packer, as a table of strings (slot 0 .. 4).
+fn g16_names() -> i64 {
+    let t: i64 = io_zalloc(8 * 8);
+    io_st(t, 0, io_add8(io_add8(io_new(32), 115, 116, 97, 116, 101, 115, 46, 117), 49, 54, 108, 101, 46, 98, 105, 110));
+    io_st(t, 1, io_add8(io_add8(io_new(28), 100, 101, 112, 116, 104, 46, 117, 56), 46, 98, 105, 110, 0, 0, 0, 0));
+    io_st(t, 2, io_add8(io_add8(io_new(28), 102, 108, 97, 103, 115, 46, 117, 56), 46, 98, 105, 110, 0, 0, 0, 0));
+    io_st(t, 3, io_add8(io_add8(io_add8(io_new(35), 112, 97, 114, 101, 110, 116, 46, 117), 49, 54, 108, 101, 95, 117, 56, 46), 98, 105, 110, 0, 0, 0, 0, 0));
+    io_st(t, 4, io_add8(io_add8(io_add8(io_new(37), 116, 114, 97, 110, 115, 105, 116, 105), 111, 110, 115, 46, 117, 49, 54, 108), 101, 46, 98, 105, 110, 0, 0, 0));
+    return t;
+}
+
+// The names of the five output files of the packer in the output folder.
+fn g16_outs() -> i64 {
+    let t: i64 = io_zalloc(8 * 8);
+    io_st(t, 0, io_add8(io_add8(io_new(30), 103, 49, 54, 95, 115, 116, 97, 116), 101, 115, 46, 98, 105, 110, 0, 0));
+    io_st(t, 1, io_add8(io_add8(io_new(29), 103, 49, 54, 95, 100, 101, 112, 116), 104, 46, 98, 105, 110, 0, 0, 0));
+    io_st(t, 2, io_add8(io_add8(io_new(29), 103, 49, 54, 95, 102, 108, 97, 103), 115, 46, 98, 105, 110, 0, 0, 0));
+    io_st(t, 3, io_add8(io_add8(io_new(30), 103, 49, 54, 95, 112, 97, 114, 101), 110, 116, 46, 98, 105, 110, 0, 0));
+    io_st(t, 4, io_add8(io_add8(io_new(29), 103, 49, 54, 95, 116, 114, 97, 110), 115, 46, 98, 105, 110, 0, 0, 0));
+    return t;
+}
+
+// Run the packer with the file g16_export.txt on its standard input and the five files on the
+// descriptors 3 to 7. The exit status.
+fn g16_pack(ctx: i64, pk: i64) -> i64 {
+    let o: i64 = g16_outs();
+    let fl: i64 = io_zalloc(8 * 8);
+    io_st(fl, 0, io_add8(io_add8(io_new(30), 103, 49, 54, 95, 101, 120, 112, 111), 114, 116, 46, 116, 120, 116, 0, 0));
+    io_st(fl, 1, io_add8(io_add8(io_new(32), 103, 49, 54, 95, 112, 97, 99, 107), 95, 108, 111, 103, 46, 116, 120, 116));
+    let mut t: i64 = 0;
+    while t < 5 {
+        io_st(fl, 2 + t, io_ld(o, t));
+        t = t + 1;
+    }
+    let e: i64 = run_proj_elf(pk);
+    return art_spawn(ctx, e, run_argv(e, 0, 0, 0, 0, 0), run_proj_fd(pk), fl);
+}
+
+// The table blobs of the packer run: slot 0..4 and 5 (the count of compared fields).
+fn g16_read_tables(ctx: i64) -> i64 {
+    let o: i64 = g16_outs();
+    let tb: i64 = io_zalloc(8 * 8);
+    let mut t: i64 = 0;
+    while t < 5 {
+        io_st(tb, t, io_read(run_ctx_out(ctx), io_ld(o, t)));
+        t = t + 1;
+    }
+    return tb;
+}
+
+// 1 when the SHA-256 of the blob b equals the line of the name in the sums blob sb.
+fn g16_sum_ok(sb: i64, name: i64, b: i64) -> i64 {
+    let pin: i64 = art_pin_of(sb, name);
+    if pin == 0 || b == 0 {
+        return 0;
+    }
+    return io_eq(pin, art_sha(b));
+}
+
+// The hex of the line "g.file  <hex>  <name>" of the digest list wb, or 0.
+fn g16_w0(wb: i64, name: i64) -> i64 {
+    let a: i64 = io_blob_addr(wb);
+    let n: i64 = io_blob_len(wb);
+    let pre: i64 = io_add8(io_new(24), 103, 46, 102, 105, 108, 101, 32, 32);
+    let mut i: i64 = 0;
+    while i < n {
+        let e: i64 = art_eol(a, n, i);
+        if art_at(a, n, i, pre) == 1 && e - i - 74 == io_len(name) && art_at(a, n, i + 74, name) == 1 {
+            return art_hex_at(a, n, i + 8);
+        }
+        i = e + 1;
+    }
+    return 0;
+}
+
+// The count of the five tables that equal their line of PACK_SHA256SUMS.txt (sb) and their
+// W0(g) row (wb); a table that differs prints one FAIL line.
+fn g16_pinned(sb: i64, wb: i64, tb: i64) -> i64 {
+    let nm: i64 = g16_names();
+    let mut ok: i64 = 0;
+    let mut t: i64 = 0;
+    while t < 5 {
+        let w: i64 = g16_w0(wb, io_ld(nm, t));
+        let good: i64 = g16_sum_ok(sb, io_ld(nm, t), io_ld(tb, t)) * (w != 0) * (io_ld(tb, t) != 0);
+        if good == 1 {
+            ok = ok + io_eq(w, art_sha(io_ld(tb, t)));
+        } else {
+            print("  FAIL  table ");
+            io_line(io_ld(nm, t))
+        }
+        t = t + 1;
+    }
+    return ok;
+}
+
+// The manifest records of the five files against the tables: the SHA-256 and the size.
+fn g16_manifest(st: i64, tb: i64) -> i64 {
+    let nm: i64 = io_add8(io_new(22), 115, 116, 97, 116, 101, 115, 0, 0);
+    let names: i64 = io_zalloc(8 * 8);
+    io_st(names, 0, io_add8(io_new(22), 115, 116, 97, 116, 101, 115, 0, 0));
+    io_st(names, 1, io_add8(io_new(21), 100, 101, 112, 116, 104, 0, 0, 0));
+    io_st(names, 2, io_add8(io_new(21), 102, 108, 97, 103, 115, 0, 0, 0));
+    io_st(names, 3, io_add8(io_new(22), 112, 97, 114, 101, 110, 116, 0, 0));
+    io_st(names, 4, io_add8(io_add8(io_new(27), 116, 114, 97, 110, 115, 105, 116, 105), 111, 110, 115, 0, 0, 0, 0, 0));
+    let mut t: i64 = 0;
+    while t < 5 {
+        let base: i64 = io_addz(io_addz(io_new(96), io_add8(io_add8(io_add8(io_add8(io_new(44), 103, 97, 46, 115, 116, 97, 114, 46), 112, 114, 50, 53, 46, 109, 97, 110), 105, 102, 101, 115, 116, 46, 102, 105), 108, 101, 115, 46, 0, 0, 0, 0)), io_ld(names, t));
+        let ks: i64 = io_addz(io_addz(io_new(120), base), io_add8(io_new(23), 46, 115, 104, 97, 50, 53, 54, 0));
+        io_st(st, 4, io_ld(st, 4) + 1);
+        if g16_rtxt(io_ld(st, 0), ks, art_sha(io_ld(tb, t))) == 0 {
+            g16_miss(st, ks)
+        }
+        g16_eqi(st, io_addz(io_addz(io_new(120), base), io_add8(io_new(22), 46, 98, 121, 116, 101, 115, 0, 0)), io_blob_len(io_ld(tb, t)));
+        t = t + 1;
+    }
+    return 0;
+}
+
+// ---- the gate ----
+
+// A fixture file below mind_reference/gate/fixtures/pagedata/ of the root.
+fn g16_fx(ctx: i64, name: i64) -> i64 {
+    return io_read(run_ctx_root(ctx), io_addz(art_mr(io_add8(io_add8(io_add8(io_new(39), 103, 97, 116, 101, 47, 102, 105, 120), 116, 117, 114, 101, 115, 47, 112, 97), 103, 101, 100, 97, 116, 97, 47, 0)), name));
+}
+
+// The red controls: the events records with the logging row marked as a normal condition,
+// the states table with one changed entry, a depth table with one flipped byte. 1 when all
+// three are refused (and the fixture files are there).
+fn g16_controls(ctx: i64, sb: i64, yb: i64, ea: i64, en: i64, tb: i64) -> i64 {
+    let fr: i64 = g16_fx(ctx, io_add8(io_add8(io_add8(io_add8(io_new(42), 114, 101, 99, 111, 114, 100, 115, 95), 108, 111, 103, 103, 105, 110, 103, 95), 110, 111, 114, 109, 97, 108, 46, 116), 120, 116, 0, 0, 0, 0, 0, 0));
+    let fs: i64 = g16_fx(ctx, io_add8(io_add8(io_add8(io_add8(io_new(42), 115, 116, 97, 116, 101, 115, 95, 111), 110, 101, 95, 101, 110, 116, 114, 121), 46, 117, 49, 54, 108, 101, 46, 98), 105, 110, 0, 0, 0, 0, 0, 0));
+    let fd: i64 = g16_fx(ctx, io_add8(io_add8(io_add8(io_new(37), 100, 101, 112, 116, 104, 95, 111, 110), 101, 95, 98, 121, 116, 101, 46, 117), 56, 46, 98, 105, 110, 0, 0, 0));
+    if fr == 0 || fs == 0 || fd == 0 {
+        print("  FAIL  red controls: a fixture file of gate/fixtures/pagedata/ is missing\n");
+        return 0;
+    }
+    let tc: i64 = io_zalloc(8 * 8);
+    io_copy_bytes(tc, tb, 8 * 6);
+    io_st(tc, 0, fs);
+    let e1: i64 = g16_events(fr, yb);
+    let e2: i64 = g16_tables(ea, en, tc);
+    let e3: i64 = g16_sum_ok(sb, io_add8(io_add8(io_new(28), 100, 101, 112, 116, 104, 46, 117, 56), 46, 98, 105, 110, 0, 0, 0, 0), fd);
+    if e1 > 0 && e2 > 0 && e3 == 0 {
+        print("  PASS  red controls through the same functions: gate/fixtures/pagedata/records_logging_normal.txt (the logging row marked as a normal condition: ");
+        g07_dec(e1);
+        print(" rows differ), gate/fixtures/pagedata/states_one_entry.u16le.bin (one changed state entry: ");
+        g07_dec(e2);
+        print(" fields differ), gate/fixtures/pagedata/depth_one_byte.u8.bin (one flipped byte of a table: the SHA-256 differs from its pin)\n");
+        return 1;
+    }
+    print("  FAIL  red controls: the fixtures of gate/fixtures/pagedata/ must be refused: events ");
+    g07_dec(e1);
+    print(", states ");
+    g07_dec(e2);
+    print(", depth pin ");
+    g07_dec(e3);
+    print("\n");
+    return 0;
+}
+
+// Store the result keys of G16 (C9 form). 1 when every key is stored.
+fn g16_keys(ctx: i64, hex: i64, st: i64, tb: i64, c7: i64) -> i64 {
+    let mut n: i64 = res_kh(ctx, io_add8(io_add8(io_add8(io_new(33), 103, 49, 54, 46, 101, 120, 112, 111), 114, 116, 46, 115, 104, 97, 50, 53), 54, 0, 0, 0, 0, 0, 0, 0), hex);
+    n = n + g07_put(ctx, io_add8(io_add8(io_new(30), 103, 49, 54, 46, 112, 97, 99, 107), 46, 102, 105, 108, 101, 115, 0, 0), 5);
+    n = n + g07_put(ctx, io_add8(io_add8(io_add8(io_new(36), 103, 49, 54, 46, 114, 101, 99, 111), 114, 100, 115, 46, 118, 97, 114, 105), 97, 110, 116, 115, 0, 0, 0, 0), 15);
+    n = n + g07_put(ctx, io_add8(io_add8(io_add8(io_new(36), 103, 49, 54, 46, 114, 101, 99, 111), 114, 100, 115, 46, 99, 111, 109, 112), 97, 114, 101, 100, 0, 0, 0, 0), io_ld(st, 4));
+    n = n + g07_put(ctx, io_add8(io_add8(io_new(31), 103, 49, 54, 46, 101, 118, 101, 110), 116, 115, 46, 114, 111, 119, 115, 0), 10);
+    n = n + g07_put(ctx, io_add8(io_add8(io_add8(io_new(34), 103, 49, 54, 46, 115, 116, 97, 116), 101, 115, 46, 99, 104, 101, 99, 107), 101, 100, 0, 0, 0, 0, 0, 0), 3078);
+    n = n + g07_put(ctx, io_add8(io_add8(io_add8(io_add8(io_new(42), 103, 49, 54, 46, 115, 116, 97, 116), 101, 115, 46, 102, 105, 101, 108, 100), 115, 95, 99, 111, 109, 112, 97, 114), 101, 100, 0, 0, 0, 0, 0, 0), io_ld(tb, 5));
+    n = n + g07_put(ctx, io_add8(io_add8(io_add8(io_new(34), 103, 49, 54, 46, 101, 120, 112, 111), 114, 116, 55, 46, 115, 116, 97, 116), 101, 115, 0, 0, 0, 0, 0, 0), c7);
+    if n == 8 {
+        return 1;
+    }
+    return 0;
+}
+
+pub fn g16_g16_run(ctx: i64) -> i64 {
+    let m: i64 = g07_proj(ctx, io_add8(io_new(21), 109, 111, 100, 101, 108, 0, 0, 0));
+    let pk: i64 = g07_proj(ctx, io_add8(io_add8(io_new(26), 109, 111, 100, 101, 108, 47, 112, 97), 99, 107, 0, 0, 0, 0, 0, 0));
+    if m == 0 || pk == 0 {
+        return 0;
+    }
+    let rc1: i64 = art_model(ctx, m, 0, 0, io_add8(io_add8(io_new(30), 103, 49, 54, 95, 101, 120, 112, 111), 114, 116, 46, 116, 120, 116, 0, 0));
+    let rc2: i64 = art_model(ctx, m, io_add8(io_new(22), 101, 118, 101, 110, 116, 115, 0, 0), io_add8(io_new(17), 48, 0, 0, 0, 0, 0, 0, 0), io_add8(io_add8(io_new(30), 103, 49, 54, 95, 101, 118, 101, 110), 116, 115, 46, 116, 120, 116, 0, 0));
+    let rc3: i64 = art_model(ctx, m, io_add8(io_new(22), 101, 120, 112, 111, 114, 116, 0, 0), io_add8(io_new(17), 55, 0, 0, 0, 0, 0, 0, 0), io_add8(io_add8(io_new(31), 103, 49, 54, 95, 101, 120, 112, 111), 114, 116, 55, 46, 116, 120, 116, 0));
+    let rc4: i64 = g16_pack(ctx, pk);
+    let out: i64 = run_ctx_out(ctx);
+    let eb: i64 = io_read(out, io_add8(io_add8(io_new(30), 103, 49, 54, 95, 101, 120, 112, 111), 114, 116, 46, 116, 120, 116, 0, 0));
+    let yb: i64 = io_read(out, io_add8(io_add8(io_new(30), 103, 49, 54, 95, 101, 118, 101, 110), 116, 115, 46, 116, 120, 116, 0, 0));
+    let e7: i64 = io_read(out, io_add8(io_add8(io_new(31), 103, 49, 54, 95, 101, 120, 112, 111), 114, 116, 55, 46, 116, 120, 116, 0));
+    let rb: i64 = art_rd(ctx, io_add8(io_add8(io_add8(io_add8(io_new(42), 109, 111, 100, 101, 108, 47, 97, 114), 116, 105, 102, 97, 99, 116, 47, 114), 101, 99, 111, 114, 100, 115, 46, 116), 120, 116, 0, 0, 0, 0, 0, 0));
+    let sb: i64 = art_rd(ctx, io_add8(io_add8(io_add8(io_add8(io_new(46), 109, 111, 100, 101, 108, 47, 112, 97), 99, 107, 47, 80, 65, 67, 75, 95), 83, 72, 65, 50, 53, 54, 83, 85), 77, 83, 46, 116, 120, 116, 0, 0));
+    let wb: i64 = art_rd(ctx, io_add8(io_add8(io_add8(io_new(39), 101, 120, 112, 101, 99, 116, 101, 100), 47, 119, 48, 95, 100, 105, 103, 101), 115, 116, 115, 46, 116, 120, 116, 0));
+    if rc1 + rc2 + rc3 + rc4 != 0 || eb == 0 || yb == 0 || e7 == 0 || rb == 0 || sb == 0 || wb == 0 {
+        print("  FAIL  a run or an input file: model exit ");
+        g07_dec(rc1);
+        print(", events ");
+        g07_dec(rc2);
+        print(", export 7 ");
+        g07_dec(rc3);
+        print(", packer ");
+        g07_dec(rc4);
+        print("\n");
+        return 0;
+    }
+    return g16_end(ctx, rb, sb, wb, eb, yb, e7);
+}
+
+// The parts of G16 on the inputs.
+fn g16_end(ctx: i64, rb: i64, sb: i64, wb: i64, eb: i64, yb: i64, e7: i64) -> i64 {
+    let tb: i64 = g16_read_tables(ctx);
+    let ea: i64 = io_blob_addr(eb);
+    let en: i64 = io_blob_len(eb);
+    let mut ok: i64 = 1;
+    let np: i64 = g16_pinned(sb, wb, tb);
+    if np == 5 {
+        print("  PASS  the five tables of the packer equal mind_reference/model/pack/PACK_SHA256SUMS.txt and the W0(g) rows of mind_reference/expected/w0_digests.txt\n");
+    } else {
+        ok = 0;
+    }
+    let st: i64 = g16_records(rb, ea, en);
+    g16_manifest(st, tb);
+    g16_eqk_out(st, rb, eb);
+    if io_ld(st, 3) == 0 {
+        print("  PASS  the variant, property, count and manifest records of records.txt equal the exporter lines M, O, R, P, Q, C, X and the tables (");
+        g07_dec(io_ld(st, 4));
+        print(" values compared)\n");
+    } else {
+        ok = 0;
+    }
+    let ev: i64 = g16_events(rb, yb);
+    if ev == 0 {
+        print("  PASS  the ten event summaries of `events 0` equal the events records (flag, normal condition, stale binding)\n");
+    } else {
+        print("  FAIL  events records: rows that differ from `events 0`: ");
+        g07_dec(ev);
+        print("\n");
+        ok = 0;
+    }
+    let tbad: i64 = g16_tables(ea, en, tb);
+    if tbad == 0 {
+        print("  PASS  the 3,078 states: index, encoding, depth, parent, flag, 10 bits, permit and binding equal the tables, and the 83,106 transitions equal the table (");
+        g07_dec(io_ld(tb, 5));
+        print(" fields compared)\n");
+    } else {
+        print("  FAIL  states or transitions: fields that differ: ");
+        g07_dec(tbad);
+        print("\n");
+        ok = 0;
+    }
+    let c7: i64 = g16_export7(e7, ea, en);
+    ok = ok * (c7 > 0) * g16_controls(ctx, sb, yb, ea, en, tb);
+    if ok == 1 {
+        ok = g16_keys(ctx, art_sha(eb), st, tb, c7);
+    }
+    return ok;
+}
+
+// The exporter output of `export 7`: its states count when the line C holds the counts of
+// variant 7 (3088 states) and the output differs from export 0; else 0 (a FAIL line printed).
+fn g16_export7(e7: i64, ea: i64, en: i64) -> i64 {
+    let a: i64 = io_blob_addr(e7);
+    let n: i64 = io_blob_len(e7);
+    let v: i64 = io_zalloc(8 * 16);
+    let p: i64 = art_line_with(a, n, io_add8(io_new(18), 67, 32, 0, 0, 0, 0, 0, 0));
+    if p >= 0 && io_first_diff(a, n, ea, en) >= 0 {
+        g16_vals(a, n, p, v);
+        if io_ld(v, 1) == 3088 && io_ld(v, 2) == 83376 {
+            print("  PASS  export 7 gives another page data set: the output differs from export 0 and its line C holds 3088 states and 83376 transitions\n");
+            return 3088;
+        }
+    }
+    print("  FAIL  export 7 does not give the page data of variant 7\n");
+    return 0;
+}
+
+// The output hash of the exporter equals manifest.exporter.output_sha256 of the records.
+fn g16_eqk_out(st: i64, rb: i64, eb: i64) -> i64 {
+    io_st(st, 4, io_ld(st, 4) + 1);
+    if g16_rtxt(rb, io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_new(60), 103, 97, 46, 115, 116, 97, 114, 46), 112, 114, 50, 53, 46, 109, 97, 110), 105, 102, 101, 115, 116, 46, 101, 120), 112, 111, 114, 116, 101, 114, 46, 111), 117, 116, 112, 117, 116, 95, 115, 104), 97, 50, 53, 54, 0, 0, 0, 0), art_sha(eb)) == 0 {
+        g16_miss(st, io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_new(60), 103, 97, 46, 115, 116, 97, 114, 46), 112, 114, 50, 53, 46, 109, 97, 110), 105, 102, 101, 115, 116, 46, 101, 120), 112, 111, 114, 116, 101, 114, 46, 111), 117, 116, 112, 117, 116, 95, 115, 104), 97, 50, 53, 54, 0, 0, 0, 0))
+    }
+    return 0;
+}

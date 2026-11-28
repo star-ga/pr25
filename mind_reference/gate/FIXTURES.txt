@@ -144,3 +144,11 @@ mind_reference/gate/fixtures/judge/observer_minus_h1.tbl G8 control - -
 mind_reference/gate/fixtures/judge/v04_record_wrong.txt G8 control - -
 mind_reference/gate/fixtures/judge/coupled_fail.txt G9 control - -
 mind_reference/gate/fixtures/judge/g09_nothing.patch G9 control - -
+# G16 (page data): the red controls that G16 runs in every run of itself, and the fixture files
+# that the export and artifact checks (modes of pr25gate) read for their own red controls.
+mind_reference/gate/fixtures/pagedata/records_logging_normal.txt G16 control - -
+mind_reference/gate/fixtures/pagedata/states_one_entry.u16le.bin G16 control - -
+mind_reference/gate/fixtures/pagedata/depth_one_byte.u8.bin G16 control - -
+mind_reference/gate/fixtures/pagedata/export_pin_changed.txt G16 data - -
+mind_reference/gate/fixtures/pagedata/pins_changed.txt G16 data - -
+mind_reference/gate/fixtures/pagedata/records_one_changed.txt G16 data - -

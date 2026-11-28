@@ -523,7 +523,7 @@ fn art_build(ctx: i64, m: i64, rb: i64, c: i64, tail: i64) -> i64 {
 }
 
 // The hex of the line "<hex>  <name>" of the sums blob, or 0.
-fn art_pin_of(sb: i64, name: i64) -> i64 {
+pub fn art_pin_of(sb: i64, name: i64) -> i64 {
     let a: i64 = io_blob_addr(sb);
     let n: i64 = io_blob_len(sb);
     let mut i: i64 = 0;
