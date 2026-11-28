@@ -50,3 +50,11 @@ mind_reference/gate/fixtures/lint/io_added G12 fail - -
 mind_reference/gate/fixtures/tokendiff/link3_branch G13 fail - -
 mind_reference/gate/fixtures/boundary/classifier_code_swapped G11 fail - -
 mind_reference/gate/fixtures/boundary/list_code_swapped G11 fail - -
+mind_reference/gate/fixtures/evidence/good G14 pass - -
+mind_reference/gate/fixtures/evidence/flipped_epilogue G14 fail - -
+mind_reference/gate/fixtures/evidence/unlisted_file G14 fail - -
+mind_reference/gate/fixtures/evidence/listed_missing G14 fail - -
+mind_reference/gate/fixtures/evidence/trace_hash_differs G14 fail - -
+mind_reference/gate/fixtures/evidence/class_d_listed_n G14 fail - -
+mind_reference/gate/fixtures/evidence/class_n_listed_d G14 fail - -
+mind_reference/gate/fixtures/evidence/import_pair G14 fail - -
