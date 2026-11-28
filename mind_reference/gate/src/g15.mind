@@ -553,6 +553,18 @@ fn g15_banned(e: i64, fs: i64, w: i64) -> i64 {
     return 0;
 }
 
+// The count of banned words (items 0 to 6, as g15_banned) in the n bytes at a. The site
+// check of site.mind calls it for the built page.
+pub fn g15_banned_count(a: i64, n: i64) -> i64 {
+    let e: i64 = io_zalloc(24);
+    io_st(e, 0, io_new(8));
+    io_st(e, 1, a);
+    io_st(e, 2, n);
+    let fs: i64 = io_zalloc(8 * 4097);
+    g15_banned(e, fs, g15_words());
+    return g15_count(fs, 29);
+}
+
 // 1 when the n bytes at a hold the word MAP (no letter before or after it).
 fn g15_names_map(a: i64, n: i64, w: i64) -> i64 {
     let mut i: i64 = g15_find(a, n, 0, io_ld(w, 20), 0);

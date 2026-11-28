@@ -152,3 +152,12 @@ mind_reference/gate/fixtures/pagedata/depth_one_byte.u8.bin G16 control - -
 mind_reference/gate/fixtures/pagedata/export_pin_changed.txt G16 data - -
 mind_reference/gate/fixtures/pagedata/pins_changed.txt G16 data - -
 mind_reference/gate/fixtures/pagedata/records_one_changed.txt G16 data - -
+# pr25gate site (a mode, not a gate of the table): good is a small out tree with its results
+# folder (results.txt, site_pins.txt and numbers.txt written by site-write); each other tree is
+# the good tree with one change and is run against good/results: one flipped PDF byte, one
+# changed count, one banned word, one brand SVG with 24 ring marks.
+mind_reference/gate/fixtures/site/good G16 data - -
+mind_reference/gate/fixtures/site/pdf_flipped G16 data - -
+mind_reference/gate/fixtures/site/count_changed G16 data - -
+mind_reference/gate/fixtures/site/banned_word G16 data - -
+mind_reference/gate/fixtures/site/mark_24 G16 data - -

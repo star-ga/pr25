@@ -1,0 +1,11 @@
+compiler_sha eb0b96d6f0f52c65199df22824e31a93b27119bff60dc239f530a36c28bc0502
+helper_states 3088
+helper_transitions 83376
+parity_records 221184
+permit_active 2
+permit_consumed 1026
+permit_none 1024
+permit_ready 1026
+states 3078
+transitions 83106
+variants_graph 15

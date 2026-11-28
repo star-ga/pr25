@@ -28,6 +28,7 @@ import g15;
 import res_run;
 import art;
 import g16;
+import site;
 
 // unit: count one result (cnt slot 0 pass, slot 1 fail) and start its line.
 fn main_tally(cnt: i64, ok: i64) -> i64 {
@@ -661,8 +662,20 @@ fn main_check(mindc: i64, which: i64) -> i64 {
     return art_artifact_run(ctx);
 }
 
+// site (write 0) or site-write (write 1) on the out folder outp and the results folder resp.
+fn main_site(mindc: i64, outp: i64, resp: i64, write: i64) -> i64 {
+    let ctx: i64 = run_ctx_open(mindc, 0);
+    if ctx == 0 {
+        return 2;
+    }
+    if write == 1 {
+        return site_write(ctx, outp, resp);
+    }
+    return site_run(ctx, outp, resp);
+}
+
 fn main_usage() -> i64 {
-    print("usage: pr25gate <absolute mindc path> [unit | unit-res | selftest | export | artifact | g16 | tree <dir> | exec-table [<dir>] | evidence-write [<dir>] | results-write | gate-run]\n");
+    print("usage: pr25gate <absolute mindc path> [unit | unit-res | selftest | export | artifact | g16 | site <out dir> [<results dir>] | site-write <out dir> [<results dir>] | tree <dir> | exec-table [<dir>] | evidence-write [<dir>] | results-write | gate-run]\n");
     return 2;
 }
 
@@ -711,6 +724,21 @@ fn main() -> i64 {
     // "g16"
     if n == 3 && io_eq(mode, main_w(103, 49, 54, 0, 0, 0, 0, 0)) == 1 {
         return main_check(mindc, 3);
+    }
+    // "site" and "site-write": <out dir> and an optional results folder
+    let sw: i64 = io_add8(main_w(115, 105, 116, 101, 45, 119, 114, 105), 116, 101, 0, 0, 0, 0, 0, 0);
+    let sm: i64 = main_w(115, 105, 116, 101, 0, 0, 0, 0);
+    if n == 4 || n == 5 {
+        let mut res: i64 = main_w(114, 101, 115, 117, 108, 116, 115, 0);
+        if n == 5 {
+            res = io_arg(4);
+        }
+        if io_eq(mode, sm) == 1 {
+            return main_site(mindc, io_arg(3), res, 0);
+        }
+        if io_eq(mode, sw) == 1 {
+            return main_site(mindc, io_arg(3), res, 1);
+        }
     }
     // "tree"
     if n == 4 && io_eq(mode, main_w(116, 114, 101, 101, 0, 0, 0, 0)) == 1 {

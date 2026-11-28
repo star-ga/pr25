@@ -40,6 +40,11 @@ running file, and it exits 2 otherwise.
 | `pr25gate <mindc> results-write` | G0, then every gate of the gate table but G15; only when all of them pass, it writes `results/results.txt` and `results/RESULTS_ARTIFACT_SHA256SUMS.txt` (see "Results"). The folder `results/` must exist |
 | `pr25gate <mindc> gate-run` | the same run as `pr25gate <mindc>`, then it writes `results/GATE_RUN.txt` (see "Results") |
 | `pr25gate <mindc> evidence-write [<dir>]` | G0, the list `EVIDENCE_FILES.txt`, every emit and verify of G14; only when all pass, it writes the evidence files `../evidence/<project>/<stem>.mic3` and `../evidence/TRACE_HASHES.txt` again (exit 0 written, 1 a check failed and nothing was written, 2 the context cannot be opened). Every project must be built first (G1 builds them) |
+| `pr25gate <mindc> export` | the page data exporter check (`src/art.mind`): the model output has the SHA-256 of `EXPORT_PIN.txt`, `selfcheck` exits 0, `pins` equals `../model/src/pins.mind`; red controls `fixtures/pagedata/export_pin_changed.txt` and `pins_changed.txt` (replaces `verify/run_native_export_gate.sh` and `model/mkpins.sh`, which stay until wave 5) |
+| `pr25gate <mindc> artifact` | the artifact check (`src/art.mind`): two builds of `pr25.mic3` equal, `ARTIFACT_SHA256SUMS.txt`, `mindc verify` and `inspect`, the body and MAP split, the MAP block equals `records.txt` line by line, one changed record changes the file SHA-256 and not the trace hash; red control `fixtures/pagedata/records_one_changed.txt` (replaces `verify/run_artifact_gate.sh`) |
+| `pr25gate <mindc> g16` | G16 alone (the same function as in the gate table) |
+| `pr25gate <mindc> site <out dir> [<results dir>]` | the check of a built page (`src/site.mind`): the pins of the page files equal `<results dir>/site_pins.txt`, hashed names, each `data-k` number of `research/pr25.html` equals `numbers.txt`, no banned word of the G15 list, each brand SVG holds 25 ring marks and 1 square. `<results dir>` is `results` when not given; exit 0 pass, 1 fail, 2 a folder cannot be opened |
+| `pr25gate <mindc> site-write <out dir> [<results dir>]` | writes `<results dir>/site_pins.txt` (sha256sum lines of `brand/pr25/*`, `data/pr25/*` and `research/pr25/*.pdf`, names in byte order) and `numbers.txt` (the `data-k` keys of `NUMBERS_MAP.txt` with the value of their result key in `<results dir>/results.txt`) |
 
 Each gate prints a title, its own `  PASS  ...` and `  FAIL  ...` lines, and one line
 `PASS G<n>` or `FAIL G<n>`. The last line is `TOTALS: pass=N fail=M`. Exit status: 0
@@ -63,11 +68,12 @@ a bad start folder or a folder that cannot be opened.
 | G11 | the malformed-input boundary: descriptor records of `pr25boundary` and `pr25boracle` (row d of `../expected/w0_digests.txt`), the list cases of both programs, the model range refusal (`src/g11.mind`) |
 | G12 | no shared function body, file or symlink across model, spec, judge, boundary and boundary_oracle; the io copies; first the lint core pairs of `fixtures/lint/PAIRS.txt` (`src/g12.mind`, `src/lint.mind`, `src/tok.mind`) |
 | G13 | the source chain AS_RECEIVED, v0.4 reference, port snapshot, v04port = model; first the red pairs of `fixtures/tokendiff/PAIRS.txt` (`src/g13.mind`, `src/tokendiff.mind`, `src/tok.mind`) |
+| G16 | the page data (`src/g16.mind`): the five tables of the packer equal `../model/pack/PACK_SHA256SUMS.txt` and the W0(g) rows of `../expected/w0_digests.txt`; the variant, property, count and manifest records of `../model/artifact/records.txt` equal the exporter lines M, O, R, P, Q, C, X; the ten event summaries of `events 0` equal the events records; the 3,078 states (index, encoding, depth, parent, flag, 10 bits, permit, binding) and the 83,106 transitions equal the tables; `export 7` gives another page data set; red controls `fixtures/pagedata/records_logging_normal.txt`, `states_one_entry.u16le.bin`, `depth_one_byte.u8.bin` |
 | G15 | first the controls of `fixtures/results/PAIRS.txt`; then the results and the public text: the store of this run equals `results/results.txt`; each marker `<!--r:<key>-->` in `README.md`, `mind_reference/README.md` and `docs/PR25_Verification_Note_v0.5.md` stands right before a number (digits, with commas between digits) equal to the value of the key; no word of the banned list in a `.md` file; the compiler and oracle sentences in `README.md` and the Note; the MAP sentence in each `.md` file that names MAP; the results artifact (`src/g15.mind`, `src/res.mind`, `src/res_run.mind`) |
 | G14 | per-source-file evidence: for each file of `EVIDENCE_FILES.txt` a second emit gives the same bytes as the committed `.mic3` file, `mindc verify` gives the result of its class, and the trace hashes equal `../evidence/TRACE_HASHES.txt` (`src/g14.mind`) |
 
-The gate table (`main_gate_ids` in `src/main.mind`) runs G1 G2 G3 G4 G5 G6 G7 G11 G12
-G13 G14 G15 in this order. G15 runs last: it compares the keys that the gates before it
+The gate table (`main_gate_ids` in `src/main.mind`) runs G1 G2 G3 G4 G5 G6 G7 G8 G9 G11 G12
+G13 G14 G16 G15 in this order. G15 runs last: it compares the keys that the gates before it
 stored in this run.
 
 After the gates, a run on the repository (not on a tree) prints one receipt line: the five

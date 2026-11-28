@@ -1,0 +1,448 @@
+// The site check of the gate runner (prefix site_): `pr25gate <mindc> site <out dir> [<results
+// dir>]` checks a built page, and `site-write <out dir> [<results dir>]` writes the two files
+// that the check reads. <out dir> and <results dir> are relative to the repository root or
+// absolute; the results folder is `results` when not given. Native backend, i64 only.
+//   site_pins.txt  sha256sum lines (hex, two spaces, the path below <out dir>), in byte
+//                  order, for the page files: brand/pr25/*, data/pr25/* and research/pr25/*.pdf
+//   numbers.txt    `key value` lines, the data-k keys of NUMBERS_MAP.txt with the value of
+//                  their result key in <results dir>/results.txt
+// The check: (1) the pins rebuilt from the files of <out dir> equal site_pins.txt byte for
+// byte, (2) a hashed name `<stem>.<h8>.<ext>` holds the first 8 hex digits of the SHA-256 of
+// the file, (3) each key of numbers.txt is the data-k of an element of research/pr25.html
+// whose text is the value with commas, (4) no banned word of G15 in that page, (5) each
+// brand SVG holds 25 ring marks (a subpath with an arc) and 1 square (a subpath with none).
+import io;
+import run;
+import g07;
+import art;
+import g15;
+
+// 1 when the string a is smaller than the string b in byte order.
+fn site_less(a: i64, b: i64) -> i64 {
+    let mut i: i64 = 0;
+    while io_byte(a, i) != 0 && io_byte(a, i) == io_byte(b, i) {
+        i = i + 1;
+    }
+    return io_byte(a, i) < io_byte(b, i);
+}
+
+// The names of the regular files of the folder dfd in byte order: slot 0 the count (at
+// most 120), then the strings.
+fn site_names(dfd: i64) -> i64 {
+    let t: i64 = io_zalloc(8 * 130);
+    let buf: i64 = io_zalloc(32768);
+    let mut n: i64 = __mind_sys_getdents64(dfd, buf, 32768);
+    while n > 0 {
+        let mut pos: i64 = 0;
+        while pos < n {
+            if io_byte(buf, pos + 18) == 8 && io_ld(t, 0) < 120 {
+                let name: i64 = io_addz(io_new(256), buf + pos + 19);
+                let mut j: i64 = io_ld(t, 0) + 1;
+                io_st(t, 0, j);
+                while j > 1 && site_less(name, io_ld(t, j - 1)) == 1 {
+                    io_st(t, j, io_ld(t, j - 1));
+                    j = j - 1;
+                }
+                io_st(t, j, name)
+            }
+            pos = pos + io_byte(buf, pos + 16) + 256 * io_byte(buf, pos + 17);
+        }
+        n = __mind_sys_getdents64(dfd, buf, 32768);
+    }
+    return t;
+}
+
+// 1 when the string s ends with the text e.
+fn site_ends(s: i64, e: i64) -> i64 {
+    let n: i64 = io_len(s);
+    let m: i64 = io_len(e);
+    if n < m {
+        return 0;
+    }
+    return art_at(s, n, n - m, e);
+}
+
+// 1 when a segment of 8 hex digits between dots of the file name equals the first 8 digits of
+// hex, or the name holds no such segment.
+fn site_hname_ok(name: i64, hex: i64) -> i64 {
+    let n: i64 = io_len(name);
+    let mut i: i64 = 0;
+    while i + 8 < n {
+        if (i == 0 || io_byte(name, i - 1) == 46) && io_byte(name, i + 8) == 46 && site_hex8(name, i) == 1 {
+            return 1 - (io_first_diff(name + i, 8, hex, 8) >= 0);
+        }
+        i = i + 1;
+    }
+    return 1;
+}
+
+// 1 when the 8 bytes at s + i are lower-case hex digits.
+fn site_hex8(s: i64, i: i64) -> i64 {
+    let mut j: i64 = 0;
+    while j < 8 {
+        let c: i64 = io_byte(s, i + j);
+        if (c < 48 || c > 57) && (c < 97 || c > 102) {
+            return 0;
+        }
+        j = j + 1;
+    }
+    return 1;
+}
+
+// The pin lines of one page folder sub of the out folder ofd appended to text; ext: the text
+// the file names must end with (0: any). Returns 0, or 1 when the folder or a file cannot
+// be read; bad counts the hashed names that disagree (slot 0 of the table bad).
+fn site_folder(ofd: i64, sub: i64, ext: i64, text: i64, bad: i64) -> i64 {
+    let dfd: i64 = __mind_sys_openat(ofd, sub, 720896, 0);
+    if dfd < 0 {
+        print("  FAIL  the page folder is missing: ");
+        io_line(sub);
+        return 1;
+    }
+    let t: i64 = site_names(dfd);
+    __mind_sys_close(dfd);
+    let mut k: i64 = 1;
+    while k <= io_ld(t, 0) {
+        let name: i64 = io_ld(t, k);
+        if ext == 0 || site_ends(name, ext) == 1 {
+            let rel: i64 = io_addz(io_add8(io_addz(io_new(300), sub), 47, 0, 0, 0, 0, 0, 0, 0), name);
+            let b: i64 = io_read(ofd, rel);
+            if b == 0 {
+                print("  FAIL  cannot read the page file ");
+                io_line(rel);
+                return 1;
+            }
+            let hex: i64 = art_sha(b);
+            io_addz(io_add8(io_addz(text, hex), 32, 32, 0, 0, 0, 0, 0, 0), rel);
+            io_add8(text, 10, 0, 0, 0, 0, 0, 0, 0);
+            if site_hname_ok(name, hex) == 0 {
+                io_st(bad, 0, io_ld(bad, 0) + 1);
+                print("  FAIL  the hashed name does not hold the SHA-256 of the file: ");
+                io_line(rel)
+            }
+        }
+        k = k + 1;
+    }
+    return 0;
+}
+
+// The pin text of the page files of the out folder ofd, or 0 (a FAIL line printed). The
+// count of wrong hashed names is added to slot 0 of bad.
+fn site_pins_text(ofd: i64, bad: i64) -> i64 {
+    let text: i64 = io_new(24000);
+    if site_folder(ofd, io_add8(io_add8(io_new(26), 98, 114, 97, 110, 100, 47, 112, 114), 50, 53, 0, 0, 0, 0, 0, 0), 0, text, bad) + site_folder(ofd, io_add8(io_add8(io_new(25), 100, 97, 116, 97, 47, 112, 114, 50), 53, 0, 0, 0, 0, 0, 0, 0), 0, text, bad) + site_folder(ofd, io_add8(io_add8(io_new(29), 114, 101, 115, 101, 97, 114, 99, 104), 47, 112, 114, 50, 53, 0, 0, 0), io_add8(io_new(20), 46, 112, 100, 102, 0, 0, 0, 0), text, bad) != 0 {
+        return 0;
+    }
+    return text;
+}
+
+// ---- numbers ----
+
+// The display of a value: digits with commas between groups of three, or the text itself.
+fn site_display(v: i64) -> i64 {
+    let n: i64 = io_len(v);
+    let mut digits: i64 = 1;
+    let mut i: i64 = 0;
+    while i < n {
+        if io_byte(v, i) < 48 || io_byte(v, i) > 57 {
+            digits = 0;
+        }
+        i = i + 1;
+    }
+    let s: i64 = io_new(2 * n + 16);
+    i = 0;
+    while i < n {
+        if digits == 1 && i > 0 && (n - i) % 3 == 0 {
+            io_add8(s, 44, 0, 0, 0, 0, 0, 0, 0)
+        }
+        io_add8(s, io_byte(v, i), 0, 0, 0, 0, 0, 0, 0);
+        i = i + 1;
+    }
+    return s;
+}
+
+// The count of data-k elements "<key>" of the page a[0..n) whose text differs from the
+// display d; found: slot 0 gets the count of such elements.
+fn site_elements(a: i64, n: i64, key: i64, d: i64, found: i64) -> i64 {
+    let pat: i64 = io_add8(io_addz(io_add8(io_new(160), 100, 97, 116, 97, 45, 107, 61, 34), key), 34, 0, 0, 0, 0, 0, 0, 0);
+    let mut bad: i64 = 0;
+    let mut i: i64 = 0;
+    while i + io_len(pat) < n {
+        if art_at(a, n, i, pat) == 1 {
+            io_st(found, 0, io_ld(found, 0) + 1);
+            let mut p: i64 = i;
+            while p < n && io_byte(a, p) != 62 {
+                p = p + 1;
+            }
+            let mut e: i64 = p + 1;
+            while e < n && io_byte(a, e) != 60 {
+                e = e + 1;
+            }
+            if e - p - 1 != io_len(d) || io_first_diff(a + p + 1, e - p - 1, d, io_len(d)) >= 0 {
+                bad = bad + 1;
+                print("  FAIL  data-k ");
+                io_out(key);
+                print(" holds another number than numbers.txt (expected ");
+                io_out(d);
+                print(")\n");
+            }
+        }
+        i = i + 1;
+    }
+    return bad;
+}
+
+// The numbers check: each line "key value" of the blob nb against the page. Returns the count
+// of faults; slot 0 of cnt gets the count of keys checked.
+fn site_numbers(nb: i64, page: i64, cnt: i64) -> i64 {
+    let a: i64 = io_blob_addr(nb);
+    let n: i64 = io_blob_len(nb);
+    let mut bad: i64 = 0;
+    let mut i: i64 = 0;
+    while i < n {
+        let e: i64 = art_eol(a, n, i);
+        let mut sp: i64 = i;
+        while sp < e && io_byte(a, sp) != 32 {
+            sp = sp + 1;
+        }
+        let key: i64 = io_addn(io_new(sp - i + 8), a + i, sp - i);
+        let d: i64 = site_display(io_addn(io_new(e - sp + 8), a + sp + 1, e - sp - 1));
+        let found: i64 = io_zalloc(8);
+        bad = bad + site_elements(io_blob_addr(page), io_blob_len(page), key, d, found);
+        if io_ld(found, 0) == 0 {
+            bad = bad + 1;
+            print("  FAIL  numbers.txt key is not a data-k of the page: ");
+            io_line(key)
+        }
+        io_st(cnt, 0, io_ld(cnt, 0) + 1);
+        i = e + 1;
+    }
+    return bad;
+}
+
+// ---- brand marks ----
+
+// The ring marks (subpaths with an arc) and squares (subpaths with none) of the first path of
+// an SVG (the mark; a lockup holds more paths after it): rings + 1000 * squares.
+pub fn site_marks(a: i64, n: i64) -> i64 {
+    let mut rings: i64 = 0;
+    let mut squares: i64 = 0;
+    let mut has: i64 = 0;
+    let mut inside: i64 = 0;
+    let mut i: i64 = 0;
+    while i < n {
+        let c: i64 = io_byte(a, i);
+        if inside == 0 && art_at(a, n, i, io_add8(io_new(20), 32, 100, 61, 34, 0, 0, 0, 0)) == 1 {
+            inside = 1;
+            i = i + 3;
+        } else {
+            if inside == 1 && c == 34 {
+                return rings + 1000 * squares;
+            }
+            if inside == 1 && c == 65 {
+                has = 1;
+            }
+            if inside == 1 && (c == 90 || c == 122) {
+                rings = rings + has;
+                squares = squares + 1 - has;
+                has = 0;
+            }
+        }
+        i = i + 1;
+    }
+    return rings + 1000 * squares;
+}
+
+// The brand SVGs of the out folder: each holds 25 ring marks and 1 square. Returns the count
+// of files that do not; slot 0 of cnt gets the count of files checked.
+fn site_brand(ofd: i64, cnt: i64) -> i64 {
+    let dfd: i64 = __mind_sys_openat(ofd, io_add8(io_add8(io_new(26), 98, 114, 97, 110, 100, 47, 112, 114), 50, 53, 0, 0, 0, 0, 0, 0), 720896, 0);
+    if dfd < 0 {
+        return 1;
+    }
+    let t: i64 = site_names(dfd);
+    __mind_sys_close(dfd);
+    let mut bad: i64 = 0;
+    let mut k: i64 = 1;
+    while k <= io_ld(t, 0) {
+        let name: i64 = io_ld(t, k);
+        if site_ends(name, io_add8(io_new(20), 46, 115, 118, 103, 0, 0, 0, 0)) == 1 {
+            let b: i64 = io_read(ofd, io_addz(io_addz(io_new(300), io_add8(io_add8(io_new(27), 98, 114, 97, 110, 100, 47, 112, 114), 50, 53, 47, 0, 0, 0, 0, 0)), name));
+            io_st(cnt, 0, io_ld(cnt, 0) + 1);
+            let m: i64 = site_marks(io_blob_addr(b), io_blob_len(b));
+            if b == 0 || m != 25 + 1000 {
+                bad = bad + 1;
+                print("  FAIL  brand file ");
+                io_out(name);
+                print(": ring marks ");
+                g07_dec(m % 1000);
+                print(", squares ");
+                g07_dec(m / 1000);
+                print("\n");
+            }
+        }
+        k = k + 1;
+    }
+    return bad;
+}
+
+// ---- the check and the writer ----
+
+// The folder descriptor of a path of the repository (relative or absolute); -1 when it
+// cannot be opened (a FAIL line printed).
+fn site_open(ctx: i64, path: i64) -> i64 {
+    let fd: i64 = io_open_dir(run_ctx_repo(ctx), path);
+    if fd < 0 {
+        print("  FAIL  cannot open the folder ");
+        io_line(path)
+    }
+    return fd;
+}
+
+// Print a PASS or FAIL line start for the count of faults f.
+fn site_say(f: i64) -> i64 {
+    if f == 0 {
+        print("  PASS  ");
+        return 1;
+    }
+    print("  FAIL  ");
+    return 0;
+}
+
+// `site <out dir> [<results dir>]`: 0 when every check passes, 1 when one fails, 2 when a
+// folder cannot be opened.
+pub fn site_run(ctx: i64, outp: i64, resp: i64) -> i64 {
+    let ofd: i64 = site_open(ctx, outp);
+    let rfd: i64 = site_open(ctx, resp);
+    if ofd < 0 || rfd < 0 {
+        return 2;
+    }
+    let bad: i64 = io_zalloc(8);
+    let text: i64 = site_pins_text(ofd, bad);
+    let pb: i64 = io_read(rfd, io_add8(io_add8(io_new(29), 115, 105, 116, 101, 95, 112, 105, 110), 115, 46, 116, 120, 116, 0, 0, 0));
+    let mut fails: i64 = 0;
+    let mut f: i64 = 1;
+    if text != 0 && pb != 0 {
+        f = io_first_diff(io_blob_addr(pb), io_blob_len(pb), text, io_len(text)) + 1;
+        if f > 0 {
+            print("  first difference at pin line ");
+            g07_dec(io_line_no(text, f - 1));
+            print("\n");
+        }
+    }
+    site_say(f);
+    print("the pins rebuilt from the page files (brand, data, PDFs) equal results/site_pins.txt byte for byte\n");
+    fails = fails + (f != 0);
+    site_say(io_ld(bad, 0) + (text == 0));
+    print("each hashed file name holds the first 8 hex digits of the SHA-256 of its file\n");
+    fails = fails + (io_ld(bad, 0) != 0 || text == 0);
+    return site_rest(ctx, ofd, rfd, fails);
+}
+
+// Numbers, banned words and brand marks, then the verdict of the run.
+fn site_rest(ctx: i64, ofd: i64, rfd: i64, f0: i64) -> i64 {
+    let mut fails: i64 = f0;
+    let page: i64 = io_read(ofd, io_add8(io_add8(io_add8(io_new(34), 114, 101, 115, 101, 97, 114, 99, 104), 47, 112, 114, 50, 53, 46, 104, 116), 109, 108, 0, 0, 0, 0, 0, 0));
+    let nb: i64 = io_read(rfd, io_add8(io_add8(io_new(27), 110, 117, 109, 98, 101, 114, 115, 46), 116, 120, 116, 0, 0, 0, 0, 0));
+    let cnt: i64 = io_zalloc(8);
+    let mut nf: i64 = 1;
+    if page != 0 && nb != 0 {
+        nf = site_numbers(nb, page, cnt);
+    }
+    site_say(nf);
+    print("each key of numbers.txt is a data-k of research/pr25.html with its value (");
+    g07_dec(io_ld(cnt, 0));
+    print(" keys)\n");
+    fails = fails + (nf != 0 || io_ld(cnt, 0) == 0);
+    let mut bw: i64 = 1;
+    if page != 0 {
+        bw = g15_banned_count(io_blob_addr(page), io_blob_len(page));
+    }
+    site_say(bw);
+    print("no banned word of the G15 list in research/pr25.html (");
+    g07_dec(bw);
+    print(" found)\n");
+    fails = fails + (bw != 0);
+    let bc: i64 = io_zalloc(8);
+    let bb: i64 = site_brand(ofd, bc);
+    site_say(bb + (io_ld(bc, 0) == 0));
+    print("each brand SVG holds 25 ring marks and 1 square (");
+    g07_dec(io_ld(bc, 0));
+    print(" files)\n");
+    fails = fails + (bb != 0 || io_ld(bc, 0) == 0);
+    print("TOTALS: faults=");
+    g07_dec(fails);
+    print("\n");
+    return (fails != 0);
+}
+
+// The value of the key k (a string) in the blob b of "key value" lines, or 0.
+fn site_value(b: i64, k: i64) -> i64 {
+    let a: i64 = io_blob_addr(b);
+    let n: i64 = io_blob_len(b);
+    let key: i64 = io_add8(io_addz(io_new(io_len(k) + 8), k), 32, 0, 0, 0, 0, 0, 0, 0);
+    let p: i64 = art_line_with(a, n, key);
+    if p < 0 {
+        return 0;
+    }
+    let e: i64 = art_eol(a, n, p);
+    return io_addn(io_new(e - p + 8), a + p + io_len(key), e - p - io_len(key));
+}
+
+// The numbers text: for each line "<data-k key> <result key>" of the map blob mb (keys in byte
+// order), the line "<data-k key> <value>" with the value of the result key in the results
+// blob rb; 0 (a FAIL line printed) when a result key is missing or the map is not in order.
+fn site_numbers_text(mb: i64, rb: i64) -> i64 {
+    let a: i64 = io_blob_addr(mb);
+    let n: i64 = io_blob_len(mb);
+    let text: i64 = io_new(8000);
+    let mut prev: i64 = io_new(8);
+    let mut i: i64 = 0;
+    while i < n {
+        let e: i64 = art_eol(a, n, i);
+        let mut sp: i64 = i;
+        while sp < e && io_byte(a, sp) != 32 {
+            sp = sp + 1;
+        }
+        let key: i64 = io_addn(io_new(sp - i + 8), a + i, sp - i);
+        let rk: i64 = io_addn(io_new(e - sp + 8), a + sp + 1, e - sp - 1);
+        let v: i64 = site_value(rb, rk);
+        if v == 0 || site_less(prev, key) == 0 {
+            print("  FAIL  NUMBERS_MAP.txt line: ");
+            io_line(key);
+            return 0;
+        }
+        io_add8(io_addz(io_add8(io_addz(text, key), 32, 0, 0, 0, 0, 0, 0, 0), v), 10, 0, 0, 0, 0, 0, 0, 0);
+        prev = key;
+        i = e + 1;
+    }
+    return text;
+}
+
+// `site-write <out dir> [<results dir>]`: write site_pins.txt and numbers.txt into the results
+// folder. 0 when both are written, 1 on a fault, 2 when a folder cannot be opened.
+pub fn site_write(ctx: i64, outp: i64, resp: i64) -> i64 {
+    let ofd: i64 = site_open(ctx, outp);
+    let rfd: i64 = site_open(ctx, resp);
+    if ofd < 0 || rfd < 0 {
+        return 2;
+    }
+    let bad: i64 = io_zalloc(8);
+    let text: i64 = site_pins_text(ofd, bad);
+    let mb: i64 = art_rd(ctx, io_add8(io_add8(io_add8(io_new(36), 103, 97, 116, 101, 47, 78, 85, 77), 66, 69, 82, 83, 95, 77, 65, 80), 46, 116, 120, 116, 0, 0, 0, 0));
+    let rb: i64 = io_read(rfd, io_add8(io_add8(io_new(27), 114, 101, 115, 117, 108, 116, 115, 46), 116, 120, 116, 0, 0, 0, 0, 0));
+    if text == 0 || io_ld(bad, 0) != 0 || mb == 0 || rb == 0 {
+        print("site-write: nothing written (a page file, the map or results.txt is missing or wrong)\n");
+        return 1;
+    }
+    let nt: i64 = site_numbers_text(mb, rb);
+    if nt == 0 {
+        return 1;
+    }
+    if io_write(rfd, io_add8(io_add8(io_new(29), 115, 105, 116, 101, 95, 112, 105, 110), 115, 46, 116, 120, 116, 0, 0, 0), text, io_len(text)) != 0 || io_write(rfd, io_add8(io_add8(io_new(27), 110, 117, 109, 98, 101, 114, 115, 46), 116, 120, 116, 0, 0, 0, 0, 0), nt, io_len(nt)) != 0 {
+        print("site-write: cannot write into the results folder\n");
+        return 1;
+    }
+    print("site-write: wrote site_pins.txt and numbers.txt\n");
+    return 0;
+}

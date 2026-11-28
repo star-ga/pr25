@@ -1,0 +1,11 @@
+compiler_sha g00.mindc_sha256
+helper_states g09.coupled_states
+helper_transitions g09.coupled_transitions
+parity_records g05.table00.records
+permit_active g07.census.active
+permit_consumed g07.census.consumed
+permit_none g07.census.none
+permit_ready g07.census.ready
+states g07.states
+transitions g07.transitions
+variants_graph g08.graph_found

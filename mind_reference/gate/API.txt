@@ -185,3 +185,13 @@ pub fn g15_g15_run(ctx: i64) -> i64
 #   results/results.txt and results/RESULTS_ARTIFACT_SHA256SUMS.txt (exit 0), else exit 1.
 # gate-run: the full run, then results/GATE_RUN.txt (exit as the full run; 1 also when the
 #   file cannot be written).
+
+## Page data checks (art.mind, g16.mind, site.mind)
+# art_export_run and art_artifact_run: 0 all lines pass, 1 a line failed. site_run and
+# site_write: 0 pass, 1 a fault, 2 a folder cannot be opened. art_spawn runs a program of the
+# exec table with files on the descriptors 0 to 7 (the packer needs 3 to 7).
+pub fn art_export_run(ctx: i64) -> i64
+pub fn art_artifact_run(ctx: i64) -> i64
+pub fn g16_g16_run(ctx: i64) -> i64
+pub fn site_run(ctx: i64, outp: i64, resp: i64) -> i64
+pub fn site_write(ctx: i64, outp: i64, resp: i64) -> i64
