@@ -226,6 +226,11 @@ fn vs_graph(tabs: i64, b0: i64, rt: i64, ot: i64, rec: i64, cnt: i64) -> i64 {
     while k <= 15 {
         let v: i64 = vr_judge(io_ld(tabs, k), io_ld(tabs, 0), b0, rt, ot);
         vr_print(k, v, rt);
+        if vr_d(v) == 0 {
+            print("K ");
+            vs_dec(k);
+            print(" is an equivalent variant: 0 records differ from table 0\n");
+        }
         io_st(cnt, 0, io_ld(cnt, 0) + vr_a(v));
         io_st(cnt, 1, io_ld(cnt, 1) + vs_compare(k, v, rt, rec));
         if io_ld(cnt, 7) != 0 {

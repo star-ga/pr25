@@ -409,7 +409,7 @@ c299531e284a94954ce2885a4b172afe1a230285e2eae3d4559c91f3ffb10bc9  ./mind_referen
 6b88ee4f32ffb6d5f3996843477eaab232c54b3aa42ba88f04a85ea8ca67cf82  ./mind_reference/gate/fixtures/judge/table_xbyte.patch
 553a78c5859518f073b66a312781d8a3e47a381b1828daef107e3a83daa91928  ./mind_reference/gate/fixtures/judge/unreach_normal.patch
 0717edb284a4b466e422667053a77e031fbb4714ad889a575b40d5b5ee74d1d1  ./mind_reference/judge/Mind.toml
-632ccd67cc7dd111dd1ef2352f4e48eaa496c07034f67b42456a4da0567f2923  ./mind_reference/judge/README.md
+254fca6f5e97807157a9fab68bced767d16616d8dc6e237ef376860f8a68d2f2  ./mind_reference/judge/README.md
 ce79b9a006e5a17948dc9a74cdd65dd3db90a40b86017428bcfef2b3f2e6d640  ./mind_reference/judge/rules/FORMAT.txt
 1ee44f035e67c60c70abe85286229a13d14430513c1103e21b97ffba4edb22e2  ./mind_reference/judge/rules/part_a.tbl
 8b9b8899745b453616ae0c0ad85611a81c3bdcfc153df3437e461c70a142b9ad  ./mind_reference/judge/src/bfs.mind
@@ -772,6 +772,6 @@ cfb3fe84825deca113e46d6734bf1bd1f24192fb1e8eea26f132c2c39573b01e  ./mind_referen
 968db25543900a308f5913b3286af2da30ed6965e46c20a665abcc34a3961e81  ./mind_reference/judge/src/product.mind
 8a26583e1a7b0efb6b19182742a09438312678a845faa36abdfc7ea62dd861e2  ./mind_reference/judge/src/ptest.mind
 aed86a929b6eacbc7491655e5336fbfc942c3915925ac461fe90effd11f467da  ./mind_reference/judge/src/variants.mind
-34dc13a5a5b2bbc934ac16b3d0cc484c73719c32eb6410310a30ad9658c94218  ./mind_reference/judge/src/vset.mind
+7e98f8757b8a505a407f12551a442798ef5ff8b051da02625aa51eeb4311cd63  ./mind_reference/judge/src/vset.mind
 cd1a58e25da9bec4a481e2ef6568b7c6d1d68af71f50ca0ba2d00364a4f3ad33  ./mind_reference/gate/src/g08.mind
 172cc061ec1226a79c535613abe548b765ae834389afe75fc1f91be542a61e83  ./mind_reference/gate/src/g09.mind

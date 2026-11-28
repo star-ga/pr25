@@ -127,7 +127,9 @@ counts of the search when it was found and the trace length. `S`: the size of th
 graph and the violations of the scan of every record. `B`: the observer hits and the
 first one. `D`: the records that differ from table 0, over all encodings, over the states
 visited in table 0 and over the states visited in table K (a count of 0 is an equivalent
-variant). `found`: `AB`, `A`, `B`, `D` (a table difference only) or `none`.
+variant: for the graph variants 1 to 15 the line `K <k> is an equivalent variant` follows,
+and the variant counts as not found). `found`: `AB`, `A`, `B`, `D` (a table difference
+only) or `none`.
 
 Variants 1 to 15 (the graph variants of v0.4) are compared with the record
 `../expected/v04_record.txt`: the status `COUNTEREXAMPLE`, the property name and the trace
