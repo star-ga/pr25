@@ -889,3 +889,4 @@ dacf36547c7774a0a170806363b5d412991fbc0d6260b2c00b1d3a80a816c23f  ./mind_referen
 5d2f2f9264d51a1ad2ce6fe30373ff350cf52d03119521b099f78273aabeaf6e  ./mind_reference/evidence/gate/sums.mic3
 44849b9b5740ed4073983da4b87d12b0d9ae313f49bf48914793085b395855a2  ./docs/PR25_Verification_Note_v0.5.md
 a53f93408ed0a5292cb1777394633b20fbc14f05046314b1b84e9ff1630dad8a  ./docs/PR25_Verification_Note_v0.5.pdf
+39fca250b33c02e718e4659b6092c5196c0f2a1c8118abed8562f56efdc19ff3  ./.github/workflows/verify.yml
