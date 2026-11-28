@@ -366,7 +366,7 @@ adaf8658048dd3409475e196ab60b4a69b0b372d3de39b63c8202bd7a26e1b3a  ./mind_referen
 5fa71ff2900cc1a37f08ee9f1cdf4e0a78f1fc28739b0c0a57ff296eeab61215  ./mind_reference/spec/src/modes.mind
 2316acc17b69b4d7c2385bfa4c15bee94b1595749079e3e4e6766de7347524ea  ./mind_reference/spec/src/rules.mind
 954361a823a3a3f833ea6dc5633f44025a2df9379787d707156d75fe038deffa  ./mind_reference/spec/src/step.mind
-21858dafedd2ef758caf1bcc8199189c2f0916b380c9019b4baefc514939aec1  ./mind_reference/gate/src/g05.mind
+7b52fd97a9e3340c386e7c5ac43f02473bcaa46d6bb942f7ad5a8768052680d1  ./mind_reference/gate/src/g05.mind
 3a4119676b2bf60bc79d4b36898a54cba5a69cb003e66844228e148d5f6b988e  ./mind_reference/gate/fixtures/spec/one_row/base.tbl
 88de458ca6dc65a909223c38d244a1412639549f663809c313d5d5d7f9bf7900  ./mind_reference/gate/fixtures/spec/one_row/v01.tbl
 1a4d647946e54340ab486b706ad30a4b881fa33fa6ebc5693cf723e3efcae9ea  ./mind_reference/spec/README.md

@@ -2,7 +2,8 @@
 // files of mind_reference/spec/rules. Native backend, i64 only. Gate form of ../API.txt.
 // G5: model `table 0` and spec `table mind_reference/spec/rules 0` give the same 221,184
 // records, and their SHA-256 is W0(c); part B of INTERFACE.md equals the rules files.
-// G6: model `table K` and spec `table mind_reference/spec/rules K` for K = 1 to 23.
+// G6: model `table K` and spec `table mind_reference/spec/rules K` for K = 1 to 23, and the
+// count of compared tables equals the count of the files v01.tbl to v99.tbl of the rules folder.
 // The model runs in its project folder; the spec runs in the context root, so the rules
 // folder is the one of the root. The first differing record is printed as
 // "s e <model value> <spec value> <row id>"; the row id comes from spec mode `why`.
@@ -540,17 +541,58 @@ pub fn g05_g05_run(ctx: i64) -> i64 {
     return ok * g05_control(ctx, 5, 0);
 }
 
-// G6: tables 1 to 23 of the model and the spec, and the control on table 1.
+// Count of the files v01.tbl to v99.tbl in the rules folder of the root.
+fn g05_nvar(ctx: i64) -> i64 {
+    let rfd: i64 = io_open_dir(run_ctx_root(ctx), g05_rules());
+    if rfd < 0 {
+        return 0;
+    }
+    let mut n: i64 = 0;
+    let mut i: i64 = 2;
+    while i <= 100 {
+        if __mind_sys_newfstatat(rfd, g05_rname(i), io_zalloc(256), 0) == 0 {
+            n = n + 1;
+        }
+        i = i + 1;
+    }
+    __mind_sys_close(rfd);
+    return n;
+}
+
+// G6: 1 when the count of compared tables equals the count of variant files.
+fn g05_count(ctx: i64, done: i64) -> i64 {
+    let n: i64 = g05_nvar(ctx);
+    let mut ok: i64 = 0;
+    if done == n {
+        ok = 1;
+    }
+    if ok == 1 {
+        print("  PASS  ");
+    } else {
+        print("  FAIL  ");
+    }
+    print("G6 compared ");
+    g05_dec(done);
+    print(" tables; mind_reference/spec/rules has ");
+    g05_dec(n);
+    print(" variant files\n");
+    return ok;
+}
+
+// G6: tables 1 to 23 of the model and the spec, their count, and the control on table 1.
 pub fn g05_g06_run(ctx: i64) -> i64 {
     let j: i64 = g05_job(ctx, 6, 0);
     if j == 0 {
         return 0;
     }
     let mut ok: i64 = 1;
+    let mut done: i64 = 0;
     let mut k: i64 = 1;
     while k <= 23 {
         ok = ok * g05_say(g05_compare(ctx, j, k), k);
+        done = done + 1;
         k = k + 1;
     }
+    ok = ok * g05_count(ctx, done);
     return ok * g05_control(ctx, 6, 1);
 }
