@@ -740,7 +740,7 @@ a9605a338fed2b62c0f89e2cc3acf952713b8727b90b2a3f9f457ffc2616df24  ./mind_referen
 d2eaa296421f59c8026d6d456499aa0942cd8151ca8dbe414eb5edd7b11825c3  ./mind_reference/gate/fixtures/results/wrong_number/results/results.txt
 ab70eb19b3bf01d2b63a3e2c6ced6038ebd2487599292e4e970e0eda5d67b474  ./mind_reference/gate/src/g15.mind
 2249b812391f64c1e088754686f3d2a2d72190acef9a3e7ffd47a87af2328317  ./mind_reference/gate/src/res.mind
-5d6db85cd6593da978f8f6ab44da19dcef1e2e0ce44d6d6003e3000b65834022  ./mind_reference/gate/src/res_run.mind
+c6fff08c2597c640eab6c93ed3760557ed6070775c2a86e214f53841780a491e  ./mind_reference/gate/src/res_run.mind
 70a7e6aea5a395518b82da77c473d655db4c84e96371aa2b13636815106b73b6  ./mind_reference/evidence/gate/g15.mic3
 92e9a859a383373f79ca334a288d8b91343708a24d803d51bb8cbb4ed5bd8547  ./mind_reference/evidence/gate/res.mic3
 ff80ff4abb428a35217ecfea85544f3a90fa4855ae1a80e1af1c1b434a01641b  ./mind_reference/evidence/gate/res_run.mic3

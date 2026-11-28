@@ -358,6 +358,56 @@ fn res_r_typed(v: i64) -> i64 {
     return s;
 }
 
+// "results/site_pins.txt" (pins 1) or "results/numbers.txt" (pins 0).
+fn res_r_site_path(pins: i64) -> i64 {
+    let s: i64 = io_add8(io_new(48), 114, 101, 115, 117, 108, 116, 115, 47);
+    if pins == 1 {
+        io_add8(s, 115, 105, 116, 101, 95, 112, 105, 110);
+        return io_add8(s, 115, 46, 116, 120, 116, 0, 0, 0);
+    }
+    io_add8(s, 110, 117, 109, 98, 101, 114, 115, 46);
+    return io_add8(s, 116, 120, 116, 0, 0, 0, 0, 0);
+}
+// The page lines of results/site_pins.txt (pins 1: "<hex>  <path>") and results/numbers.txt
+// (pins 0: "<key> <value>") as --evidence-attr arguments from slot k of av: the attributes
+// ga.star.pr25.pins.<path>=s<hex> and ga.star.pr25.numbers.<key>=<typed value>. A missing
+// file (b is 0) adds none. Returns the next slot.
+fn res_r_site(av: i64, k: i64, b: i64, pins: i64) -> i64 {
+    if b == 0 {
+        return k;
+    }
+    let a: i64 = io_blob_addr(b);
+    let n: i64 = io_blob_len(b);
+    let mut s: i64 = k;
+    let mut i: i64 = 0;
+    while i < n {
+        let mut e: i64 = i;
+        while e < n && io_byte(a, e) != 10 {
+            e = e + 1;
+        }
+        let mut sp: i64 = i;
+        while sp < e && io_byte(a, sp) != 32 {
+            sp = sp + 1;
+        }
+        let at: i64 = io_new(e - i + 96);
+        let mut v: i64 = 0;
+        if pins == 1 {
+            io_addz(at, io_add8(io_add8(io_add8(io_new(34), 103, 97, 46, 115, 116, 97, 114, 46), 112, 114, 50, 53, 46, 112, 105, 110), 115, 46, 0, 0, 0, 0, 0, 0));
+            io_addn(at, a + sp + 2, e - sp - 2);
+            v = io_addn(io_add8(io_new(80), 115, 0, 0, 0, 0, 0, 0, 0), a + i, sp - i);
+        } else {
+            io_addz(at, io_add8(io_add8(io_add8(io_new(37), 103, 97, 46, 115, 116, 97, 114, 46), 112, 114, 50, 53, 46, 110, 117, 109), 98, 101, 114, 115, 46, 0, 0, 0));
+            io_addn(at, a + i, sp - i);
+            v = res_r_typed(io_addn(io_new(e - sp + 1), a + sp + 1, e - sp - 1));
+        }
+        io_st(av, s, io_add8(io_add8(io_new(31), 45, 45, 101, 118, 105, 100, 101, 110), 99, 101, 45, 97, 116, 116, 114, 0));
+        io_st(av, s + 1, io_addz(io_add8(at, 61, 0, 0, 0, 0, 0, 0, 0), v));
+        s = s + 2;
+        i = e + 1;
+    }
+    return s;
+}
+
 // The arguments of one emit (run in target/): mindc, the model source of the root,
 // --emit-evidence <out>, then one --evidence-attr ga.star.pr25.results.<key>=<typed value>
 // per line of the n bytes at a. Slot 2 * c + 4 ends the table (c the line count).
@@ -368,7 +418,16 @@ fn res_r_argv(ctx: i64, w: i64, a: i64, n: i64, out: i64) -> i64 {
         io_add8(src, 46, 46, 47, 0, 0, 0, 0, 0)
     }
     io_addz(io_addz(src, rn), io_ld(w, 17));
-    let av: i64 = io_zalloc(8 * (2 * io_line_no(a, n) + 8));
+    let pb: i64 = io_read(run_ctx_root(ctx), res_r_site_path(1));
+    let nb: i64 = io_read(run_ctx_root(ctx), res_r_site_path(0));
+    let mut extra: i64 = 0;
+    if pb != 0 {
+        extra = extra + io_line_no(io_blob_addr(pb), io_blob_len(pb));
+    }
+    if nb != 0 {
+        extra = extra + io_line_no(io_blob_addr(nb), io_blob_len(nb));
+    }
+    let av: i64 = io_zalloc(8 * (2 * (io_line_no(a, n) + extra) + 8));
     io_st(av, 0, run_ctx_mindc(ctx));
     io_st(av, 1, src);
     io_st(av, 2, io_ld(w, 14));
@@ -391,6 +450,8 @@ fn res_r_argv(ctx: i64, w: i64, a: i64, n: i64, out: i64) -> i64 {
         k = k + 2;
         i = e + 1;
     }
+    k = res_r_site(av, k, pb, 1);
+    k = res_r_site(av, k, nb, 0);
     return av;
 }
 
