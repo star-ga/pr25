@@ -15,9 +15,12 @@ gate g11.mind nondeterministic
 gate g12.mind nondeterministic
 gate g13.mind nondeterministic
 gate g14.mind nondeterministic
+gate g15.mind nondeterministic
 gate io.mind nondeterministic
 gate lint.mind deterministic
 gate main.mind nondeterministic
+gate res.mind nondeterministic
+gate res_run.mind nondeterministic
 gate run.mind nondeterministic
 gate sel_form.mind nondeterministic
 gate selftest.mind nondeterministic

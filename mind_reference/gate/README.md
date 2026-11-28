@@ -36,6 +36,9 @@ running file, and it exits 2 otherwise.
 | `pr25gate <mindc> exec-table [<dir>]` | prints the exec table: the mindc path, then one ELF path per project |
 | `pr25gate <mindc> unit` | fixed-vector tests of `io.mind` and `run.mind` |
 | `pr25gate <mindc> selftest` | G0, then each line of `FIXTURES.txt`; see "Selftest" |
+| `pr25gate <mindc> unit-res` | fixed-vector tests of the result key store (`src/res.mind`): keys stored, malformed keys and values refused, a key stored twice refused, the text of the store in byte order, the UTC form |
+| `pr25gate <mindc> results-write` | G0, then every gate of the gate table but G15; only when all of them pass, it writes `results/results.txt` and `results/RESULTS_ARTIFACT_SHA256SUMS.txt` (see "Results"). The folder `results/` must exist |
+| `pr25gate <mindc> gate-run` | the same run as `pr25gate <mindc>`, then it writes `results/GATE_RUN.txt` (see "Results") |
 | `pr25gate <mindc> evidence-write [<dir>]` | G0, the list `EVIDENCE_FILES.txt`, every emit and verify of G14; only when all pass, it writes the evidence files `../evidence/<project>/<stem>.mic3` and `../evidence/TRACE_HASHES.txt` again (exit 0 written, 1 a check failed and nothing was written, 2 the context cannot be opened). Every project must be built first (G1 builds them) |
 
 Each gate prints a title, its own `  PASS  ...` and `  FAIL  ...` lines, and one line
@@ -58,10 +61,12 @@ a bad start folder or a folder that cannot be opened.
 | G11 | the malformed-input boundary: descriptor records of `pr25boundary` and `pr25boracle` (row d of `../expected/w0_digests.txt`), the list cases of both programs, the model range refusal (`src/g11.mind`) |
 | G12 | no shared function body, file or symlink across model, spec, judge, boundary and boundary_oracle; the io copies; first the lint core pairs of `fixtures/lint/PAIRS.txt` (`src/g12.mind`, `src/lint.mind`, `src/tok.mind`) |
 | G13 | the source chain AS_RECEIVED, v0.4 reference, port snapshot, v04port = model; first the red pairs of `fixtures/tokendiff/PAIRS.txt` (`src/g13.mind`, `src/tokendiff.mind`, `src/tok.mind`) |
+| G15 | first the controls of `fixtures/results/PAIRS.txt`; then the results and the public text: the store of this run equals `results/results.txt`; each marker `<!--r:<key>-->` in `README.md`, `mind_reference/README.md` and `docs/PR25_Verification_Note_v0.5.md` stands right before a number (digits, with commas between digits) equal to the value of the key; no word of the banned list in a `.md` file; the compiler and oracle sentences in `README.md` and the Note; the MAP sentence in each `.md` file that names MAP; the results artifact (`src/g15.mind`, `src/res.mind`, `src/res_run.mind`) |
 | G14 | per-source-file evidence: for each file of `EVIDENCE_FILES.txt` a second emit gives the same bytes as the committed `.mic3` file, `mindc verify` gives the result of its class, and the trace hashes equal `../evidence/TRACE_HASHES.txt` (`src/g14.mind`) |
 
 The gate table (`main_gate_ids` in `src/main.mind`) runs G1 G2 G3 G4 G5 G6 G7 G11 G12
-G13 G14 in this order.
+G13 G14 G15 in this order. G15 runs last: it compares the keys that the gates before it
+stored in this run.
 
 After the gates, a run on the repository (not on a tree) prints one receipt line: the five
 lines of model mode `selfcheck`, the record count and the SHA-256 of model mode `table 0`,
@@ -91,6 +96,9 @@ src/g11.mind       gate G11
 src/g12.mind       gate G12 (with src/lint.mind and src/tok.mind)
 src/g13.mind       gate G13 (with src/tokendiff.mind and src/tok.mind)
 src/g14.mind       gate G14 and mode evidence-write
+src/g15.mind       gate G15: results, markers, banned list, required sentences, controls
+src/res.mind       result key store, mode unit-res, results/results.txt
+src/res_run.mind   results artifact and results/GATE_RUN.txt
 src/main.mind      modes, the gate table, totals, unit tests
 src/selftest.mind  mode selftest over the pinned fixture list
 src/sel_form.mind  the line form of FIXTURES.txt and the text search of the selftest
@@ -99,8 +107,8 @@ PROJECTS.txt       the projects of the repository
 FIXTURES.txt       the pinned fixture list of the selftest
 EVIDENCE_FILES.txt the source files of G14 and their class
 fixtures/<area>/   committed fixtures: runner, model, lint, tokendiff, spec, judge,
-                   boundary, evidence (FIXTURES.txt names each entry with a comment
-                   for each group)
+                   boundary, evidence, results (FIXTURES.txt names each entry with a
+                   comment for each group)
 ```
 
 Logs and copies go to `target/` of this folder (`g<gate>_<project index>_<what>`).
@@ -174,3 +182,53 @@ count for a gate.
   `mindc check` on it and the check refuses a file with another layout.
 - G3 and G4 compare runs and builds on one machine; they say nothing about another
   machine or another compiler.
+
+## Results
+
+Each gate stores every number that it prints under a result key `g<NN>.<name>` (NN the
+gate number in two digits, for example `g05.table00.sha256`). A key is 1 to 96 bytes of
+`a-z`, `0-9`, `_`, `.` and `-`; a value is a decimal integer, 64 lower-case hex digits, or
+one word (no space and no line feed). A key is stored once per run. G7 stores no key yet.
+
+`results/results.txt` holds the keys of one run of the gates G1 to G14 and the lines of
+`../evidence/TRACE_HASHES.txt`: one `key value` line per key, keys in byte order, a final
+line feed. Mode `results-write` writes it; G15 compares the keys of each run with it byte
+for byte and names the first key that differs (the keys of the run are in
+`target/g15_results.txt`). A change of a source file changes some keys (for example the
+ELF SHA-256 of G4 and the trace hashes), so the file is written again after it.
+
+The results artifact `target/pr25_results.mic3` is `../model/src/model.mind` compiled by
+mindc with `--emit-evidence` and one `--evidence-attr ga.star.pr25.results.<key>=<value>`
+per line of `results/results.txt`, in the records format version 1 of
+`../model/artifact/README.md` (`i` and the decimal of an integer, `s` and the text of a
+hex digest or a word). G15 builds it twice, compares the two files byte by byte, runs
+`mindc verify --require-deterministic` on it, and compares its SHA-256 line with
+`results/RESULTS_ARTIFACT_SHA256SUMS.txt`. The artifact is not committed. The trace hash
+covers the IR body only. The MAP records of an unsigned artifact are pinned by the
+SHA-256 of the file. The artifact is not signed. One call of mindc 0.10.4 accepted
+20,000 attributes (measured); the results file has a few hundred lines.
+
+`results/GATE_RUN.txt` is the record of one full run (mode `gate-run`): `utc` (the time of
+the run), `mindc_sha256`, `sha256sums_sha256` (the SHA-256 of `SHA256SUMS.txt` when the run
+ended, before the file was written), one `PASS G<n>` or `FAIL G<n>` line per gate, the
+TOTALS line, and one line `receipt <old file> <check> <value>` per row of the table of the
+older scripts and records that the native projects replace. The value is the result key
+that the check measured in this run (for example the SHA-256 of model table 0 for
+`mind_reference/verify/independent_reference.py`), `pass`, `fail`, `equal` or `differs`
+(a byte compare), the digest of the W0(h) receipt line, or `unverified` when no gate of
+this run measures it. `../GATE_LOG.md` stays the dated record of v0.4.
+
+### Fixtures of G15
+
+`fixtures/results/PAIRS.txt` lists the control folders of G15, one line
+`<folder> <kind> <detail>`. Each folder is laid out like a root (`README.md`,
+`mind_reference/README.md`, `docs/PR25_Verification_Note_v0.5.md`,
+`results/results.txt`). G15 runs its text checks on each folder in every run: `good` gives
+no finding; `wrong_number` a marker whose number is not the value of its key;
+`marker_no_key` a marker whose key is not in the results file; `banned_word` and
+`independent_spec` a word of the banned list; `no_bound_sentence` a README without the
+compiler sentence; `map_no_bound` a file that names MAP without the MAP sentence. For
+`changed_number` G15 compares its `results/results.txt` with the one of `good` and must name
+the key with the changed number. In these folders each `@bound@` stands for the compiler
+sentence, so no committed fixture holds a word of that sentence that the banned list
+names.

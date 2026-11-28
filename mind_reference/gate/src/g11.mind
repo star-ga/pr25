@@ -15,6 +15,7 @@
 // g11_list_o.txt, g11_range.txt.
 import io;
 import run;
+import res;
 
 fn g11_dec(v: i64) -> i64 {
     return io_out(io_adddec(io_new(24), v));
@@ -155,6 +156,9 @@ fn g11_part1(ctx: i64, pb: i64, po: i64) -> i64 {
     if rb == 0 && ro == 0 && d == 0 && hs == 1 {
         print("  PASS  part 1: pr25boundary and pr25boracle exit 0 and print the same ");
         g11_dec(g11_lines(ctx, lb));
+        // "g11.part1.records", "g11.part1.sha256"
+        res_ki(ctx, res_key(11, io_add8(io_new(40), 112, 97, 114, 116, 49, 0, 0, 0), io_add8(io_new(40), 114, 101, 99, 111, 114, 100, 115, 0)), g11_lines(ctx, lb));
+        res_kh(ctx, res_key(11, io_add8(io_new(40), 112, 97, 114, 116, 49, 0, 0, 0), io_add8(io_new(40), 115, 104, 97, 50, 53, 54, 0, 0)), h);
         print(" descriptor records, SHA-256 ");
         io_out(h);
         print(" = row d of mind_reference/expected/w0_digests.txt\n");
@@ -411,6 +415,11 @@ fn g11_case_list(ctx: i64, pb: i64, po: i64, home: i64, sub: i64) -> i64 {
     g11_dec(io_ld(job, 7));
     print(" with a result other than the expected L line of both programs, ");
     g11_dec(io_ld(job, 8));
+    // "g11.<project>.<folder>.cases", ".cases_other", ".cases_out_of_form"
+    let m2: i64 = io_addz(io_add8(io_addz(io_new(64), run_proj_dir(home)), 47, 0, 0, 0, 0, 0, 0, 0), sub);
+    res_ki(ctx, res_key(11, m2, io_add8(io_new(40), 99, 97, 115, 101, 115, 0, 0, 0)), io_ld(job, 6));
+    res_ki(ctx, res_key(11, m2, io_add8(io_add8(io_new(40), 99, 97, 115, 101, 115, 95, 111, 116), 104, 101, 114, 0, 0, 0, 0, 0)), io_ld(job, 7));
+    res_ki(ctx, res_key(11, m2, io_add8(io_add8(io_add8(io_new(40), 99, 97, 115, 101, 115, 95, 111, 117), 116, 95, 111, 102, 95, 102, 111, 114), 109, 0, 0, 0, 0, 0, 0, 0)), io_ld(job, 8));
     print(" lines out of the case form\n");
     return r;
 }
@@ -520,6 +529,15 @@ fn g11_part3(ctx: i64, pm: i64) -> i64 {
     g11_dec(io_ld(t, 5));
     print(" ");
     g11_dec(io_ld(t, 6));
+    // "g11.range.<count>": exit, F, W, M, T and other lines, calls out of range, refused
+    res_ki(ctx, res_key(11, io_add8(io_new(40), 114, 97, 110, 103, 101, 0, 0, 0), io_add8(io_new(40), 114, 99, 0, 0, 0, 0, 0, 0)), rc);
+    res_ki(ctx, res_key(11, io_add8(io_new(40), 114, 97, 110, 103, 101, 0, 0, 0), io_add8(io_new(40), 102, 95, 108, 105, 110, 101, 115, 0)), io_ld(t, 0));
+    res_ki(ctx, res_key(11, io_add8(io_new(40), 114, 97, 110, 103, 101, 0, 0, 0), io_add8(io_new(40), 119, 95, 108, 105, 110, 101, 115, 0)), io_ld(t, 1));
+    res_ki(ctx, res_key(11, io_add8(io_new(40), 114, 97, 110, 103, 101, 0, 0, 0), io_add8(io_new(40), 109, 95, 108, 105, 110, 101, 115, 0)), io_ld(t, 2));
+    res_ki(ctx, res_key(11, io_add8(io_new(40), 114, 97, 110, 103, 101, 0, 0, 0), io_add8(io_new(40), 116, 95, 108, 105, 110, 101, 115, 0)), io_ld(t, 3));
+    res_ki(ctx, res_key(11, io_add8(io_new(40), 114, 97, 110, 103, 101, 0, 0, 0), io_add8(io_add8(io_new(40), 111, 116, 104, 101, 114, 95, 108, 105), 110, 101, 115, 0, 0, 0, 0, 0)), io_ld(t, 4));
+    res_ki(ctx, res_key(11, io_add8(io_new(40), 114, 97, 110, 103, 101, 0, 0, 0), io_add8(io_add8(io_new(40), 99, 97, 108, 108, 115, 95, 111, 117), 116, 0, 0, 0, 0, 0, 0, 0)), io_ld(t, 5));
+    res_ki(ctx, res_key(11, io_add8(io_new(40), 114, 97, 110, 103, 101, 0, 0, 0), io_add8(io_add8(io_new(40), 99, 97, 108, 108, 115, 95, 114, 101), 102, 117, 115, 101, 100, 0, 0, 0)), io_ld(t, 6));
     print(" (calls out of range, calls refused)\n");
     return ok;
 }

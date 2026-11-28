@@ -14,6 +14,7 @@
 // Logs go to the output folder as g<gate>_<project index>_<what>.
 import io;
 import run;
+import res;
 
 fn g05_w(c0: i64, c1: i64, c2: i64, c3: i64, c4: i64, c5: i64, c6: i64, c7: i64) -> i64 {
     return io_add8(io_new(96), c0, c1, c2, c3, c4, c5, c6, c7);
@@ -301,6 +302,28 @@ fn g05_say(r: i64, k: i64) -> i64 {
     return 0;
 }
 
+// Store "g0<g>.table<kk>.records 221184" when table k gave the same records; returns r.
+fn g05_res_table(ctx: i64, g: i64, r: i64, k: i64) -> i64 {
+    if io_ld(r, 0) == 0 {
+        let t: i64 = io_add8(io_add8(io_new(40), 116, 97, 98, 108, 101, 0, 0, 0), 48 + k / 10, 48 + k % 10, 0, 0, 0, 0, 0, 0);
+        res_ki(ctx, res_key(g, t, io_add8(io_new(40), 114, 101, 99, 111, 114, 100, 115, 0)), 221184)
+    }
+    return r;
+}
+
+// A copy of s with ',' for each space (a result word).
+fn g05_res_word(s: i64) -> i64 {
+    let w: i64 = io_addz(io_new(io_len(s) + 1), s);
+    let mut i: i64 = 0;
+    while i < io_len(w) {
+        if io_byte(w, i) == 32 {
+            __mind_store_i8(w + i, 44)
+        }
+        i = i + 1;
+    }
+    return w;
+}
+
 // G5: the SHA-256 of the model table 0 output is W0(c).
 fn g05_digest(ctx: i64, j: i64) -> i64 {
     let h: i64 = io_new(64);
@@ -315,6 +338,8 @@ fn g05_digest(ctx: i64, j: i64) -> i64 {
         print("  FAIL  sha256 of model table 0 ");
     }
     io_out(h);
+    // "g05.table00.sha256"
+    res_kh(ctx, res_key(5, io_add8(io_new(40), 116, 97, 98, 108, 101, 48, 48, 0), io_add8(io_new(40), 115, 104, 97, 50, 53, 54, 0, 0)), h);
     if ok == 1 {
         print(" equals W0(c)\n");
         return 1;
@@ -345,6 +370,11 @@ fn g05_control(ctx: i64, g: i64, k: i64) -> i64 {
     }
     print("negative control, rules folder mind_reference/gate/fixtures/spec/one_row, table ");
     g05_dec(k);
+    // "g0<g>.control.table", "g0<g>.control.record" (the record with ',' for each space)
+    res_ki(ctx, res_key(g, io_add8(io_new(40), 99, 111, 110, 116, 114, 111, 108, 0), io_add8(io_new(40), 116, 97, 98, 108, 101, 0, 0, 0)), k);
+    if io_ld(r, 0) == 1 {
+        res_kw(ctx, res_key(g, io_add8(io_new(40), 99, 111, 110, 116, 114, 111, 108, 0), io_add8(io_new(40), 114, 101, 99, 111, 114, 100, 0, 0)), g05_res_word(g05_rec(r)))
+    }
     if io_ld(r, 0) == 1 {
         print(": first differing record (s e model spec row) ");
         io_out(g05_rec(r))
@@ -495,6 +525,8 @@ fn g05_partb(ctx: i64) -> i64 {
     }
     if bad == 0 {
         print("  PASS  INTERFACE.md part B: 25 blocks equal the 25 files of mind_reference/spec/rules\n");
+        // "g05.partb.blocks"
+        res_ki(ctx, res_key(5, io_add8(io_new(40), 112, 97, 114, 116, 98, 0, 0, 0), io_add8(io_new(40), 98, 108, 111, 99, 107, 115, 0, 0)), 25);
         return 1;
     }
     return 0;
@@ -520,6 +552,8 @@ fn g05_partb_control(ctx: i64) -> i64 {
     }
     print("negative control, base.tbl of mind_reference/gate/fixtures/spec/one_row against its part B block: first difference at line ");
     g05_dec(d);
+    // "g05.control.partb_line"
+    res_ki(ctx, res_key(5, io_add8(io_new(40), 99, 111, 110, 116, 114, 111, 108, 0), io_add8(io_add8(io_new(40), 112, 97, 114, 116, 98, 95, 108, 105), 110, 101, 0, 0, 0, 0, 0, 0)), d);
     if ok == 1 {
         print(" (expected)\n");
         return 1;
@@ -536,7 +570,7 @@ pub fn g05_g05_run(ctx: i64) -> i64 {
     if j == 0 {
         return 0;
     }
-    ok = ok * g05_say(g05_compare(ctx, j, 0), 0);
+    ok = ok * g05_say(g05_res_table(ctx, 5, g05_compare(ctx, j, 0), 0), 0);
     ok = ok * g05_digest(ctx, j);
     return ok * g05_control(ctx, 5, 0);
 }
@@ -575,6 +609,9 @@ fn g05_count(ctx: i64, done: i64) -> i64 {
     g05_dec(done);
     print(" tables; mind_reference/spec/rules has ");
     g05_dec(n);
+    // "g06.tables", "g06.variant_files"
+    res_ki(ctx, res_key(6, 0, io_add8(io_new(40), 116, 97, 98, 108, 101, 115, 0, 0)), done);
+    res_ki(ctx, res_key(6, 0, io_add8(io_add8(io_new(40), 118, 97, 114, 105, 97, 110, 116, 95), 102, 105, 108, 101, 115, 0, 0, 0)), n);
     print(" variant files\n");
     return ok;
 }
@@ -589,7 +626,7 @@ pub fn g05_g06_run(ctx: i64) -> i64 {
     let mut done: i64 = 0;
     let mut k: i64 = 1;
     while k <= 23 {
-        ok = ok * g05_say(g05_compare(ctx, j, k), k);
+        ok = ok * g05_say(g05_res_table(ctx, 6, g05_compare(ctx, j, k), k), k);
         done = done + 1;
         k = k + 1;
     }

@@ -21,6 +21,7 @@ import io;
 import run;
 import tok;
 import tokendiff;
+import res;
 
 fn g13_w(c0: i64, c1: i64, c2: i64, c3: i64, c4: i64, c5: i64, c6: i64, c7: i64) -> i64 {
     return io_add8(io_new(48), c0, c1, c2, c3, c4, c5, c6, c7);
@@ -64,6 +65,22 @@ fn g13_diff(ctx: i64, ra: i64, rb: i64, rl: i64) -> i64 {
 }
 
 // Print a text handle of tokendiff (slot 0 bytes, slot 1 length) on one line, line feeds as |.
+// A copy of t with ',' for each space and '|' for each line feed (a result word).
+fn g13_res_word(t: i64) -> i64 {
+    let w: i64 = io_addz(io_new(io_len(t) + 1), t);
+    let mut i: i64 = 0;
+    while i < io_len(w) {
+        if io_byte(w, i) == 32 {
+            __mind_store_i8(w + i, 44)
+        }
+        if io_byte(w, i) == 10 {
+            __mind_store_i8(w + i, 124)
+        }
+        i = i + 1;
+    }
+    return w;
+}
+
 fn g13_say(t: i64) -> i64 {
     let a: i64 = tok_get(t, 0);
     let mut i: i64 = 0;
@@ -163,6 +180,8 @@ fn g13_controls(ctx: i64) -> i64 {
     if bad == 0 {
         print("  PASS  red controls: the token difference refuses the ");
         g13_dec(cnt);
+        // "g13.controls.pairs"
+        res_ki(ctx, res_key(13, io_add8(io_new(40), 99, 111, 110, 116, 114, 111, 108, 115), io_add8(io_new(40), 112, 97, 105, 114, 115, 0, 0, 0)), cnt);
         print(" committed pairs of gate/fixtures/tokendiff/PAIRS.txt with their expected text\n");
     }
     return bad;
@@ -271,11 +290,20 @@ fn g13_links12(ctx: i64) -> i64 {
         print("\n");
         bad = bad + 1;
     } else {
-        bad = bad + g13_verdict(r1);
+        let v1: i64 = g13_verdict(r1);
+        if v1 == 0 {
+            // "g13.link1.verdict formatting-only", "g13.link1.open_added 8", "g13.link1.close_added 8"
+            res_kw(ctx, res_key(13, io_add8(io_new(40), 108, 105, 110, 107, 49, 0, 0, 0), io_add8(io_new(40), 118, 101, 114, 100, 105, 99, 116, 0)), io_add8(io_add8(io_new(40), 102, 111, 114, 109, 97, 116, 116, 105), 110, 103, 45, 111, 110, 108, 121, 0));
+            res_ki(ctx, res_key(13, io_add8(io_new(40), 108, 105, 110, 107, 49, 0, 0, 0), io_add8(io_add8(io_new(40), 111, 112, 101, 110, 95, 97, 100, 100), 101, 100, 0, 0, 0, 0, 0, 0)), 8);
+            res_ki(ctx, res_key(13, io_add8(io_new(40), 108, 105, 110, 107, 49, 0, 0, 0), io_add8(io_add8(io_new(40), 99, 108, 111, 115, 101, 95, 97, 100), 100, 101, 100, 0, 0, 0, 0, 0)), 8)
+        }
+        bad = bad + v1;
     }
     let r2: i64 = g13_diff(ctx, rsrc, g13_snap(), g13_declared());
     if r2 != 0 && td_status(r2) == 1 {
         print("  PASS  link 2: src/pr25_reference.mind -> expected/port_snapshot.mind differs only by expected/port_declared_changes.txt: ");
+        // "g13.link2.changes": the change list, ',' for each space and '|' for each line feed
+        res_kw(ctx, res_key(13, io_add8(io_new(40), 108, 105, 110, 107, 50, 0, 0, 0), io_add8(io_new(40), 99, 104, 97, 110, 103, 101, 115, 0)), g13_res_word(td_text(r2)))
     } else {
         print("  FAIL  link 2: src/pr25_reference.mind -> expected/port_snapshot.mind is not equal under expected/port_declared_changes.txt");
         bad = bad + 1;
@@ -317,6 +345,8 @@ fn g13_copy(ctx: i64) -> i64 {
     if io_eq(h1, h2) == 1 {
         print("  PASS  mind_reference/v04port/src/model.mind has the sha256 of expected/port_snapshot.mind: ");
         io_line(h1);
+        // "g13.port.sha256"
+        res_kh(ctx, res_key(13, io_add8(io_new(40), 112, 111, 114, 116, 0, 0, 0, 0), io_add8(io_new(40), 115, 104, 97, 50, 53, 54, 0, 0)), h1);
         return 0;
     }
     print("  FAIL  mind_reference/v04port/src/model.mind (sha256 ");
@@ -456,6 +486,8 @@ fn g13_fold(ctx: i64, im: i64, ip: i64) -> i64 {
         print("  PASS  link 3: v04port fold = the ");
         g13_dec(lines);
         print(" F lines of model range (fold_step for acc -2..9, letter -2..13)\n");
+        // "g13.link3.fold_lines"
+        res_ki(ctx, res_key(13, io_add8(io_new(40), 108, 105, 110, 107, 51, 0, 0, 0), io_add8(io_add8(io_new(40), 102, 111, 108, 100, 95, 108, 105, 110), 101, 115, 0, 0, 0, 0, 0, 0)), lines);
         return 0;
     }
     print("  FAIL  link 3: fold: exit v04port ");
@@ -485,6 +517,8 @@ fn g13_selfcheck(ctx: i64, im: i64, ip: i64) -> i64 {
     let nl: i64 = g13_lines(ctx, ip, what);
     if rm == 0 && rp == 0 && line == 0 && nl == 5 {
         print("  PASS  link 3: selfcheck of v04port and model: exit 0, the same 5 lines\n");
+        // "g13.link3.selfcheck_lines"
+        res_ki(ctx, res_key(13, io_add8(io_new(40), 108, 105, 110, 107, 51, 0, 0, 0), io_add8(io_add8(io_new(40), 115, 101, 108, 102, 99, 104, 101, 99), 107, 95, 108, 105, 110, 101, 115, 0)), nl);
         return 0;
     }
     print("  FAIL  link 3: selfcheck: exit v04port ");
@@ -517,6 +551,9 @@ fn g13_link3(ctx: i64) -> i64 {
     }
     if bad == 0 {
         print("  PASS  link 3: table K of v04port = table K of model for K 0..15 (16 x 221184 records)\n");
+        // "g13.link3.tables", "g13.link3.table_records"
+        res_ki(ctx, res_key(13, io_add8(io_new(40), 108, 105, 110, 107, 51, 0, 0, 0), io_add8(io_new(40), 116, 97, 98, 108, 101, 115, 0, 0)), 16);
+        res_ki(ctx, res_key(13, io_add8(io_new(40), 108, 105, 110, 107, 51, 0, 0, 0), io_add8(io_add8(io_new(40), 116, 97, 98, 108, 101, 95, 114, 101), 99, 111, 114, 100, 115, 0, 0, 0)), 221184)
     }
     bad = bad + g13_fold(ctx, im, ip);
     return bad + g13_selfcheck(ctx, im, ip);

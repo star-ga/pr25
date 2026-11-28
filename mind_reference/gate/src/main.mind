@@ -5,6 +5,9 @@
 //   target/debug/pr25gate <mindc> unit        fixed-vector tests of io and run
 //   target/debug/pr25gate <mindc> selftest    every line of FIXTURES.txt gives its result
 //   target/debug/pr25gate <mindc> exec-table [<dir>]   print the exec table
+//   target/debug/pr25gate <mindc> unit-res    fixed-vector tests of res.mind
+//   target/debug/pr25gate <mindc> results-write   the gates but G15, then results/results.txt
+//   target/debug/pr25gate <mindc> gate-run    the gates, then results/GATE_RUN.txt
 // <mindc> is an absolute path. <dir> is a tree laid out like the repository root,
 // relative to the repository root or absolute.
 // Exit status: 0 all pass, 1 a check failed, 2 a bad argument or a bad start folder.
@@ -20,6 +23,7 @@ import g11;
 import g14;
 import res;
 import g15;
+import res_run;
 
 // unit: count one result (cnt slot 0 pass, slot 1 fail) and start its line.
 fn main_tally(cnt: i64, ok: i64) -> i64 {
@@ -479,7 +483,8 @@ fn main_say_lines(b: i64) -> i64 {
 
 // Equality receipt, not a gate: the counts of model mode selfcheck and the SHA-256 of model
 // mode `table 0` (221,184 records), compared with mind_reference/EXPECTED_OUTPUT.txt and with
-// row h of mind_reference/expected/w0_digests.txt. One line; 1 when both are equal.
+// row h of mind_reference/expected/w0_digests.txt. One line; the digest when both are equal,
+// else 0.
 fn main_receipt(ctx: i64) -> i64 {
     let p: i64 = run_ctx_find(ctx, main_w(109, 111, 100, 101, 108, 0, 0, 0));
     if p == 0 {
@@ -519,15 +524,17 @@ fn main_receipt(ctx: i64) -> i64 {
     io_out(h);
     if d == 0 && rh != 0 && io_eq(h, rh) == 1 {
         print(": equal to mind_reference/EXPECTED_OUTPUT.txt and row h of mind_reference/expected/w0_digests.txt\n");
-        return 1;
+        return h;
     }
     print(": differs from mind_reference/EXPECTED_OUTPUT.txt or row h of mind_reference/expected/w0_digests.txt\n");
     return 0;
 }
 
 // G0, then every gate of the table on the repository (tree 0) or on a tree. Prints
-// "TOTALS: pass=N fail=M"; 0 only when every gate of the table passed.
-fn main_gates(mindc: i64, tree: i64) -> i64 {
+// "TOTALS: pass=N fail=M"; 0 only when every gate that ran passed. mode 1 (results-write):
+// G15 does not run; when every other gate passed, results/results.txt and the artifact pin
+// are written. mode 2 (gate-run): results/GATE_RUN.txt is written after the run.
+fn main_gates(mindc: i64, tree: i64, mode: i64) -> i64 {
     let ctx: i64 = run_ctx_open(mindc, tree);
     if ctx == 0 {
         return 2;
@@ -537,15 +544,23 @@ fn main_gates(mindc: i64, tree: i64) -> i64 {
         ready = 1;
     }
     let ids: i64 = main_gate_ids();
+    let rs: i64 = io_zalloc(8 * 33);
     let mut pass: i64 = 0;
     let mut k: i64 = 1;
     while k <= io_ld(ids, 0) {
-        pass = pass + main_gate(io_ld(ids, k), ctx, ready);
+        let id: i64 = io_ld(ids, k);
+        if mode != 1 || id != 15 {
+            let r: i64 = main_gate(id, ctx, ready);
+            pass = pass + r;
+            io_st(rs, 0, io_ld(rs, 0) + 1);
+            io_st(rs, io_ld(rs, 0), id * 2 + r)
+        }
         k = k + 1;
     }
-    let fail: i64 = io_ld(ids, 0) - pass;
+    let fail: i64 = io_ld(rs, 0) - pass;
+    let mut w0h: i64 = 0;
     if tree == 0 && ready == 1 {
-        main_receipt(ctx)
+        w0h = main_receipt(ctx);
     }
     let s: i64 = io_new(64);
     // "TOTALS: pass="
@@ -555,7 +570,22 @@ fn main_gates(mindc: i64, tree: i64) -> i64 {
     // " fail="
     io_add8(s, 32, 102, 97, 105, 108, 61, 0, 0);
     io_line(io_adddec(s, fail));
-    if pass == io_ld(ids, 0) && fail == 0 {
+    if mode == 1 {
+        if fail != 0 || ready == 0 {
+            print("results-write: a gate failed, nothing written\n");
+            return 1;
+        }
+        if res_write(ctx) != 0 {
+            return 1;
+        }
+        return res_artifact(ctx, 1);
+    }
+    if mode == 2 {
+        if res_gate_run(ctx, rs, s, w0h) != 0 {
+            return 1;
+        }
+    }
+    if fail == 0 && ready == 1 {
         return 0;
     }
     return 1;
@@ -585,7 +615,7 @@ fn main_selftest(mindc: i64) -> i64 {
 }
 
 fn main_usage() -> i64 {
-    print("usage: pr25gate <absolute mindc path> [unit | selftest | tree <dir> | exec-table [<dir>]]\n");
+    print("usage: pr25gate <absolute mindc path> [unit | unit-res | selftest | tree <dir> | exec-table [<dir>] | evidence-write [<dir>] | results-write | gate-run]\n");
     return 2;
 }
 
@@ -599,7 +629,7 @@ fn main() -> i64 {
         return main_usage();
     }
     if n == 2 {
-        return main_gates(mindc, 0);
+        return main_gates(mindc, 0, 0);
     }
     let mode: i64 = io_arg(2);
     // "unit"
@@ -610,13 +640,22 @@ fn main() -> i64 {
     if n == 3 && io_eq(mode, main_w(117, 110, 105, 116, 45, 114, 101, 115)) == 1 {
         return res_unit();
     }
+    // "results-write"
+    let rw: i64 = io_add8(main_w(114, 101, 115, 117, 108, 116, 115, 45), 119, 114, 105, 116, 101, 0, 0, 0);
+    if n == 3 && io_eq(mode, rw) == 1 {
+        return main_gates(mindc, 0, 1);
+    }
+    // "gate-run"
+    if n == 3 && io_eq(mode, main_w(103, 97, 116, 101, 45, 114, 117, 110)) == 1 {
+        return main_gates(mindc, 0, 2);
+    }
     // "selftest"
     if n == 3 && io_eq(mode, main_w(115, 101, 108, 102, 116, 101, 115, 116)) == 1 {
         return main_selftest(mindc);
     }
     // "tree"
     if n == 4 && io_eq(mode, main_w(116, 114, 101, 101, 0, 0, 0, 0)) == 1 {
-        return main_gates(mindc, io_arg(3));
+        return main_gates(mindc, io_arg(3), 0);
     }
     // "evidence-write"
     if io_eq(mode, g14_mode_name()) == 1 {

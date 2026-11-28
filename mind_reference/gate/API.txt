@@ -129,3 +129,59 @@ pub fn sel_run(ctx: i64, ids: i64) -> i64
 # folder, or an entry of mind_reference/gate/fixtures/<area>/ (a folder or a file) is not
 # the path of a line of FIXTURES.txt. A change that adds a fixture adds its line in the
 # same commit.
+
+## Result keys (src/res.mind and src/res_run.mind, prefix res_)
+# Each gate stores every number that it prints under a key "g<NN>.<name>" (NN the gate
+# number in two digits). A key is 1 to 96 bytes of a-z 0-9 _ . -; a value is a decimal
+# integer, 64 lower-case hex digits, or a word (1 to 256 bytes, no space, line feed,
+# carriage return or zero byte). A store function returns 1 when stored, 0 when the key
+# is malformed, was stored before in this context, or the value is refused. The store of
+# a context is slot 15 of the context table; slot 14 is 1 once the lines of
+# mind_reference/evidence/TRACE_HASHES.txt are in the store (run.mind uses slots 0 to 11).
+pub fn res_int(ctx: i64, key: i64, key_len: i64, v: i64) -> i64
+pub fn res_hex(ctx: i64, key: i64, key_len: i64, hex: i64) -> i64
+pub fn res_word(ctx: i64, key: i64, key_len: i64, w: i64, w_len: i64) -> i64
+pub fn res_ki(ctx: i64, k: i64, v: i64) -> i64
+pub fn res_kh(ctx: i64, k: i64, hex: i64) -> i64
+pub fn res_kw(ctx: i64, k: i64, w: i64) -> i64
+# res_ki, res_kh, res_kw: the same with a zero-ended key (and word).
+pub fn res_key(gate: i64, mid: i64, name: i64) -> i64
+# "g<NN>." + mid (each '/' written '.') + "." + name; mid 0: "g<NN>." + name.
+pub fn res_key_ok(key: i64, n: i64) -> i64
+pub fn res_add_lines(ctx: i64, a: i64, n: i64) -> i64
+# Stores each "key value" line of the n bytes at a (each with a line feed); the count, or
+# -1 at the first line that is refused.
+pub fn res_text(ctx: i64) -> i64
+# The store as "key value" lines in byte order, each with a line feed (results.txt form).
+pub fn res_value(ctx: i64, k: i64) -> i64
+pub fn res_first_key(a: i64, an: i64, b: i64, bn: i64) -> i64
+# The key of the first line that differs between two results texts, or 0 when equal.
+pub fn res_merge_evidence(ctx: i64) -> i64
+pub fn res_write(ctx: i64) -> i64
+# results-write: the store and the evidence lines as results/results.txt of the root.
+pub fn res_artifact(ctx: i64, write: i64) -> i64
+# The results artifact target/pr25_results.mic3 from results/results.txt of the root:
+# two emits, byte compare, verify --require-deterministic, the sha256sum line equal to
+# (write 0) or written to (write 1) results/RESULTS_ARTIFACT_SHA256SUMS.txt. 0 when all hold.
+pub fn res_gate_run(ctx: i64, rs: i64, tot: i64, w0h: i64) -> i64
+# gate-run: results/GATE_RUN.txt; rs slot 0 the count, then id * 2 + result per gate.
+pub fn res_utc(t: i64) -> i64
+pub fn res_item(v: i64, i: i64) -> i64
+pub fn res_before(a: i64, b: i64) -> i64
+pub fn res_path(t: i64) -> i64
+pub fn res_results_name() -> i64
+pub fn res_unit() -> i64
+
+## G15 (src/g15.mind, prefix g15_)
+pub fn g15_g15_run(ctx: i64) -> i64
+# The controls of mind_reference/gate/fixtures/results/PAIRS.txt of the repository, part 1
+# (the store of this run equals results/results.txt of the root), parts 2 to 4 (markers,
+# banned list, required sentences) on the .md files of the root, the results artifact.
+# G15 is the last gate of the table: it reads the keys that the gates before it stored.
+
+## Modes added with G15
+# unit-res: fixed-vector tests of res.mind; exit 0 when all pass.
+# results-write: G0 and every gate of the table but G15; when all pass, it writes
+#   results/results.txt and results/RESULTS_ARTIFACT_SHA256SUMS.txt (exit 0), else exit 1.
+# gate-run: the full run, then results/GATE_RUN.txt (exit as the full run; 1 also when the
+#   file cannot be written).

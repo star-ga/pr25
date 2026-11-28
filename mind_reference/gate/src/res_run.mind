@@ -1,0 +1,451 @@
+// The run records of the gate runner (prefix res_, with res.mind). Native backend, i64 only.
+// res_artifact: the results artifact pr25_results.mic3 (records format version 1) from
+//   results/results.txt, built twice, verified, pinned by
+//   results/RESULTS_ARTIFACT_SHA256SUMS.txt. The artifact goes to target/ and is not
+//   committed.
+// res_gate_run: results/GATE_RUN.txt of one full run (mode gate-run).
+import io;
+import run;
+import res;
+
+// The 25 words of this file as a table (slot i: item i of the block).
+fn res_r_words() -> i64 {
+    let v: i64 = io_new(404);
+    io_add8(v, 112, 97, 115, 115, 124, 102, 97, 105);
+    io_add8(v, 108, 124, 117, 110, 118, 101, 114, 105);
+    io_add8(v, 102, 105, 101, 100, 124, 101, 113, 117);
+    io_add8(v, 97, 108, 124, 100, 105, 102, 102, 101);
+    io_add8(v, 114, 115, 124, 114, 101, 99, 101, 105);
+    io_add8(v, 112, 116, 32, 124, 117, 116, 99, 32);
+    io_add8(v, 124, 109, 105, 110, 100, 99, 95, 115);
+    io_add8(v, 104, 97, 50, 53, 54, 32, 124, 115);
+    io_add8(v, 104, 97, 50, 53, 54, 115, 117, 109);
+    io_add8(v, 115, 95, 115, 104, 97, 50, 53, 54);
+    io_add8(v, 32, 124, 83, 72, 65, 50, 53, 54);
+    io_add8(v, 83, 85, 77, 83, 46, 116, 120, 116);
+    io_add8(v, 124, 71, 65, 84, 69, 95, 82, 85);
+    io_add8(v, 78, 46, 116, 120, 116, 124, 69, 88);
+    io_add8(v, 80, 69, 67, 84, 69, 68, 95, 79);
+    io_add8(v, 85, 84, 80, 85, 84, 46, 116, 120);
+    io_add8(v, 116, 124, 103, 97, 46, 115, 116, 97);
+    io_add8(v, 114, 46, 112, 114, 50, 53, 46, 114);
+    io_add8(v, 101, 115, 117, 108, 116, 115, 46, 124);
+    io_add8(v, 45, 45, 101, 118, 105, 100, 101, 110);
+    io_add8(v, 99, 101, 45, 97, 116, 116, 114, 124);
+    io_add8(v, 45, 45, 101, 109, 105, 116, 45, 101);
+    io_add8(v, 118, 105, 100, 101, 110, 99, 101, 124);
+    io_add8(v, 118, 101, 114, 105, 102, 121, 124, 45);
+    io_add8(v, 45, 114, 101, 113, 117, 105, 114, 101);
+    io_add8(v, 45, 100, 101, 116, 101, 114, 109, 105);
+    io_add8(v, 110, 105, 115, 116, 105, 99, 124, 47);
+    io_add8(v, 109, 105, 110, 100, 95, 114, 101, 102);
+    io_add8(v, 101, 114, 101, 110, 99, 101, 47, 109);
+    io_add8(v, 111, 100, 101, 108, 47, 115, 114, 99);
+    io_add8(v, 47, 109, 111, 100, 101, 108, 46, 109);
+    io_add8(v, 105, 110, 100, 124, 112, 114, 50, 53);
+    io_add8(v, 95, 114, 101, 115, 117, 108, 116, 115);
+    io_add8(v, 46, 109, 105, 99, 51, 124, 112, 114);
+    io_add8(v, 50, 53, 95, 114, 101, 115, 117, 108);
+    io_add8(v, 116, 115, 95, 49, 46, 109, 105, 99);
+    io_add8(v, 51, 124, 82, 69, 83, 85, 76, 84);
+    io_add8(v, 83, 95, 65, 82, 84, 73, 70, 65);
+    io_add8(v, 67, 84, 95, 83, 72, 65, 50, 53);
+    io_add8(v, 54, 83, 85, 77, 83, 46, 116, 120);
+    io_add8(v, 116, 124, 114, 101, 115, 95, 97, 114);
+    io_add8(v, 116, 105, 102, 97, 99, 116, 95, 49);
+    io_add8(v, 46, 116, 120, 116, 124, 114, 101, 115);
+    io_add8(v, 95, 97, 114, 116, 105, 102, 97, 99);
+    io_add8(v, 116, 95, 50, 46, 116, 120, 116, 124);
+    io_add8(v, 114, 101, 115, 95, 118, 101, 114, 105);
+    io_add8(v, 102, 121, 46, 116, 120, 116, 124, 32);
+    io_add8(v, 32, 112, 114, 50, 53, 95, 114, 101);
+    io_add8(v, 115, 117, 108, 116, 115, 46, 109, 105);
+    io_add8(v, 99, 51, 10, 124, 0, 0, 0, 0);
+    let t: i64 = io_zalloc(8 * 26);
+    let mut i: i64 = 0;
+    while i < 25 {
+        io_st(t, i, res_item(v, i));
+        i = i + 1;
+    }
+    return t;
+}
+
+// The 17 rows of the replacement table: "<old file> <gate> <source>"; "mr/" stands for
+// mind_reference/. Source: a result key (its value, when the gate passed in this run),
+// "=pass" (the gate result), "=cmp" (the old file has the bytes of EXPECTED_OUTPUT.txt),
+// "=w0h" (the digest of the W0(h) receipt line), or "=<word>" (that word).
+fn res_r_rows() -> i64 {
+    let v: i64 = io_new(752);
+    io_add8(v, 109, 114, 47, 115, 114, 99, 47, 112);
+    io_add8(v, 114, 50, 53, 95, 114, 101, 102, 101);
+    io_add8(v, 114, 101, 110, 99, 101, 46, 109, 105);
+    io_add8(v, 110, 100, 32, 71, 49, 51, 32, 103);
+    io_add8(v, 49, 51, 46, 108, 105, 110, 107, 50);
+    io_add8(v, 46, 99, 104, 97, 110, 103, 101, 115);
+    io_add8(v, 124, 109, 114, 47, 115, 114, 99, 47);
+    io_add8(v, 112, 114, 50, 53, 95, 112, 97, 114);
+    io_add8(v, 105, 116, 121, 95, 100, 105, 103, 101);
+    io_add8(v, 115, 116, 46, 109, 105, 110, 100, 32);
+    io_add8(v, 71, 53, 32, 103, 48, 53, 46, 116);
+    io_add8(v, 97, 98, 108, 101, 48, 48, 46, 115);
+    io_add8(v, 104, 97, 50, 53, 54, 124, 109, 114);
+    io_add8(v, 47, 115, 114, 99, 47, 112, 114, 50);
+    io_add8(v, 53, 95, 114, 101, 102, 101, 114, 101);
+    io_add8(v, 110, 99, 101, 95, 65, 83, 95, 82);
+    io_add8(v, 69, 67, 69, 73, 86, 69, 68, 46);
+    io_add8(v, 109, 105, 110, 100, 32, 71, 49, 51);
+    io_add8(v, 32, 103, 49, 51, 46, 108, 105, 110);
+    io_add8(v, 107, 49, 46, 118, 101, 114, 100, 105);
+    io_add8(v, 99, 116, 124, 109, 114, 47, 69, 88);
+    io_add8(v, 80, 69, 67, 84, 69, 68, 95, 79);
+    io_add8(v, 85, 84, 80, 85, 84, 46, 116, 120);
+    io_add8(v, 116, 32, 71, 50, 32, 61, 112, 97);
+    io_add8(v, 115, 115, 124, 109, 114, 47, 118, 101);
+    io_add8(v, 114, 105, 102, 121, 47, 69, 88, 80);
+    io_add8(v, 69, 67, 84, 69, 68, 95, 79, 85);
+    io_add8(v, 84, 80, 85, 84, 95, 78, 79, 84);
+    io_add8(v, 95, 69, 88, 69, 67, 85, 84, 69);
+    io_add8(v, 68, 46, 116, 120, 116, 32, 99, 109);
+    io_add8(v, 112, 32, 61, 99, 109, 112, 124, 109);
+    io_add8(v, 114, 47, 118, 101, 114, 105, 102, 121);
+    io_add8(v, 47, 105, 110, 100, 101, 112, 101, 110);
+    io_add8(v, 100, 101, 110, 116, 95, 114, 101, 102);
+    io_add8(v, 101, 114, 101, 110, 99, 101, 46, 112);
+    io_add8(v, 121, 32, 71, 53, 32, 103, 48, 53);
+    io_add8(v, 46, 116, 97, 98, 108, 101, 48, 48);
+    io_add8(v, 46, 115, 104, 97, 50, 53, 54, 124);
+    io_add8(v, 109, 114, 47, 118, 101, 114, 105, 102);
+    io_add8(v, 121, 47, 114, 117, 110, 95, 103, 97);
+    io_add8(v, 116, 101, 115, 46, 115, 104, 32, 87);
+    io_add8(v, 48, 40, 104, 41, 32, 61, 119, 48);
+    io_add8(v, 104, 124, 109, 114, 47, 118, 101, 114);
+    io_add8(v, 105, 102, 121, 47, 99, 104, 101, 99);
+    io_add8(v, 107, 95, 99, 111, 109, 112, 105, 108);
+    io_add8(v, 101, 100, 95, 111, 117, 116, 112, 117);
+    io_add8(v, 116, 46, 115, 104, 32, 87, 48, 40);
+    io_add8(v, 104, 41, 32, 61, 119, 48, 104, 124);
+    io_add8(v, 109, 114, 47, 100, 111, 99, 115, 47);
+    io_add8(v, 116, 111, 107, 101, 110, 95, 100, 105);
+    io_add8(v, 102, 102, 46, 112, 121, 32, 71, 49);
+    io_add8(v, 51, 32, 103, 49, 51, 46, 108, 105);
+    io_add8(v, 110, 107, 49, 46, 118, 101, 114, 100);
+    io_add8(v, 105, 99, 116, 124, 109, 114, 47, 100);
+    io_add8(v, 111, 99, 115, 47, 67, 72, 65, 78);
+    io_add8(v, 71, 69, 83, 95, 84, 79, 95, 83);
+    io_add8(v, 79, 85, 82, 67, 69, 46, 109, 100);
+    io_add8(v, 32, 114, 101, 118, 105, 101, 119, 32);
+    io_add8(v, 61, 117, 110, 118, 101, 114, 105, 102);
+    io_add8(v, 105, 101, 100, 124, 109, 114, 47, 71);
+    io_add8(v, 65, 84, 69, 95, 76, 79, 71, 46);
+    io_add8(v, 109, 100, 32, 110, 111, 110, 101, 32);
+    io_add8(v, 61, 110, 111, 110, 101, 45, 110, 101);
+    io_add8(v, 101, 100, 101, 100, 124, 114, 101, 102);
+    io_add8(v, 101, 114, 101, 110, 99, 101, 95, 109);
+    io_add8(v, 111, 100, 101, 108, 47, 32, 71, 55);
+    io_add8(v, 45, 71, 49, 48, 32, 61, 117, 110);
+    io_add8(v, 118, 101, 114, 105, 102, 105, 101, 100);
+    io_add8(v, 124, 109, 114, 47, 118, 101, 114, 105);
+    io_add8(v, 102, 121, 47, 109, 97, 108, 102, 111);
+    io_add8(v, 114, 109, 101, 100, 95, 114, 101, 102);
+    io_add8(v, 101, 114, 101, 110, 99, 101, 46, 112);
+    io_add8(v, 121, 32, 71, 49, 49, 32, 103, 49);
+    io_add8(v, 49, 46, 112, 97, 114, 116, 49, 46);
+    io_add8(v, 115, 104, 97, 50, 53, 54, 124, 46);
+    io_add8(v, 103, 105, 116, 104, 117, 98, 47, 119);
+    io_add8(v, 111, 114, 107, 102, 108, 111, 119, 115);
+    io_add8(v, 47, 118, 101, 114, 105, 102, 121, 46);
+    io_add8(v, 121, 109, 108, 32, 67, 73, 32, 61);
+    io_add8(v, 117, 110, 118, 101, 114, 105, 102, 105);
+    io_add8(v, 101, 100, 124, 112, 97, 103, 101, 45);
+    io_add8(v, 100, 97, 116, 97, 45, 116, 111, 111);
+    io_add8(v, 108, 115, 32, 71, 49, 54, 32, 61);
+    io_add8(v, 117, 110, 118, 101, 114, 105, 102, 105);
+    io_add8(v, 101, 100, 124, 112, 97, 103, 101, 45);
+    io_add8(v, 112, 114, 111, 116, 111, 116, 121, 112);
+    io_add8(v, 101, 45, 116, 111, 111, 108, 115, 32);
+    io_add8(v, 115, 105, 116, 101, 32, 61, 117, 110);
+    io_add8(v, 118, 101, 114, 105, 102, 105, 101, 100);
+    io_add8(v, 124, 108, 111, 103, 111, 45, 116, 111);
+    io_add8(v, 111, 108, 115, 32, 115, 105, 116, 101);
+    io_add8(v, 32, 61, 117, 110, 118, 101, 114, 105);
+    io_add8(v, 102, 105, 101, 100, 124, 0, 0, 0);
+    return v;
+}
+
+// The result of gate id in rs (slot 0 the count, then id * 2 + result): 1 PASS, 0 FAIL,
+// -1 not in the run.
+fn res_r_state(rs: i64, id: i64) -> i64 {
+    let mut k: i64 = 1;
+    while k <= io_ld(rs, 0) {
+        if io_ld(rs, k) / 2 == id {
+            return io_ld(rs, k) % 2;
+        }
+        k = k + 1;
+    }
+    return 0 - 1;
+}
+
+// The gate id of a word "G<n>", or 0.
+fn res_r_gid(g: i64) -> i64 {
+    if io_byte(g, 0) != 71 {
+        return 0;
+    }
+    let mut v: i64 = 0;
+    let mut i: i64 = 1;
+    while io_byte(g, i) >= 48 && io_byte(g, i) <= 57 {
+        v = v * 10 + io_byte(g, i) - 48;
+        i = i + 1;
+    }
+    if i == 1 || io_byte(g, i) != 0 {
+        return 0;
+    }
+    return v;
+}
+
+// The field f (from 0) of row r (fields joined by single spaces), as a new string.
+fn res_r_field(r: i64, f: i64) -> i64 {
+    let mut i: i64 = 0;
+    let mut k: i64 = 0;
+    while k < f {
+        while io_byte(r, i) != 32 {
+            i = i + 1;
+        }
+        i = i + 1;
+        k = k + 1;
+    }
+    let mut e: i64 = i;
+    while io_byte(r, e) != 32 && io_byte(r, e) != 0 {
+        e = e + 1;
+    }
+    return io_addn(io_new(e - i + 1), r + i, e - i);
+}
+
+// The path of a row: "mr/" written as mind_reference/.
+fn res_r_path(p: i64) -> i64 {
+    if io_byte(p, 0) == 109 && io_byte(p, 1) == 114 && io_byte(p, 2) == 47 {
+        return io_addz(run_add_mr(io_new(io_len(p) + 16)), p + 3);
+    }
+    return p;
+}
+
+// The value of a receipt row (old file path, gate word g, source src).
+fn res_r_value(ctx: i64, rs: i64, path: i64, g: i64, src: i64, w0h: i64) -> i64 {
+    let w: i64 = res_r_words();
+    let st: i64 = res_r_state(rs, res_r_gid(g));
+    if io_byte(src, 0) != 61 {
+        let v: i64 = res_value(ctx, src);
+        if st == 1 && v != 0 {
+            return v;
+        }
+        if st == 0 {
+            return io_ld(w, 1);
+        }
+        return io_ld(w, 2);
+    }
+    let word: i64 = src + 1;
+    if io_eq(word, io_ld(w, 0)) == 1 {
+        if st < 0 {
+            return io_ld(w, 2);
+        }
+        return io_ld(w, 1 - st);
+    }
+    if io_eq(src, io_add8(io_new(8), 61, 99, 109, 112, 0, 0, 0, 0)) == 1 {
+        let ex: i64 = io_addz(run_add_mr(io_new(48)), io_ld(w, 11));
+        if io_cmp_bin(run_ctx_root(ctx), path, run_ctx_root(ctx), ex) == 0 {
+            return io_ld(w, 3);
+        }
+        return io_ld(w, 4);
+    }
+    if io_eq(src, io_add8(io_new(8), 61, 119, 48, 104, 0, 0, 0, 0)) == 1 {
+        if w0h != 0 {
+            return w0h;
+        }
+        return io_ld(w, 1);
+    }
+    return io_addz(io_new(io_len(word)), word);
+}
+
+// The receipt lines of the 17 rows appended to s.
+fn res_r_receipts(ctx: i64, rs: i64, w0h: i64, s: i64) -> i64 {
+    let w: i64 = res_r_words();
+    let rows: i64 = res_r_rows();
+    let mut k: i64 = 0;
+    while k < 17 {
+        let r: i64 = res_item(rows, k);
+        let path: i64 = res_r_path(res_r_field(r, 0));
+        let g: i64 = res_r_field(r, 1);
+        let v: i64 = res_r_value(ctx, rs, path, g, res_r_field(r, 2), w0h);
+        io_add8(io_addz(io_addz(s, io_ld(w, 5)), path), 32, 0, 0, 0, 0, 0, 0, 0);
+        io_add8(io_addz(io_add8(io_addz(s, g), 32, 0, 0, 0, 0, 0, 0, 0), v), 10, 0, 0, 0, 0, 0, 0, 0);
+        k = k + 1;
+    }
+    return s;
+}
+
+// "<word><64 hex of the file path of folder d>\n" appended to s.
+fn res_r_sha_line(s: i64, word: i64, d: i64, path: i64) -> i64 {
+    let h: i64 = io_new(64);
+    if io_sha_file(d, path, h) != 0 {
+        return io_add8(io_addz(s, word), 45, 10, 0, 0, 0, 0, 0, 0);
+    }
+    return io_add8(io_addz(io_addz(s, word), h), 10, 0, 0, 0, 0, 0, 0, 0);
+}
+
+// gate-run: results/GATE_RUN.txt of the root: the UTC time, the SHA-256 of the mindc file
+// and of SHA256SUMS.txt, one line per gate (rs: slot 0 the count, then id * 2 + result),
+// the TOTALS line tot, the receipt lines. w0h: the W0(h) receipt digest or 0. 0 written.
+pub fn res_gate_run(ctx: i64, rs: i64, tot: i64, w0h: i64) -> i64 {
+    let w: i64 = res_r_words();
+    let ts: i64 = io_zalloc(16);
+    __mind_sys_clock_gettime(0, ts);
+    let s: i64 = io_new(16384);
+    io_add8(io_addz(io_addz(s, io_ld(w, 6)), res_utc(io_ld(ts, 0))), 10, 0, 0, 0, 0, 0, 0, 0);
+    res_r_sha_line(s, io_ld(w, 7), 0 - 100, run_ctx_mindc(ctx));
+    res_r_sha_line(s, io_ld(w, 8), run_ctx_root(ctx), io_ld(w, 9));
+    let mut k: i64 = 1;
+    while k <= io_ld(rs, 0) {
+        if io_ld(rs, k) % 2 == 1 {
+            io_add8(s, 80, 65, 83, 83, 32, 71, 0, 0)
+        } else {
+            io_add8(s, 70, 65, 73, 76, 32, 71, 0, 0)
+        }
+        io_add8(io_adddec(s, io_ld(rs, k) / 2), 10, 0, 0, 0, 0, 0, 0, 0);
+        k = k + 1;
+    }
+    io_add8(io_addz(s, tot), 10, 0, 0, 0, 0, 0, 0, 0);
+    res_r_receipts(ctx, rs, w0h, s);
+    if io_write(run_ctx_root(ctx), res_path(io_ld(w, 10)), s, io_len(s)) != 0 {
+        print("  FAIL  cannot write results/GATE_RUN.txt\n");
+        return 1;
+    }
+    print("  PASS  wrote results/GATE_RUN.txt\n");
+    return 0;
+}
+
+// "i" and v when v is a decimal integer (an optional '-', 1 to 18 digits), else "s" and v
+// with each backslash written twice (records format version 1).
+fn res_r_typed(v: i64) -> i64 {
+    let n: i64 = io_len(v);
+    let mut i: i64 = 0;
+    if io_byte(v, 0) == 45 {
+        i = 1;
+    }
+    let mut num: i64 = 0;
+    if n > i && n - i <= 18 {
+        num = 1;
+    }
+    let mut j: i64 = i;
+    while j < n {
+        if io_byte(v, j) < 48 || io_byte(v, j) > 57 {
+            num = 0;
+        }
+        j = j + 1;
+    }
+    let s: i64 = io_new(2 * n + 2);
+    if num == 1 {
+        return io_addz(io_add8(s, 105, 0, 0, 0, 0, 0, 0, 0), v);
+    }
+    io_add8(s, 115, 0, 0, 0, 0, 0, 0, 0);
+    j = 0;
+    while j < n {
+        if io_byte(v, j) == 92 {
+            io_add8(s, 92, 92, 0, 0, 0, 0, 0, 0)
+        } else {
+            io_addn(s, v + j, 1)
+        }
+        j = j + 1;
+    }
+    return s;
+}
+
+// The arguments of one emit (run in target/): mindc, the model source of the root,
+// --emit-evidence <out>, then one --evidence-attr ga.star.pr25.results.<key>=<typed value>
+// per line of the n bytes at a. Slot 2 * c + 4 ends the table (c the line count).
+fn res_r_argv(ctx: i64, w: i64, a: i64, n: i64, out: i64) -> i64 {
+    let rn: i64 = run_ctx_root_name(ctx);
+    let src: i64 = io_new(io_len(rn) + 48);
+    if io_byte(rn, 0) != 47 {
+        io_add8(src, 46, 46, 47, 0, 0, 0, 0, 0)
+    }
+    io_addz(io_addz(src, rn), io_ld(w, 17));
+    let av: i64 = io_zalloc(8 * (2 * io_line_no(a, n) + 8));
+    io_st(av, 0, run_ctx_mindc(ctx));
+    io_st(av, 1, src);
+    io_st(av, 2, io_ld(w, 14));
+    io_st(av, 3, out);
+    let mut k: i64 = 4;
+    let mut i: i64 = 0;
+    while i < n {
+        let mut e: i64 = i;
+        while e < n && io_byte(a, e) != 10 {
+            e = e + 1;
+        }
+        let mut sp: i64 = i;
+        while sp < e && io_byte(a, sp) != 32 {
+            sp = sp + 1;
+        }
+        let v: i64 = res_r_typed(io_addn(io_new(e - sp + 1), a + sp + 1, e - sp - 1));
+        let at: i64 = io_addn(io_addz(io_new(e - i + io_len(v) + 32), io_ld(w, 12)), a + i, sp - i);
+        io_st(av, k, io_ld(w, 13));
+        io_st(av, k + 1, io_addz(io_add8(at, 61, 0, 0, 0, 0, 0, 0, 0), v));
+        k = k + 2;
+        i = e + 1;
+    }
+    return av;
+}
+
+// The results artifact: two emits into target/ give the same bytes, `mindc verify
+// --require-deterministic` exits 0, and the sha256sum line of target/pr25_results.mic3
+// equals (write 0) or is written to (write 1) results/RESULTS_ARTIFACT_SHA256SUMS.txt of
+// the root. 0 when all hold; each step prints its PASS or FAIL line.
+pub fn res_artifact(ctx: i64, write: i64) -> i64 {
+    let w: i64 = res_r_words();
+    let b: i64 = io_read(run_ctx_root(ctx), res_path(res_results_name()));
+    if b == 0 {
+        print("  FAIL  results artifact: cannot read results/results.txt\n");
+        return 1;
+    }
+    let a: i64 = io_blob_addr(b);
+    let n: i64 = io_blob_len(b);
+    let m: i64 = run_ctx_mindc(ctx);
+    let od: i64 = run_ctx_out(ctx);
+    let r1: i64 = run_spawn(ctx, m, res_r_argv(ctx, w, a, n, io_ld(w, 19)), od, io_ld(w, 21));
+    let r2: i64 = run_spawn(ctx, m, res_r_argv(ctx, w, a, n, io_ld(w, 18)), od, io_ld(w, 22));
+    let d: i64 = io_cmp_bin(od, io_ld(w, 19), od, io_ld(w, 18));
+    let rv: i64 = run_spawn(ctx, m, run_argv(m, io_ld(w, 15), io_ld(w, 16), io_ld(w, 18), 0, 0), od, io_ld(w, 23));
+    let h: i64 = io_new(64);
+    if r1 != 0 || r2 != 0 || d != 0 || rv != 0 || io_sha_file(od, io_ld(w, 18), h) != 0 {
+        print("  FAIL  results artifact: emit rc ");
+        io_out(io_adddec(io_add8(io_adddec(io_new(48), r1), 32, 0, 0, 0, 0, 0, 0, 0), r2));
+        print(", compare ");
+        io_out(io_adddec(io_new(24), d));
+        print(", verify --require-deterministic rc ");
+        io_line(io_adddec(io_new(24), rv));
+        return 1;
+    }
+    let line: i64 = io_addz(io_addz(io_new(96), h), io_ld(w, 24));
+    let pin: i64 = res_path(io_ld(w, 20));
+    if write == 1 {
+        if io_write(run_ctx_root(ctx), pin, line, io_len(line)) != 0 {
+            print("  FAIL  cannot write results/RESULTS_ARTIFACT_SHA256SUMS.txt\n");
+            return 1;
+        }
+    }
+    let pb: i64 = io_read(run_ctx_root(ctx), pin);
+    let mut ok: i64 = 0;
+    if pb != 0 && io_first_diff(io_blob_addr(pb), io_blob_len(pb), line, io_len(line)) < 0 {
+        ok = 1;
+        print("  PASS  results artifact target/pr25_results.mic3 (");
+    } else {
+        print("  FAIL  results artifact target/pr25_results.mic3 (");
+    }
+    io_out(io_adddec(io_new(24), io_line_no(a, n) - 1));
+    print(" attributes): two emits give the same bytes, verify --require-deterministic rc 0, sha256 ");
+    io_out(h);
+    if ok == 1 {
+        print(" = results/RESULTS_ARTIFACT_SHA256SUMS.txt\n");
+        return 0;
+    }
+    print(" differs from results/RESULTS_ARTIFACT_SHA256SUMS.txt\n");
+    return 1;
+}

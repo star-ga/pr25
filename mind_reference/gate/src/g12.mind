@@ -20,6 +20,7 @@ import io;
 import run;
 import tok;
 import lint;
+import res;
 
 fn g12_w(c0: i64, c1: i64, c2: i64, c3: i64, c4: i64, c5: i64, c6: i64, c7: i64) -> i64 {
     return io_add8(io_new(32), c0, c1, c2, c3, c4, c5, c6, c7);
@@ -175,6 +176,8 @@ fn g12_project(ctx: i64, ft: i64, p: i64) -> i64 {
     print(": ");
     g12_dec(io_ld(ft, 0) - before);
     print(" .mind files\n");
+    // "g12.<project>.files"
+    res_ki(ctx, res_key(12, g12_proj(p), io_add8(io_new(40), 102, 105, 108, 101, 115, 0, 0, 0)), io_ld(ft, 0) - before);
     return bad;
 }
 
@@ -276,7 +279,7 @@ fn g12_pair(ft: i64, i: i64, j: i64) -> i64 {
 }
 
 // Every pair of files of two different projects, io copies left out; returns the refusal count.
-fn g12_pairs(ft: i64) -> i64 {
+fn g12_pairs(ctx: i64, ft: i64) -> i64 {
     let n: i64 = io_ld(ft, 0);
     let mut bad: i64 = 0;
     let mut cnt: i64 = 0;
@@ -300,6 +303,9 @@ fn g12_pairs(ft: i64) -> i64 {
     g12_dec(cnt);
     print(" file pairs of two projects: ");
     g12_dec(bad);
+    // "g12.file_pairs", "g12.shared"
+    res_ki(ctx, res_key(12, 0, io_add8(io_add8(io_new(40), 102, 105, 108, 101, 95, 112, 97, 105), 114, 115, 0, 0, 0, 0, 0, 0)), cnt);
+    res_ki(ctx, res_key(12, 0, io_add8(io_new(40), 115, 104, 97, 114, 101, 100, 0, 0)), bad);
     print(" with the same SHA-256 or a shared function body\n");
     return bad;
 }
@@ -423,6 +429,11 @@ fn g12_io(ctx: i64, ft: i64) -> i64 {
     io_out(h);
     print("), pinned list of API.txt: ");
     g12_dec(io_ld(pin, 0));
+    // "g12.io.refusals", "g12.io.copies", "g12.io.sha256", "g12.io.api_pub_fn"
+    res_ki(ctx, res_key(12, io_add8(io_new(40), 105, 111, 0, 0, 0, 0, 0, 0), io_add8(io_new(40), 114, 101, 102, 117, 115, 97, 108, 115)), bad);
+    res_ki(ctx, res_key(12, io_add8(io_new(40), 105, 111, 0, 0, 0, 0, 0, 0), io_add8(io_new(40), 99, 111, 112, 105, 101, 115, 0, 0)), copies);
+    res_kh(ctx, res_key(12, io_add8(io_new(40), 105, 111, 0, 0, 0, 0, 0, 0), io_add8(io_new(40), 115, 104, 97, 50, 53, 54, 0, 0)), h);
+    res_ki(ctx, res_key(12, io_add8(io_new(40), 105, 111, 0, 0, 0, 0, 0, 0), io_add8(io_add8(io_new(40), 97, 112, 105, 95, 112, 117, 98, 95), 102, 110, 0, 0, 0, 0, 0, 0)), io_ld(pin, 0));
     print(" pub fn lines\n");
     return bad;
 }
@@ -548,6 +559,8 @@ fn g12_engine(ctx: i64) -> i64 {
     if bad == 0 && cnt > 0 {
         print("  PASS  lint core: ");
         g12_dec(cnt);
+        // "g12.lint_core.pairs"
+        res_ki(ctx, res_key(12, io_add8(io_add8(io_new(40), 108, 105, 110, 116, 95, 99, 111, 114), 101, 0, 0, 0, 0, 0, 0, 0), io_add8(io_new(40), 112, 97, 105, 114, 115, 0, 0, 0)), cnt);
         print(" committed pairs of gate/fixtures/lint/PAIRS.txt give their expected text\n");
         return 0;
     }
@@ -572,7 +585,7 @@ pub fn g12_g12_run(ctx: i64) -> i64 {
     if lb != 0 {
         return 0;
     }
-    bad = bad + g12_pairs(ft);
+    bad = bad + g12_pairs(ctx, ft);
     bad = bad + g12_io(ctx, ft);
     bad = bad + g12_imports(ft);
     if bad == 0 {

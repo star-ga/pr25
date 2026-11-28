@@ -25,6 +25,7 @@
 import io;
 import run;
 import res;
+import res_run;
 
 // The 39 words and sentences of this gate as a table (slot i: item i of the block).
 fn g15_words() -> i64 {
@@ -776,7 +777,8 @@ pub fn g15_g15_run(ctx: i64) -> i64 {
     let nfiles: i64 = g15_root(run_ctx_root(ctx), 0, fs, w, mc);
     g15_pass_lines(fs, mc, nfiles);
     g15_say(fs, w);
-    if ok == 1 && io_ld(fs, 0) == 0 {
+    let art: i64 = res_artifact(ctx, 0);
+    if ok == 1 && art == 0 && io_ld(fs, 0) == 0 {
         return 1;
     }
     return 0;
