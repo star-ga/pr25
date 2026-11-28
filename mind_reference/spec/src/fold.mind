@@ -130,16 +130,12 @@ pub fn fd_positional() -> i64 {
     return fd_line(302, adm, dist);
 }
 
-// Write " <v>" at buf + p; returns the end.
-fn fd_field(buf: i64, p: i64, v: i64) -> i64 {
-    __mind_store_i8(buf + p, 32);
-    return io_dec(buf, p + 1, v);
-}
-
-// Write a line feed at buf + p; returns the end.
-fn fd_end(buf: i64, p: i64) -> i64 {
-    __mind_store_i8(buf + p, 10);
-    return p + 1;
+// Write the decimal of v and then the byte sep (32 space, 10 line feed) at buf + p;
+// returns the end.
+fn fd_put(buf: i64, p: i64, v: i64, sep: i64) -> i64 {
+    let q: i64 = io_dec(buf, p, v);
+    __mind_store_i8(buf + q, sep);
+    return q + 1;
 }
 
 // Mode wordlist: one line "W <length> <word> <a>" per word, lengths 0 to 5, then word
@@ -153,9 +149,12 @@ pub fn fd_wordlist() -> i64 {
     while n <= 5 {
         let mut w: i64 = 0;
         while w < top {
+            // "W "
             __mind_store_i8(buf + p, 87);
-            p = fd_field(buf, fd_field(buf, p + 1, n), w);
-            p = fd_end(buf, fd_field(buf, p, fd_word_a(b, n, w)));
+            __mind_store_i8(buf + p + 1, 32);
+            p = fd_put(buf, p + 2, n, 32);
+            p = fd_put(buf, p, w, 32);
+            p = fd_put(buf, p, fd_word_a(b, n, w), 10);
             w = w + 1;
         }
         n = n + 1;
@@ -173,14 +172,16 @@ pub fn fd_poslist() -> i64 {
     let mut p: i64 = 0;
     let mut c: i64 = 0;
     while c < 302 {
+        // "P " or "Q "
+        __mind_store_i8(buf + p, 80 + c / 300);
+        __mind_store_i8(buf + p + 1, 32);
         if c < 300 {
-            __mind_store_i8(buf + p, 80);
-            p = fd_field(buf, fd_field(buf, p + 1, c / 12), c % 12);
+            p = fd_put(buf, p + 2, c / 12, 32);
+            p = fd_put(buf, p, c % 12, 32);
         } else {
-            __mind_store_i8(buf + p, 81);
-            p = fd_field(buf, p + 1, c);
+            p = fd_put(buf, p + 2, c, 32);
         }
-        p = fd_end(buf, fd_field(buf, p, fd_case_a(b, c)));
+        p = fd_put(buf, p, fd_case_a(b, c), 10);
         c = c + 1;
     }
     return io_outn(buf, p);

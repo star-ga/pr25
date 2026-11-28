@@ -359,7 +359,7 @@ a8b9107b32cdc297aa0c1517f96261306330eaa58d13f6618ea9ae884cd02ad2  ./mind_referen
 613ff1f4703d59d1d32c057e7404989685761069f7ce520edf308013fcf425f2  ./mind_reference/gate/fixtures/runner/refused/mind_reference/model/src/main.mind
 f0a35f2891029fdb69eec716d2e25bf4d48a4644feca1a5f6460848f0ec964c5  ./mind_reference/gate/src/selftest.mind
 e7fb824b881c07ea128e1ee8e166792f6e2c66e7fcc89493b2b89283e808d2f2  ./mind_reference/spec/Mind.toml
-a4238ca417437322161a367716f0b94e38136146644faf51829e54ddbb24a6ba  ./mind_reference/spec/src/fold.mind
+7503d11773e0d51887262c5f7dfaaf936dafc5e375c0349359828e754123e99b  ./mind_reference/spec/src/fold.mind
 9a6daaf2db6d82ec42a028a8e7aa36fb93275668a642d0f9e6b94007c93f3008  ./mind_reference/spec/src/hand.mind
 adaf8658048dd3409475e196ab60b4a69b0b372d3de39b63c8202bd7a26e1b3a  ./mind_reference/spec/src/io.mind
 b921d7679c6d7bc84dd3de26d76b2de68f6321cd9025161a9bcfc02091a08016  ./mind_reference/spec/src/main.mind
