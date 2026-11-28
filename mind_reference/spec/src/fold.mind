@@ -26,6 +26,19 @@ pub fn fd_admit(a: i64, n: i64) -> i64 {
     return req;
 }
 
+// a of the word w of length n (word form of A9: letter j is (w / 12^j) % 12): the letters
+// are written at the scratch buffer b (5 bytes or more); 1 when admitted, else 0.
+pub fn fd_word_a(b: i64, n: i64, w: i64) -> i64 {
+    let mut x: i64 = w;
+    let mut j: i64 = 0;
+    while j < n {
+        __mind_store_i8(b + j, x % 12);
+        x = x / 12;
+        j = j + 1;
+    }
+    return fd_admit(b, n);
+}
+
 // "E <count> <admitted>" and, when d >= 0, " <d>", then a line feed.
 fn fd_line(count: i64, adm: i64, d: i64) -> i64 {
     let s: i64 = io_new(64);
@@ -51,14 +64,7 @@ pub fn fd_words() -> i64 {
     while n <= 5 {
         let mut w: i64 = 0;
         while w < top {
-            let mut x: i64 = w;
-            let mut j: i64 = 0;
-            while j < n {
-                __mind_store_i8(a + j, x % 12);
-                x = x / 12;
-                j = j + 1;
-            }
-            adm = adm + fd_admit(a, n);
+            adm = adm + fd_word_a(a, n, w);
             count = count + 1;
             w = w + 1;
         }
@@ -90,6 +96,11 @@ fn fd_case(a: i64, c: i64) -> i64 {
     return 25;
 }
 
+// a of case c of the 302 (written at the scratch buffer b, 32 bytes or more).
+pub fn fd_case_a(b: i64, c: i64) -> i64 {
+    return fd_admit(b, fd_case(b, c));
+}
+
 // 1 when case c equals one of the cases before it (same length, same letters).
 fn fd_seen(c: i64) -> i64 {
     let a: i64 = io_zalloc(32);
@@ -112,7 +123,7 @@ pub fn fd_positional() -> i64 {
     let mut dist: i64 = 0;
     let mut c: i64 = 0;
     while c < 302 {
-        adm = adm + fd_admit(a, fd_case(a, c));
+        adm = adm + fd_case_a(a, c);
         dist = dist + 1 - fd_seen(c);
         c = c + 1;
     }

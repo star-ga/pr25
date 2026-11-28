@@ -16,6 +16,7 @@
 import io;
 import rules;
 import step;
+import fold;
 
 // Case table: 4 slots per case (state, event, expected next state, expected output).
 fn hd_cases() -> i64 {
@@ -118,6 +119,152 @@ pub fn hd_run(dir: i64) -> i64 {
     io_add8(m, 32, 102, 97, 105, 108, 61, 0, 0);
     io_line(io_adddec(m, 10 - pass));
     if pass == 10 {
+        return 0;
+    }
+    return 1;
+}
+
+// Mode handwords: 12 words of lengths 0 to 3 and 6 of the 302 positional cases, worked by
+// hand from the set definition of PR25_Public_Technical_Paper_v0.4.pdf, page named per
+// case: p15 (for every processed prefix all applicability dispositions are resolved, at
+// least one obligation is required, every required verdict is PASS), p3 section 2.3 (an
+// unresolved disposition blocks normal admission; an empty required admission set does
+// not pass; NOT_APPLICABLE is a disposition, not a fifth verdict), p4 section 3.3 (FAIL,
+// UNKNOWN and STALE: normal authority denied). Letter = 4 * applicability + verdict
+// (INTERFACE.md A9); in a word of value w, letter j is (w / 12^j) % 12. The values are
+// constants written here by hand.
+
+// Word table: 3 slots per word (length, word value, expected a).
+fn hw_words() -> i64 {
+    let t: i64 = io_zalloc(8 * 36);
+    // 1 the empty word: no obligation is required. p3 section 2.3. a 0.
+    hw_set(t, 0, 0, 0, 0);
+    // 2 letters 0 (REQUIRED PASS): resolved, one required, its verdict PASS. p15. a 1.
+    hw_set(t, 1, 1, 0, 1);
+    // 3 letters 1 (REQUIRED FAIL). p4 section 3.3 (FAIL: denied); p15. a 0.
+    hw_set(t, 2, 1, 1, 0);
+    // 4 letters 4 (N/A PASS): no obligation is required. p3 section 2.3; p15. a 0.
+    hw_set(t, 3, 1, 4, 0);
+    // 5 letters 8 (UNRESOLVED PASS). p3 section 2.3 (unresolved blocks). a 0.
+    hw_set(t, 4, 1, 8, 0);
+    // 6 letters 0, 3 (w = 12 * 3): REQUIRED STALE. p4 section 3.3 (STALE: denied). a 0.
+    hw_set(t, 5, 2, 36, 0);
+    // 7 letters 0, 4 (w = 12 * 4): one required, PASS; N/A is not required. p15. a 1.
+    hw_set(t, 6, 2, 48, 1);
+    // 8 letters 7, 0 (w = 7): the STALE verdict of an N/A entry is not a required verdict
+    // (p3 section 2.3: NOT_APPLICABLE is a disposition, not a verdict); p15. a 1.
+    hw_set(t, 7, 2, 7, 1);
+    // 9 letters 0, 11 (w = 12 * 11): UNRESOLVED after a required PASS. p3 section 2.3. a 0.
+    hw_set(t, 8, 2, 132, 0);
+    // 10 letters 0, 0, 2 (w = 144 * 2): REQUIRED UNKNOWN. p4 section 3.3 (denied). a 0.
+    hw_set(t, 9, 3, 288, 0);
+    // 11 letters 5, 6, 7 (w = 5 + 12 * 6 + 144 * 7): all N/A, so the required set is
+    // empty. p3 section 2.3. a 0.
+    hw_set(t, 10, 3, 1085, 0);
+    // 12 letters 4, 0, 5 (w = 4 + 144 * 5): one required PASS, two N/A. p15. a 1.
+    hw_set(t, 11, 3, 724, 1);
+    return t;
+}
+
+fn hw_set(t: i64, i: i64, n: i64, w: i64, a: i64) -> i64 {
+    io_st(t, 3 * i, n);
+    io_st(t, 3 * i + 1, w);
+    return io_st(t, 3 * i + 2, a);
+}
+
+// Positional table: 2 slots per case (case c of the 302, expected a). Cases 0 to 299 are
+// c = 12 * position + letter: the 25 entries are REQUIRED PASS except the entry at the
+// position, which has the letter (p15: 300 positional 25-entry evaluations). Case 300 is
+// the all-N/A 25-entry evaluation and case 301 the empty sequence (p15).
+fn hw_cases() -> i64 {
+    let t: i64 = io_zalloc(8 * 12);
+    // position 0, letter 0: the all-PASS vector, 25 required PASS. p15. a 1.
+    hw_cset(t, 0, 0, 1);
+    // position 0, letter 1: REQUIRED FAIL at the first entry. p4 section 3.3. a 0.
+    hw_cset(t, 1, 1, 0);
+    // position 12, letter 9 (c = 144 + 9): UNRESOLVED FAIL. p3 section 2.3. a 0.
+    hw_cset(t, 2, 153, 0);
+    // position 24, letter 5 (c = 288 + 5): N/A FAIL at the last entry, 24 required PASS;
+    // an N/A entry has no required verdict (p3 section 2.3); p15. a 1.
+    hw_cset(t, 3, 293, 1);
+    // all 25 entries N/A: the required set is empty. p3 section 2.3. a 0.
+    hw_cset(t, 4, 300, 0);
+    // the empty sequence: the required set is empty. p3 section 2.3. a 0.
+    hw_cset(t, 5, 301, 0);
+    return t;
+}
+
+fn hw_cset(t: i64, i: i64, c: i64, a: i64) -> i64 {
+    io_st(t, 2 * i, c);
+    return io_st(t, 2 * i + 1, a);
+}
+
+// Print "  PASS  <m>" or "  FAIL  <m>; got <got>"; 1 when got equals want.
+fn hw_verdict(m: i64, want: i64, got: i64) -> i64 {
+    hd_num(m, want);
+    if got == want {
+        print("  PASS  ");
+        io_line(m);
+        return 1;
+    }
+    print("  FAIL  ");
+    io_out(m);
+    print("; got");
+    io_line(hd_num(io_new(32), got));
+    return 0;
+}
+
+// Word i of the table: "word <i>: <length> <w> -> <a>".
+fn hw_word(t: i64, i: i64) -> i64 {
+    let n: i64 = io_ld(t, 3 * i);
+    let w: i64 = io_ld(t, 3 * i + 1);
+    let m: i64 = io_new(96);
+    // "word"
+    io_add8(m, 119, 111, 114, 100, 0, 0, 0, 0);
+    hd_num(m, i + 1);
+    io_add8(m, 58, 0, 0, 0, 0, 0, 0, 0);
+    hd_num(hd_num(m, n), w);
+    // " ->"
+    io_add8(m, 32, 45, 62, 0, 0, 0, 0, 0);
+    return hw_verdict(m, io_ld(t, 3 * i + 2), fd_word_a(io_zalloc(8), n, w));
+}
+
+// Case i of the table: "case <c> ->  <a>".
+fn hw_case(t: i64, i: i64) -> i64 {
+    let c: i64 = io_ld(t, 2 * i);
+    let m: i64 = io_new(96);
+    // "case"
+    io_add8(m, 99, 97, 115, 101, 0, 0, 0, 0);
+    hd_num(m, c);
+    // " ->"
+    io_add8(m, 32, 45, 62, 0, 0, 0, 0, 0);
+    return hw_verdict(m, io_ld(t, 2 * i + 1), fd_case_a(io_zalloc(32), c));
+}
+
+// Mode handwords: 0 when all 18 cases pass, else 1.
+pub fn hw_run() -> i64 {
+    let tw: i64 = hw_words();
+    let tc: i64 = hw_cases();
+    let mut pass: i64 = 0;
+    let mut i: i64 = 0;
+    while i < 12 {
+        pass = pass + hw_word(tw, i);
+        i = i + 1;
+    }
+    i = 0;
+    while i < 6 {
+        pass = pass + hw_case(tc, i);
+        i = i + 1;
+    }
+    let m: i64 = io_new(48);
+    // "handwords: pass="
+    io_add8(m, 104, 97, 110, 100, 119, 111, 114, 100);
+    io_add8(m, 115, 58, 32, 112, 97, 115, 115, 61);
+    io_adddec(m, pass);
+    // " fail="
+    io_add8(m, 32, 102, 97, 105, 108, 61, 0, 0);
+    io_line(io_adddec(m, 18 - pass));
+    if pass == 18 {
         return 0;
     }
     return 1;

@@ -10,6 +10,7 @@
 //   hand <rules dir>         test: ten transitions worked by hand from the Note
 //   words                    the set definition over the 271,453 words of lengths 0..5
 //   positional               the set definition over the 302 positional cases
+//   handwords                test: 12 words and 6 positional cases worked by hand
 import io;
 import rules;
 import modes;
@@ -93,6 +94,12 @@ fn main() -> i64 {
     // "words"
     if n == 2 && io_eq(mode, main_w(119, 111, 114, 100, 115, 0, 0, 0)) == 1 {
         return fd_words();
+    }
+    let hw: i64 = main_w(104, 97, 110, 100, 119, 111, 114, 100);
+    // "handwords"
+    io_add8(hw, 115, 0, 0, 0, 0, 0, 0, 0);
+    if n == 2 && io_eq(mode, hw) == 1 {
+        return hw_run();
     }
     let pos: i64 = main_w(112, 111, 115, 105, 116, 105, 111, 110);
     // "positional"
