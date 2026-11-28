@@ -16,8 +16,10 @@ src/variants.mind  the 15 graph variants: search, first counterexample, changed 
 src/out.mind       table helpers and a buffered number writer
 src/pins.mind      pinned digests of the transition tables of the 16 rule sets
 mkpins.sh          writes src/pins.mind from the H and G lines of one run of the exporter
-src/main.mind      enumeration, flag column, printing, digest self-check; dispatch of the modes
+src/main.mind      enumeration, flag column, printing, digest self-check; modes export K and pins; dispatch
 src/modes.mind     the argument modes (section Modes)
+src/folds.mind     the fold modes words, positional, e2e, foldvar V and their check foldcheck
+src/page.mind      the mode events K and the text of src/pins.mind for the mode pins
 TOKEN_COPY_RECEIPT.txt   every line of the token copy that differs from the public source
 ```
 
@@ -67,8 +69,8 @@ without the flag builds the same binary.
 Expected: `mindc --version` prints `mind 0.10.4` on its first line; `check` and `build` exit 0 (`check`
 also prints a note that 3 `.mind` files below this folder are not in its source
 set: they are the files of `pack/`, a separate package); the
-binary is 108,718 bytes with SHA-256
-`bf27469b5e351676e459ec4d585b5cd1272170bfd50eff1a5db24f3ee8f7b921` (two clean builds
+binary is 152,492 bytes with SHA-256
+`a558500f60db7243aa8be1cde179eb358d5e41f00d3789c3e293bc15e6541978` (two clean builds
 give the same bytes); the program exits 0; `export.txt` is 594,043 bytes, 6,279
 lines, with SHA-256
 
@@ -114,13 +116,26 @@ any other argument list gives no output and exit status 2. The mode code is in
 | `coupled M` (M 1..23) | the search of variant M with the checker that shares the model helper; one line `PASS <states> <transitions>` or `FAIL <states> <transitions> <property code> <trace length>`; exit 0 for both |
 | `rdiff K` (K 1..23) | one line `R <K> <a> <b>`: a = records (s, e) with s reachable in the baseline graph where `model_step(s, e, K)` differs from `model_step(s, e, 0)`; b = the same count over the states reachable in the graph of variant K; exit 0 |
 | `range` | lines `F <acc> <letter> <fold_step(acc, letter)>` for acc -2..9 (outer loop) and letter -2..13 (192 lines); `W <length> <fold_word(0, length)>` for length -1 and 6; `M <s> <e> <k> <model_step(s, e, k)>` for (s, e, k) = (-1,0,0), (8192,0,0), (0,-1,0), (0,27,0), (0,0,-1), (0,0,24); last line `T <calls out of range> <calls refused>`; exit 0 only when the two counts are equal (and no call inside the ranges is refused) |
+| `words` | 271,453 lines `W <length> <word> <r1> <r2>`, words in order of length 0 to 5, then word value 0 to 12^length - 1 (letter j is (word / 12^j) % 12); r1 = `fold_word(word, length)`; r2 is `-`: `model.mind` holds no second fold; exit 0 |
+| `positional` | 300 lines `P <position> <letter> <r>` (position 0..24 outer, letter 0..11; r = `positional_fold(position, letter, -1)`), then `Q 1 <r>` (25 entries N/A PASS) and `Q 2 <r>` (the empty word): the two closing cases of `check_positional_cases`; 302 lines; exit 0 |
+| `e2e` | 271,453 lines `A <length> <word> <out>` in the order of `words`: out = the output code of start after issue (events 0 then 1, variant 0) from the state with obligations = "all required pass", applicability = "resolved" and required set = "some required" of the fold state of the word, the other seven flags 1, permit NONE, binding stale; exit 0 |
+| `foldvar V` (V 1..27) | 271,453 lines `W <length> <word> <r>` in the order of `words` for fold variant V: 1..25 the fold without letter V - 1, 26 a STALE verdict read as PASS, 27 acceptance without the "some required" bit (the numbering of the `D` lines); exit 0 |
+| `foldcheck` | checks the row tables that `words`, `positional`, `foldvar V` and `e2e` print: line `w <lines> <r1 = 1> <admitted by specification_word>`, line `p <lines> <P lines as expected> <Q lines as expected>`, 27 lines `V <V> <words that differ from r1> <positional cases that differ>`, line `a <lines> <NORMAL outputs> <mismatches>`, last line `F <failed checks>`; exit 0 only when every check holds |
+| `export K` (K 0..23) | the export above with the `S`, `T`, `H` and `C` lines computed on the graph of variant K; `export 0` is byte-equal to the run with no argument. For K > 0 the graph is not compared with the closed form and the `H` digests are not compared with `src/pins.mind` (they pin the baseline) |
+| `events K` (K 0..23) | 10 lines `Y <k> <n> <z>`, k = 0..9 (flag k), by the behaviour of variant K from the initial state: z = 1 when the binding is stale after the events issue, invalidate k; n = 1 when the events invalidate k, issue, start give no NORMAL output (flag k is a normal condition); exit 0 |
+| `pins` | the text of `src/pins.mind`, computed from the digests of the `H` and `G` lines; exit 0 |
 
 Expected: `table 0` has the SHA-256
 `075d0205e91f03ea7ffa439c2f5d96f37f4469bd3bc058aa6b5e43a52502e417`, and tables 0 to 15
 have the digests `f.0` to `f.15` of `../expected/w0_digests.txt`; `coupled 9` prints
 `PASS 3088 83376`; `range` ends with `T 104 104`; `rdiff 16` to `rdiff 23` print
 `R 16 36 18`, `R 17 2044 2044`, `R 18 4 4`, `R 19 1030 1030`, `R 20 36 18432`,
-`R 21 2 2`, `R 22 2 2`, `R 23 58 58`.
+`R 21 2 2`, `R 22 2 2`, `R 23 58 58`; `foldcheck` ends with `a 271453 2541 0` and `F 0`;
+its `V` lines are `V 1 3421 7`, `V 2 3420 7`, `V 3 3409 7`, `V 4 3330 7`, `V 5 2839 7`,
+`V 6 0 7` to `V 25 0 7`, `V 26 5425 25`, `V 27 1365 0` (the slot variants 6 to 25 leave out
+a slot that no word of length 0 to 5 has; each of them differs on 7 positional cases);
+`export 7` prints `C 3088 83376 27 15 27 42`; `events 0` prints `Y k 1 1` for k = 0..8 and
+`Y 9 0 0`; `pins | cmp - src/pins.mind` exits 0.
 
 Variants 16 to 23 are rule changes added to `model_step`, one branch each: 16 a restore
 makes a READY binding fresh; 17 issue does not test the nine conditions; 18 issue is
@@ -132,6 +147,10 @@ are not part of the 42 variants of the export, and the export does not change wi
 
 Each check of a mode can fail. The trees under `../gate/fixtures/model/` are this project
 with one changed hunk in `src/model.mind`; their `selfcheck` (or `range`) exits nonzero.
+`../gate/fixtures/model/e2e_swap` changes `src/folds.mind`: the fold-to-flag mapping of `e2e`
+with flags 2 (required set) and 9 (logging) exchanged; its `e2e` output differs on 1,365
+lines and its `foldcheck` exits 1. (An exchange of two of the flags 0 to 2 gives the same
+`e2e` output: start tests the nine conditions together.)
 `../expected/model_additions.txt` names each tree and its change.
 
 ## Check it
@@ -161,7 +180,9 @@ again from one run of the exporter:
 ./mkpins.sh export.txt > src/pins.mind
 ```
 
-The script reads the `H` and `G` lines of `export.txt`. The gate fails when the output differs from its pinned SHA-256.
+The script reads the `H` and `G` lines of `export.txt`. The mode `pins` prints the same
+text from the digests that the program computes (`./target/debug/pr25export pins | cmp - src/pins.mind`).
+The gate fails when the output differs from its pinned SHA-256.
 
 ## What this does not show
 

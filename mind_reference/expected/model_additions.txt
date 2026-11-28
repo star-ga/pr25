@@ -28,19 +28,19 @@ variants.mind:103-120  count_differ(vis, m): the count of the R line, moved out 
 variants.mind:154      the R line calls count_differ.
 variants.mind:197,205  the D 26 and D 27 lines call stale_witness_detected and vacuous_witness_detected (same output).
 out.mind:72-78         new_writer(): a buffered writer on standard output.
-main.mind:22           `import modes;`.
-main.mind:172          the export is the function export_all (the former body of main, unchanged).
-main.mind:263-270      main: no argument -> export_all; any argument -> run_mode of modes.mind.
+main.mind:25           `import modes;` (main.mind:26 `import page;`, section 5).
+main.mind:205          the export is the function export_all (the former body of main; since section 5 it takes the variant k).
+main.mind:303-320      main: no argument -> export_all(0); `export K` and `pins` (section 5); any other argument -> run_mode of modes.mind.
 #
 # 3. New file model/src/modes.mind: the argument modes. Arguments are decimal ("0", or a digit 1-9 and at most
 #    8 more digits); any other argument list gives no output and exit 2.
-modes.mind:236 selfcheck   the five lines of EXPECTED_OUTPUT.txt; the exit status of run_reference_checks (0 when every check holds).
-modes.mind:240 table K     K = 0..23: model_step(s, e, K) for s = 0..8191, e = 0..26, one decimal per line (221,184 lines).
-modes.mind:77  coupled M   M = 1..23: search of variant M with the checker that shares the model helper (run_bfs mode 1, prop_old):
+modes.mind:297 selfcheck   the five lines of EXPECTED_OUTPUT.txt; the exit status of run_reference_checks (0 when every check holds).
+modes.mind:301 table K     K = 0..23: model_step(s, e, K) for s = 0..8191, e = 0..26, one decimal per line (221,184 lines).
+modes.mind:138 coupled M   M = 1..23: search of variant M with the checker that shares the model helper (run_bfs mode 1, prop_old):
                            `PASS <states> <transitions>` or `FAIL <states> <transitions> <property code> <trace length>`; exit 0.
-modes.mind:109 rdiff K     K = 1..23: `R <K> <a> <b>`; a = records (s, e) over the states of the baseline graph where variant K
+modes.mind:170 rdiff K     K = 1..23: `R <K> <a> <b>`; a = records (s, e) over the states of the baseline graph where variant K
                            differs from the baseline, b = the same count over the states of the graph of variant K.
-modes.mind:211 range       fold_step, fold_word and model_step called outside their input ranges: `F`, `W` and `M` lines,
+modes.mind:272 range       fold_step, fold_word and model_step called outside their input ranges: `F`, `W` and `M` lines,
                            then `T <calls out of range> <calls refused>`; exit 0 only when the two counts are equal and no call
                            inside the ranges is refused.
 #
@@ -54,3 +54,27 @@ invalidation_keeps_binding   selfcheck exit 1  model mutant: an invalidation of 
 start_accepts_consumed       selfcheck exit 1  model mutant: start accepts a CONSUMED permit (`permit == 1 || permit == 3`).
 fold_accepts_empty           selfcheck exit 1  fold mutant: fold_word accepts without the "some required" bit (empty required set).
 fold_stale_as_pass           selfcheck exit 1  fold mutant: fold_step keeps "all required pass" on a STALE verdict.
+#
+# 5. Fold modes and page data modes (version 0.5.0 work). No change in model.mind; the output with no argument
+#    is unchanged (SHA-256 4b228f500b68f57d2f5f773527f9933fdf7225ee4f0b995604f55bdaf4d954b6).
+folds.mind:186 words       271,453 lines `W <length> <word> <r1> <r2>`: r1 = fold_word (model.mind:337); r2 = `-` (model.mind
+                           holds no second fold). Words in order of length 0..5, then word value 0..12^length - 1.
+folds.mind:190 positional  300 lines `P <position> <letter> <r>` (r = positional_fold(position, letter, -1), model.mind:393),
+                           then `Q 1 <r>` (25 entries N/A PASS) and `Q 2 <r>` (the empty word), the closing cases of
+                           check_positional_cases (model.mind:425-433).
+folds.mind:194 e2e         271,453 lines `A <length> <word> <out>`: out = output code of start after issue (variant 0) from
+                           e2e_state (folds.mind:98) of the fold state of the word: flag 0 obligations = bit 2 (all required
+                           pass), flag 1 applicability = bit 0 (resolved), flag 2 required set = bit 1 (some required), flags
+                           3..9 = 1, permit NONE, binding stale.
+folds.mind:198 foldvar V   V = 1..27: 271,453 lines `W <length> <word> <r>` for fold variant V (variant_word, folds.mind:61):
+                           1..25 the fold without letter V - 1, 26 STALE read as PASS (stale_as_pass), 27 acceptance
+                           without bit 1 (vacuous_accepts); the numbering of the D lines (variants.mind:182).
+folds.mind:388 foldcheck   checks the row tables of the four modes above (the same tables that they print); exit 0 only when
+                           every check holds.
+page.mind:11   events K    K = 0..23: 10 lines `Y <k> <n> <z>` (flag k = 0..9) by the behaviour of variant K from state 1023.
+main.mind:205  export K    K = 0..23: export_all(k); the S, T, H and C lines come from the graph of variant k; for k > 0 the
+                           closed-form test and the H pin test are not made; `export 0` = the output with no argument.
+main.mind:278  pins        the text of src/pins.mind from the digests (print_pins, page.mind:90), the text of mkpins.sh.
+modes.mind:56-110          arg_slice and arg_is_positional (the mode word `positional` has 10 bytes), the packed mode words.
+modes.mind:317             run_mode dispatches words, e2e, foldcheck, positional, foldvar V and events K.
+fixtures/model/e2e_swap    foldcheck exit 1  e2e_state with flags 2 and 9 exchanged (folds.mind:103); e2e differs on 1,365 lines.
