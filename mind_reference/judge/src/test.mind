@@ -13,7 +13,7 @@ import patch;
 import names;
 
 pub fn jt_expected() -> i64 {
-    return 40;
+    return 41;
 }
 
 fn jt_dec(v: i64) -> i64 {
@@ -65,6 +65,23 @@ fn jt_reader(cnt: i64, base: i64, fx: i64) -> i64 {
     }
     jt_ok(cnt, ok);
     print("table_xbyte.patch: a table with one x byte is refused at the line of the patch\n");
+    return 0;
+}
+
+// table_long.patch: a table of 221,185 lines is refused at line 221185 (reason 6).
+fn jt_long(cnt: i64, base: i64, fx: i64) -> i64 {
+    let info: i64 = io_zalloc(16);
+    let st: i64 = io_zalloc(16);
+    let bl: i64 = pt_apply(base, fx, nm_long(), info);
+    let mut ok: i64 = 0;
+    if bl != 0 && tb_parse(io_blob_addr(bl), io_blob_len(bl), st) == 0 {
+        if io_ld(st, 0) == 221185 && io_ld(st, 1) == 6 {
+            ok = 1;
+        }
+        tb_say(st)
+    }
+    jt_ok(cnt, ok);
+    print("table_long.patch: a table of 221185 lines is refused at line 221185\n");
     return 0;
 }
 
@@ -301,6 +318,7 @@ pub fn jt_suite(base: i64, t0: i64, rt: i64, rb: i64, fx: i64) -> i64 {
     jt_ok(cnt, ok0);
     print("the base table passes with the 11 rows of the rules file\n");
     jt_reader(cnt, base, fx);
+    jt_long(cnt, base, fx);
     let info: i64 = io_zalloc(16);
     let st: i64 = io_zalloc(16);
     let mut k: i64 = 1;

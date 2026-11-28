@@ -80,4 +80,5 @@ first and say why.
 ## Fixtures
 
 `../gate/fixtures/judge/README.txt` lists the red and green fixtures. A full table is not
-committed: each changed table is a short patch of table 0 that the mode `test` applies.
+committed: each changed table is a short patch of table 0 that the mode `test` applies,
+or (for the table without PROTECTIVE output) a change that the mode `test` makes itself.

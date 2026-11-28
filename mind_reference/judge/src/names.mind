@@ -74,3 +74,8 @@ pub fn nm_noissue() -> i64 {
     io_add8(s, 95, 110, 111, 95, 105, 115, 115, 117);
     return nm_patch(io_add8(s, 101, 0, 0, 0, 0, 0, 0, 0));
 }
+
+// "table_long.patch"
+pub fn nm_long() -> i64 {
+    return nm_patch(io_add8(nm_w(116, 97, 98, 108, 101, 95, 108, 111), 110, 103, 0, 0, 0, 0, 0, 0));
+}

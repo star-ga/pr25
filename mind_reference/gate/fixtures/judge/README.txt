@@ -5,10 +5,12 @@ Patch files (*.patch) state a changed table in a few lines. Lines:
   # ...                       a comment
   set <line> <old> <new>      line <line> of table 0 must hold <old>; it becomes <new>
   cut <line> <old>            line <line> of table 0 must hold <old>; it is removed
+  add <line> <old> <new>      line <line> of table 0 must hold <old>; it stays and a line <new> follows it
 Line numbers are those of table 0 and are strictly ascending. Line 27 * s + e + 1 is the record of state s and event e.
 
 table_short.patch        221,183 lines: refused at line 221184
 table_xbyte.patch        one x byte: refused at its line
+table_long.patch         221,185 lines: refused at line 221185
 planted_01 .. 11.patch   one changed record each: a violation of that property and of no other
 part_a_minus_01 .. 11.tbl  the rules file without the row of that code (checked byte for byte):
                          the planted table of that code then passes grant safety
