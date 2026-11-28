@@ -369,3 +369,30 @@ G12 FAIL, verbatim:
 ```
 
 The selftest is not green. Its open points: the 13 `wait` lines of the G12 and G13 pair folders are refused, because G12 and G13 are now in the gate table and no other line form names a folder or a file that a gate reads on every run; `lint/renamed_copy` fails G1 (its second file has another layout on purpose, and `mindc check` refuses an unformatted file); `runner/good` fails the `all` line (the tree has no spec, judge, boundary, boundary_oracle, v04port or evidence); 47 entries of the fixture folders have no line (40 files of `fixtures/judge`, `spec/one_row`, `lint/PAIRS.txt`, `tokendiff/PAIRS.txt`, `tokendiff/empty_operand`, `tokendiff/list_r_tag`, `tokendiff/side_a_differs`, `boundary/README.md`); coverage has no held line for `all`, G5, G6 and G7. Each other line holds, the red tree lines of G11, G12, G13 and G14 included.
+
+## 2026-11-27: gate table G1 to G7 and G11 to G14 green, selftest green
+
+Compiler: the public mindc 0.10.4 release (`mind 0.10.4`, compiler binary SHA-256 `eb0b96d6f0f52c65199df22824e31a93b27119bff60dc239f530a36c28bc0502`), native backend only. x86-64 Linux. The tree of commit 91af7f2f3329ff3f2b1c7dc898e1534b9fdfa189, from a fresh clone. No MLIR run.
+
+| Command | Result |
+|---|---|
+| `"$MINDC" check` and `"$MINDC" build --backend native` in each folder of `gate/PROJECTS.txt` (model, model/pack, gate, boundary, boundary_oracle, spec, judge, v04port) | exit 0 each |
+| `target/debug/pr25gate "$MINDC"` | `TOTALS: pass=11 fail=0`, exit 0: G1 to G7 and G11 to G14 PASS |
+| `target/debug/pr25gate "$MINDC" selftest` | `SELFTEST: lines=98 held=98 failed=0`, exit 0; `  PASS  92 entries, each the path of a line`; each coverage line PASS |
+| `target/debug/pr25gate "$MINDC" tree mind_reference/gate/fixtures/runner/wrong_output` | `TOTALS: pass=4 fail=7`, exit 1 (the negative control) |
+| `target/debug/pr25gate "$MINDC" unit` | `unit: pass=21 fail=0`, exit 0 |
+| `verify/run_native_export_gate.sh`, `verify/run_pack_gate.sh`, `verify/run_artifact_gate.sh` | `TOTALS: pass=7 fail=0`, `TOTALS: pass=23 fail=0`, `TOTALS: pass=21 fail=0`, exit 0 each |
+
+The receipt line of the first command:
+
+```
+RECEIPT W0(h): counts 3078 83106 271453 302 42, table 0 records 221184, sha256 075d0205e91f03ea7ffa439c2f5d96f37f4469bd3bc058aa6b5e43a52502e417: equal to mind_reference/EXPECTED_OUTPUT.txt and row h of mind_reference/expected/w0_digests.txt
+```
+
+G12 on this tree, verbatim:
+
+```
+  PASS  356 file pairs of two projects: 0 with the same SHA-256 or a shared function body
+```
+
+The list mode of the boundary oracle now puts each byte into one class in the step of its one scan, so the oracle has no separate digit test. Its 7,000 descriptor records, its hand cases and the corpus cases give the same results as before. The selftest has three new line forms: `. all pass - -` (the full gate table on the repository root), `control` (a red control that a gate runs in every run of itself, named by a PASS line of that gate on the repository root) and `data` (a path that a gate reads; it counts for no gate). G7 names its judge fixtures by count only, so they have `data` lines, and the tree `fixtures/runner/judge_red` holds the red coverage of G7.
