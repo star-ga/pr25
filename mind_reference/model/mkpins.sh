@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Legacy: not run by any gate of v0.5. Replaced by G16 of mind_reference/gate.
 # Write src/pins.mind from the H and G lines of one run of the exporter.
 # Usage: ./mkpins.sh <exporter output> > src/pins.mind
 # The pins are a self-check: a changed rule line changes a digest and the program exits 6.

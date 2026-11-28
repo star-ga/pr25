@@ -79,3 +79,35 @@ is and which check of the native gate runner `gate/` (`pr25gate`) covers it now.
    prints it in its receipt line (see `GATE_LOG.md`), and the line says whether it equals
    the digest of row h of `expected/w0_digests.txt` (the record of the last v0.4 gate run;
    row c, the record of the Python reference, holds the same digest).
+
+## v0.5.0: the port to the native backend
+
+The v0.4 source does not build on the native backend: the backend refuses a
+`bool` value outside a direct condition. The native project `model/` therefore
+holds an i64 token copy of `src/pr25_reference.mind`. The copy keeps every line
+number. Its changes are the hunks of `../model/TOKEN_COPY_RECEIPT.txt` (the
+output of `diff ../src/pr25_reference.mind ../expected/port_snapshot.mind`):
+
+- a `bool` value is written as `i64`;
+- `! x` is written as `(x == 0)`;
+- `fn` is written as `pub fn`;
+- `main` is renamed `run_reference_checks`;
+- the two header lines say so.
+
+The rules of these changes are declared in `../expected/port_declared_changes.txt`.
+Gate G13 of `gate/` (link 2 of the source chain) compares the token streams of the
+v0.4 source and of the port snapshot against that list: a difference that no rule
+declares is a failure, and each rule must be used exactly its declared number of
+times. Link 1 checks the formatting change described above, and link 3 checks that
+the model project gives the same 16 tables and the same five self-check lines as the
+port snapshot. `docs/token_diff.py` is legacy and is not run by any gate of v0.5.
+
+The second change (the faulty-fold witnesses). Before, the two witnesses of the
+mutation check of the model counted constants (`found = found + 1` and
+`let vacuous_mutant: i64 = 1;`), so they could not fail. In v0.5 the two faulty
+folds (a STALE verdict read as PASS, and acceptance of the empty set of required
+obligations) are executed on a witness input, and each witness counts only when the
+faulty fold accepts the input and the real fold rejects it. The two functions are
+`stale_witness_detected` and `vacuous_witness_detected` of `../model/src/model.mind`.
+The output of the model does not change. The full list of the changes from the port
+snapshot to `model/` is `../expected/model_additions.txt`.

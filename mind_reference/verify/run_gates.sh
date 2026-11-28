@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Legacy: not run by any gate of v0.5. Replaced by G1 to G4 of mind_reference/gate.
 # PR-25 gate runner for the MIND source in src/, built through the MLIR route (see below).
 # Builds from source and runs every gate. The exporter in model/ is built by the native
 # backend; its gates are run_native_export_gate.sh and run_pack_gate.sh.

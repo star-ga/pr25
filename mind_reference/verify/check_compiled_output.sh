@@ -1,4 +1,5 @@
 #!/bin/sh
+# Legacy: not run by any gate of v0.5. Replaced by G2 of mind_reference/gate.
 # Tests an ALREADY COMPILED binary. Does not compile, transpile, or substitute Python.
 set -eu
 if [ "$#" -ne 1 ]; then

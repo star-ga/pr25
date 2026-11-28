@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Legacy: not run by any gate of v0.5. Replaced by G5 of mind_reference/gate.
 """Second reference implementation of the PR-25 finite admission model, by the
 same authors as the MIND source.
 

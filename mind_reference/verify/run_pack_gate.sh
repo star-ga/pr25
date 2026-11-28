@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Legacy: not run by any gate of v0.5. Replaced by G16 of mind_reference/gate.
 # PR-25 pack gate. Builds the exporter (model/) and the packer (model/pack/) with the public
 # mindc 0.10.4 release on the NATIVE backend (the compiler reports zero MLIR/LLVM/clang; see
 # model/README.md), each twice from clean folders, runs the exporter, packs its output into the

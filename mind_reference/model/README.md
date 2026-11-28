@@ -193,7 +193,7 @@ The gate fails when the output differs from its pinned SHA-256.
   certification, or a physical robot safety proof.
 - The number 25 is not claimed complete or minimal. The 42 faulty variants are a
   selected set; detecting them is not a coverage figure.
-- The compiler `mindc` is written in Rust. This is not a self-hosted toolchain.
+- The project sources are MIND. They are compiled by the public mindc 0.10.4 release, a Rust-hosted compiler. This is not a self-hosted toolchain.
 - Equality with the Python model is shown for the items the gate compares. It is
   same operator, same machine, not third-party review.
 - `X` counts, `O` lines and `P` lines depend on the variant definitions in
