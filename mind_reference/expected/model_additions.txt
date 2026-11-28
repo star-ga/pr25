@@ -57,24 +57,26 @@ fold_stale_as_pass           selfcheck exit 1  fold mutant: fold_step keeps "all
 #
 # 5. Fold modes and page data modes (version 0.5.0 work). No change in model.mind; the output with no argument
 #    is unchanged (SHA-256 4b228f500b68f57d2f5f773527f9933fdf7225ee4f0b995604f55bdaf4d954b6).
-folds.mind:186 words       271,453 lines `W <length> <word> <r1> <r2>`: r1 = fold_word (model.mind:337); r2 = `-` (model.mind
+folds.mind:232 words       271,453 lines `W <length> <word> <r1> <r2>`: r1 = fold_word (model.mind:337); r2 = `-` (model.mind
                            holds no second fold). Words in order of length 0..5, then word value 0..12^length - 1.
-folds.mind:190 positional  300 lines `P <position> <letter> <r>` (r = positional_fold(position, letter, -1), model.mind:393),
+folds.mind:236 positional  300 lines `P <position> <letter> <r>` (r = positional_fold(position, letter, -1), model.mind:393),
                            then `Q 1 <r>` (25 entries N/A PASS) and `Q 2 <r>` (the empty word), the closing cases of
                            check_positional_cases (model.mind:425-433).
-folds.mind:194 e2e         271,453 lines `A <length> <word> <out>`: out = output code of start after issue (variant 0) from
-                           e2e_state (folds.mind:98) of the fold state of the word: flag 0 obligations = bit 2 (all required
+folds.mind:240 e2e         271,453 lines `A <length> <word> <out>`: out = output code of start after issue (variant 0) from
+                           e2e_state (folds.mind:144) of the fold state of the word: flag 0 obligations = bit 2 (all required
                            pass), flag 1 applicability = bit 0 (resolved), flag 2 required set = bit 1 (some required), flags
                            3..9 = 1, permit NONE, binding stale.
-folds.mind:198 foldvar V   V = 1..27: 271,453 lines `W <length> <word> <r>` for fold variant V (variant_word, folds.mind:61):
+folds.mind:244 foldvar V   V = 1..27: 271,453 lines `W <length> <word> <r>` for fold variant V (variant_word, folds.mind:107):
                            1..25 the fold without letter V - 1, 26 STALE read as PASS (stale_as_pass), 27 acceptance
                            without bit 1 (vacuous_accepts); the numbering of the D lines (variants.mind:182).
-folds.mind:373 foldcheck   checks the row tables of the four modes above (the same tables that they print); exit 0 only when
-                           every check holds.
+folds.mind:482 foldcheck   checks the row tables of the four modes above (the same tables that they print) and counts the
+                           text of each mode through the same print call (rows_text, folds.mind:42) with the writing turned
+                           off: 271,453 lines (302 for positional) and the bytes that the line form gives by arithmetic
+                           (word_text_bytes, folds.mind:311); exit 0 only when every check holds.
 page.mind:11   events K    K = 0..23: 10 lines `Y <k> <n> <z>` (flag k = 0..9) by the behaviour of variant K from state 1023.
 main.mind:205  export K    K = 0..23: export_all(k); the S, T, H and C lines come from the graph of variant k; for k > 0 the
                            closed-form test and the H pin test are not made; `export 0` = the output with no argument.
 main.mind:278  pins        the text of src/pins.mind from the digests (print_pins, page.mind:90), the text of mkpins.sh.
 modes.mind:56-110          arg_slice and arg_is_positional (the mode word `positional` has 10 bytes), the packed mode words.
 modes.mind:317             run_mode dispatches words, e2e, foldcheck, positional, foldvar V and events K.
-fixtures/model/e2e_swap    foldcheck exit 1  e2e_state with flags 2 and 9 exchanged (folds.mind:103); e2e differs on 1,365 lines.
+fixtures/model/e2e_swap    foldcheck exit 1  e2e_state with flags 2 and 9 exchanged (folds.mind:149); e2e differs on 1,365 lines.

@@ -35,8 +35,11 @@ fn row_get(t: i64, i: i64, j: i64) -> i64 {
     return ld(t, 1 + 5 * i + j);
 }
 
-// Prints every row; dash = 1 adds the column ` -` before the line feed.
-fn rows_print(t: i64, dash: i64) -> i64 {
+// Text of row table t: one line per row, the tag, its numbers, ` -` when dash = 1, a line feed. The
+// text leaves in blocks; before a block leaves, its line feeds and bytes are added to counter c (slot 0
+// lines, slot 1 bytes). write = 0 counts the same blocks and writes nothing: foldcheck counts the text
+// of a mode through the same call that prints it.
+fn rows_text(t: i64, dash: i64, c: i64, write: i64) -> i64 {
     let o: i64 = new_writer();
     let mut i: i64 = 0;
     while i < ld(t, 0) {
@@ -51,9 +54,52 @@ fn rows_print(t: i64, dash: i64) -> i64 {
             put_byte(o, 45)
         }
         end_line(o);
+        // A line has at most 80 bytes, so the block leaves before put_byte flushes it (at 1,048,000).
+        if ld(o, 1) >= 1000000 {
+            block_out(o, c, write)
+        }
         i = i + 1;
     }
-    return flush(o);
+    return block_out(o, c, write);
+}
+
+// Adds the line feeds and the bytes of the block in writer o to counter c; then writes the block
+// (write = 1) or drops it (write = 0).
+fn block_out(o: i64, c: i64, write: i64) -> i64 {
+    let base: i64 = ld(o, 0);
+    let size: i64 = ld(o, 1);
+    let mut feeds: i64 = 0;
+    let mut k: i64 = 0;
+    while k < size {
+        if __mind_load_i8(base + k) == 10 {
+            feeds = feeds + 1;
+        }
+        k = k + 1;
+    }
+    st(c, 0, ld(c, 0) + feeds);
+    st(c, 1, ld(c, 1) + size);
+    if write == 1 {
+        return flush(o);
+    }
+    st(o, 1, 0);
+    return 0;
+}
+
+// A new counter for rows_text: 0 lines, 0 bytes.
+fn text_count() -> i64 {
+    let c: i64 = __mind_alloc(16);
+    st(c, 0, 0);
+    st(c, 1, 0);
+    return c;
+}
+
+// The text of `words` (with the column ` -`) and of the other fold modes, printed or only counted.
+fn words_text(t: i64, c: i64, write: i64) -> i64 {
+    return rows_text(t, 1, c, write);
+}
+
+fn plain_text(t: i64, c: i64, write: i64) -> i64 {
+    return rows_text(t, 0, c, write);
 }
 
 // Fold variant v on a word: v = 1..25 skips letter v - 1 (the omit-one-slot form of positional_fold),
@@ -184,19 +230,19 @@ fn foldvar_table(t: i64, v: i64) -> i64 {
 }
 
 pub fn mode_words() -> i64 {
-    return rows_print(words_table(), 1);
+    return words_text(words_table(), text_count(), 1);
 }
 
 pub fn mode_positional() -> i64 {
-    return rows_print(positional_table(), 0);
+    return plain_text(positional_table(), text_count(), 1);
 }
 
 pub fn mode_e2e() -> i64 {
-    return rows_print(e2e_table(rows_new(271453)), 0);
+    return plain_text(e2e_table(rows_new(271453)), text_count(), 1);
 }
 
 pub fn mode_foldvar(v: i64) -> i64 {
-    return rows_print(foldvar_table(rows_new(271453), v), 0);
+    return plain_text(foldvar_table(rows_new(271453), v), text_count(), 1);
 }
 
 // 1 when row i of t has the tag, three numbers and the pair (length, word).
@@ -232,12 +278,63 @@ fn check_word_rows(t: i64, tag: i64) -> i64 {
     return i;
 }
 
+// Check line head: the tag and three numbers; put_text_check ends the line.
 fn put_check(o: i64, tag: i64, a: i64, b: i64, c: i64) -> i64 {
     put_tag(o, tag);
     put_val(o, a);
     put_val(o, b);
     put_val(o, c);
+    return 0;
+}
+
+// Sum of the decimal digit counts of the numbers 0 to n - 1 (0 has one digit), one decade at a time.
+fn digit_total(n: i64) -> i64 {
+    let mut total: i64 = 0;
+    let mut low: i64 = 0;
+    let mut high: i64 = 10;
+    let mut width: i64 = 1;
+    while low < n {
+        let mut top: i64 = high;
+        if n < high {
+            top = n;
+        }
+        total = total + (top - low) * width;
+        low = high;
+        high = high * 10;
+        width = width + 1;
+    }
+    return total;
+}
+
+// Bytes of the text of a word mode by arithmetic on its line form `<tag> <length> <word> <r>` (length and
+// r one digit each) with ` -` when dash = 1: a line has 7 + 2 * dash bytes and the digits of the word.
+fn word_text_bytes(dash: i64) -> i64 {
+    let mut total: i64 = 0;
+    let mut count: i64 = 1;
+    let mut length: i64 = 0;
+    while length <= 5 {
+        total = total + count * (7 + 2 * dash) + digit_total(count);
+        count = count * 12;
+        length = length + 1;
+    }
+    return total;
+}
+
+// Bytes of the text of `positional`: 300 lines `P <p> <letter> <r>` (6 bytes and the digits of p and of
+// the letter), then two lines `Q <case> <r>` of 6 bytes.
+fn positional_text_bytes() -> i64 {
+    return 300 * 6 + 12 * digit_total(25) + 25 * digit_total(12) + 2 * 6;
+}
+
+// Ends a check line with the counted text of a mode, ` <lines> <bytes>`; 1 when they are not the
+// expected lines and bytes.
+fn put_text_check(o: i64, c: i64, lines: i64, bytes: i64) -> i64 {
+    put_val(o, ld(c, 0));
+    put_val(o, ld(c, 1));
     end_line(o);
+    if ld(c, 0) != lines || ld(c, 1) != bytes {
+        return 1;
+    }
     return 0;
 }
 
@@ -260,7 +357,10 @@ fn check_words_rows(o: i64, t: i64) -> i64 {
         i = i + 1;
     }
     put_check(o, 119, lines, r1, spec);
-    if lines != 271453 || lines != check_words() || r1 != spec || bad != 0 || r1 == 0 {
+    let c: i64 = text_count();
+    words_text(t, c, 0);
+    let text_bad: i64 = put_text_check(o, c, check_words(), word_text_bytes(1));
+    if lines != 271453 || lines != check_words() || r1 != spec || bad != 0 || r1 == 0 || text_bad != 0 {
         return 1;
     }
     return 0;
@@ -288,7 +388,10 @@ fn check_positional_rows(o: i64, t: i64) -> i64 {
         i = i + 1;
     }
     put_check(o, 112, ld(t, 0), ok_p, ok_q);
-    if ld(t, 0) != 302 || ld(t, 0) != check_positional_cases() || ok_p != 300 || ok_q != 2 {
+    let c: i64 = text_count();
+    plain_text(t, c, 0);
+    let text_bad: i64 = put_text_check(o, c, check_positional_cases(), positional_text_bytes());
+    if ld(t, 0) != 302 || ld(t, 0) != check_positional_cases() || ok_p != 300 || ok_q != 2 || text_bad != 0 {
         return 1;
     }
     return 0;
@@ -339,7 +442,10 @@ fn check_variant_rows(o: i64, w: i64, t: i64, v: i64) -> i64 {
         i = i + 1;
     }
     put_check(o, 86, v, wd, pd);
-    if lines != 271453 || (wd == 0 && pd == 0) {
+    let c: i64 = text_count();
+    plain_text(t, c, 0);
+    let text_bad: i64 = put_text_check(o, c, 271453, word_text_bytes(0));
+    if lines != 271453 || (wd == 0 && pd == 0) || text_bad != 0 {
         return 1;
     }
     return 0;
@@ -364,7 +470,10 @@ fn check_e2e_rows(o: i64, t: i64) -> i64 {
         i = i + 1;
     }
     put_check(o, 97, lines, normal, bad);
-    if lines != 271453 || bad != 0 || normal == 0 {
+    let c: i64 = text_count();
+    plain_text(t, c, 0);
+    let text_bad: i64 = put_text_check(o, c, 271453, word_text_bytes(0));
+    if lines != 271453 || bad != 0 || normal == 0 || text_bad != 0 {
         return 1;
     }
     return 0;

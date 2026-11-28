@@ -69,8 +69,8 @@ without the flag builds the same binary.
 Expected: `mindc --version` prints `mind 0.10.4` on its first line; `check` and `build` exit 0 (`check`
 also prints a note that 3 `.mind` files below this folder are not in its source
 set: they are the files of `pack/`, a separate package); the
-binary is 151,931 bytes with SHA-256
-`883ffe0979ecbffeb19f218faf85c279916db11e2e78195c51596ca060fbcfd8` (two clean builds
+binary is 157,614 bytes with SHA-256
+`410bb0a1556a92ac05822ec2cd08c80e6330c280457b96a3bb0c370d57a1f95e` (two clean builds
 give the same bytes); the program exits 0; `export.txt` is 594,043 bytes, 6,279
 lines, with SHA-256
 
@@ -120,7 +120,7 @@ any other argument list gives no output and exit status 2. The mode code is in
 | `positional` | 300 lines `P <position> <letter> <r>` (position 0..24 outer, letter 0..11; r = `positional_fold(position, letter, -1)`), then `Q 1 <r>` (25 entries N/A PASS) and `Q 2 <r>` (the empty word): the two closing cases of `check_positional_cases`; 302 lines; exit 0 |
 | `e2e` | 271,453 lines `A <length> <word> <out>` in the order of `words`: out = the output code of start after issue (events 0 then 1, variant 0) from the state with obligations = "all required pass", applicability = "resolved" and required set = "some required" of the fold state of the word, the other seven flags 1, permit NONE, binding stale; exit 0 |
 | `foldvar V` (V 1..27) | 271,453 lines `W <length> <word> <r>` in the order of `words` for fold variant V: 1..25 the fold without letter V - 1, 26 a STALE verdict read as PASS, 27 acceptance without the "some required" bit (the numbering of the `D` lines); exit 0 |
-| `foldcheck` | checks the row tables that `words`, `positional`, `foldvar V` and `e2e` print: line `w <lines> <r1 = 1> <admitted by specification_word>`, line `p <lines> <P lines as expected> <Q lines as expected>`, 27 lines `V <V> <words that differ from r1> <positional cases that differ>`, line `a <lines> <NORMAL outputs> <mismatches>`, last line `F <failed checks>`; exit 0 only when every check holds |
+| `foldcheck` | checks the row tables that `words`, `positional`, `foldvar V` and `e2e` print, and counts the text of each mode through the same print call with the writing turned off: line `w <rows> <r1 = 1> <admitted by specification_word> <text lines> <text bytes>`, line `p <rows> <P lines as expected> <Q lines as expected> <text lines> <text bytes>`, 27 lines `V <V> <words that differ from r1> <positional cases that differ> <text lines> <text bytes>`, line `a <rows> <NORMAL outputs> <mismatches> <text lines> <text bytes>`, last line `F <failed checks>`; the text must have 271,453 lines (302 for `positional`) and the bytes that the line form gives by arithmetic; exit 0 only when every check holds |
 | `export K` (K 0..23) | the export above with the `S`, `T`, `H` and `C` lines computed on the graph of variant K; `export 0` is byte-equal to the run with no argument. For K > 0 the graph is not compared with the closed form and the `H` digests are not compared with `src/pins.mind` (they pin the baseline) |
 | `events K` (K 0..23) | 10 lines `Y <k> <n> <z>`, k = 0..9 (flag k), by the behaviour of variant K from the initial state: z = 1 when the binding is stale after the events issue, invalidate k; n = 1 when the events invalidate k, issue, start give no NORMAL output (flag k is a normal condition); exit 0 |
 | `pins` | the text of `src/pins.mind`, computed from the digests of the `H` and `G` lines; exit 0 |
@@ -130,9 +130,10 @@ Expected: `table 0` has the SHA-256
 have the digests `f.0` to `f.15` of `../expected/w0_digests.txt`; `coupled 9` prints
 `PASS 3088 83376`; `range` ends with `T 104 104`; `rdiff 16` to `rdiff 23` print
 `R 16 36 18`, `R 17 2044 2044`, `R 18 4 4`, `R 19 1030 1030`, `R 20 36 18432`,
-`R 21 2 2`, `R 22 2 2`, `R 23 58 58`; `foldcheck` ends with `a 271453 2541 0` and `F 0`;
-its `V` lines are `V 1 3421 7`, `V 2 3420 7`, `V 3 3409 7`, `V 4 3330 7`, `V 5 2839 7`,
-`V 6 0 7` to `V 25 0 7`, `V 26 5425 25`, `V 27 1365 0` (the slot variants 6 to 25 leave out
+`R 21 2 2`, `R 22 2 2`, `R 23 58 58`; `foldcheck` prints `w 271453 2541 2541 271453 3923668` and
+`p 302 300 2 302 2642`, ends with `a 271453 2541 0 271453 3380762` and `F 0`; its `V` lines
+end with `271453 3380762` and begin `V 1 3421 7`, `V 2 3420 7`, `V 3 3409 7`, `V 4 3330 7`,
+`V 5 2839 7`, `V 6 0 7` to `V 25 0 7`, `V 26 5425 25`, `V 27 1365 0` (the slot variants 6 to 25 leave out
 a slot that no word of length 0 to 5 has; each of them differs on 7 positional cases);
 `export 7` prints `C 3088 83376 27 15 27 42`; `events 0` prints `Y k 1 1` for k = 0..8 and
 `Y 9 0 0`; `pins | cmp - src/pins.mind` exits 0.
