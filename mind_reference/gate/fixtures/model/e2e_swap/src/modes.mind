@@ -99,6 +99,11 @@ fn word_foldvar() -> i64 {
     return (((((102 * 128 + 111) * 128 + 108) * 128 + 100) * 128 + 118) * 128 + 97) * 128 + 114;
 }
 
+fn word_foldpos() -> i64 {
+    // f o l d p o s
+    return (((((102 * 128 + 111) * 128 + 108) * 128 + 100) * 128 + 112) * 128 + 111) * 128 + 115;
+}
+
 fn word_foldcheck() -> i64 {
     // f o l d c h e c k
     return ((((((((102 * 128 + 111) * 128 + 108) * 128 + 100) * 128 + 99) * 128 + 104) * 128 + 101) * 128 + 99) * 128 + 107);
@@ -352,6 +357,9 @@ pub fn run_mode(argc: i64) -> i64 {
     }
     if w == word_foldvar() && k >= 1 && k <= 27 {
         return mode_foldvar(k);
+    }
+    if w == word_foldpos() && k >= 1 && k <= 27 {
+        return mode_foldpos(k);
     }
     if w == word_events() && k >= 0 && k <= 23 {
         return mode_events(k);

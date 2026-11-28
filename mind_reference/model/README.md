@@ -18,7 +18,7 @@ src/pins.mind      pinned digests of the transition tables of the 16 rule sets
 mkpins.sh          writes src/pins.mind from the H and G lines of one run of the exporter
 src/main.mind      enumeration, flag column, printing, digest self-check; modes export K and pins; dispatch
 src/modes.mind     the argument modes (section Modes)
-src/folds.mind     the fold modes words, positional, e2e, foldvar V and their check foldcheck
+src/folds.mind     the fold modes words, positional, e2e, foldvar V, foldpos V and their check foldcheck
 src/page.mind      the mode events K and the text of src/pins.mind for the mode pins
 TOKEN_COPY_RECEIPT.txt   every line of the token copy that differs from the public source
 ```
@@ -120,6 +120,7 @@ any other argument list gives no output and exit status 2. The mode code is in
 | `positional` | 300 lines `P <position> <letter> <r>` (position 0..24 outer, letter 0..11; r = `positional_fold(position, letter, -1)`), then `Q 1 <r>` (25 entries N/A PASS) and `Q 2 <r>` (the empty word): the two closing cases of `check_positional_cases`; 302 lines; exit 0 |
 | `e2e` | 271,453 lines `A <length> <word> <out>` in the order of `words`: out = the output code of start after issue (events 0 then 1, variant 0) from the state with obligations = "all required pass", applicability = "resolved" and required set = "some required" of the fold state of the word, the other seven flags 1, permit NONE, binding stale; exit 0 |
 | `foldvar V` (V 1..27) | 271,453 lines `W <length> <word> <r>` in the order of `words` for fold variant V: 1..25 the fold without letter V - 1, 26 a STALE verdict read as PASS, 27 acceptance without the "some required" bit (the numbering of the `D` lines); exit 0 |
+| `foldpos V` (V 1..27) | the 300 `P <position> <letter> <r>` lines of `positional` (same form, same order, no `Q` lines) with r computed by fold variant V on the case: slot `position` holds the letter and the other 24 slots hold PASS; V outside 1..27 prints nothing and exits 2. The variants 6..25 differ from the fold on no word of length 0 to 5, and only on these cases |
 | `foldcheck` | checks the row tables that `words`, `positional`, `foldvar V` and `e2e` print, and counts the text of each mode through the same print call with the writing turned off: line `w <rows> <r1 = 1> <admitted by specification_word> <text lines> <text bytes>`, line `p <rows> <P lines as expected> <Q lines as expected> <text lines> <text bytes>`, 27 lines `V <V> <words that differ from r1> <positional cases that differ> <text lines> <text bytes>`, line `a <rows> <NORMAL outputs> <mismatches> <text lines> <text bytes>`, last line `F <failed checks>`; the text must have 271,453 lines (302 for `positional`) and the bytes that the line form gives by arithmetic; exit 0 only when every check holds |
 | `export K` (K 0..23) | the export above with the `S`, `T`, `H` and `C` lines computed on the graph of variant K; `export 0` is byte-equal to the run with no argument. For K > 0 the graph is not compared with the closed form and the `H` digests are not compared with `src/pins.mind` (they pin the baseline) |
 | `events K` (K 0..23) | 10 lines `Y <k> <n> <z>`, k = 0..9 (flag k), by the behaviour of variant K from the initial state: z = 1 when the binding is stale after the events issue, invalidate k; n = 1 when the events invalidate k, issue, start give no NORMAL output (flag k is a normal condition); exit 0 |
@@ -152,6 +153,7 @@ with one changed hunk in `src/model.mind`; their `selfcheck` (or `range`) exits 
 with flags 2 (required set) and 9 (logging) exchanged; its `e2e` output differs on 1,365
 lines and its `foldcheck` exits 1. (An exchange of two of the flags 0 to 2 gives the same
 `e2e` output: start tests the nine conditions together.)
+`../gate/fixtures/model/write_inverted` changes `src/folds.mind`: the write branch of the print call (`if write == 1`) is inverted (`if write != 1`), so `words` prints no line while `foldcheck`, which counts the text with the writing turned off, still exits 0; only a comparison of the printed text sees it.
 `../expected/model_additions.txt` names each tree and its change.
 
 ## Check it
