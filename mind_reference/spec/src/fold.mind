@@ -129,3 +129,59 @@ pub fn fd_positional() -> i64 {
     }
     return fd_line(302, adm, dist);
 }
+
+// Write " <v>" at buf + p; returns the end.
+fn fd_field(buf: i64, p: i64, v: i64) -> i64 {
+    __mind_store_i8(buf + p, 32);
+    return io_dec(buf, p + 1, v);
+}
+
+// Write a line feed at buf + p; returns the end.
+fn fd_end(buf: i64, p: i64) -> i64 {
+    __mind_store_i8(buf + p, 10);
+    return p + 1;
+}
+
+// Mode wordlist: one line "W <length> <word> <a>" per word, lengths 0 to 5, then word
+// value 0 to 12^length - 1 (271,453 lines); a = 1 when the set definition admits it.
+pub fn fd_wordlist() -> i64 {
+    let b: i64 = io_zalloc(8);
+    let buf: i64 = io_zalloc(271453 * 14 + 64);
+    let mut p: i64 = 0;
+    let mut n: i64 = 0;
+    let mut top: i64 = 1;
+    while n <= 5 {
+        let mut w: i64 = 0;
+        while w < top {
+            __mind_store_i8(buf + p, 87);
+            p = fd_field(buf, fd_field(buf, p + 1, n), w);
+            p = fd_end(buf, fd_field(buf, p, fd_word_a(b, n, w)));
+            w = w + 1;
+        }
+        n = n + 1;
+        top = 12 * top;
+    }
+    return io_outn(buf, p);
+}
+
+// Mode poslist: the 302 cases in their order. Case c < 300 gives "P <position> <letter>
+// <a>" (c = 12 * position + letter); case 300 (all 25 entries N/A) and case 301 (the
+// empty sequence) give "Q <case> <a>".
+pub fn fd_poslist() -> i64 {
+    let b: i64 = io_zalloc(32);
+    let buf: i64 = io_zalloc(302 * 16 + 64);
+    let mut p: i64 = 0;
+    let mut c: i64 = 0;
+    while c < 302 {
+        if c < 300 {
+            __mind_store_i8(buf + p, 80);
+            p = fd_field(buf, fd_field(buf, p + 1, c / 12), c % 12);
+        } else {
+            __mind_store_i8(buf + p, 81);
+            p = fd_field(buf, p + 1, c);
+        }
+        p = fd_end(buf, fd_field(buf, p, fd_case_a(b, c)));
+        c = c + 1;
+    }
+    return io_outn(buf, p);
+}
