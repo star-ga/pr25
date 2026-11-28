@@ -135,11 +135,10 @@ mind_reference/gate/fixtures/results/changed_number G15 control - -
 # fold-to-flag mapping with flags 2 and 9 exchanged; foldcheck of the model must fail.
 mind_reference/gate/fixtures/model/e2e_swap G2 fail foldcheck -
 # G10 reads the printed text of the model; the model with the fold-to-flag mapping swapped (e2e_swap) prints a
-# wrong e2e text, the model with the write branch inverted (write_inverted) prints no words lines; neither exits
-# non-zero in a mode that the line form can name for G10 (the digit of e2e is not a letter), so no `fail` line
-# holds them: they are data of the gate (the run of G10 on a tree with each as the model is in GATE_LOG.md).
-mind_reference/gate/fixtures/model/e2e_swap G10 data - -
-mind_reference/gate/fixtures/model/write_inverted G10 data - -
+# wrong e2e text, the model with the write branch inverted (write_inverted) prints no words lines. Mode asmodel:
+# the selftest builds the folder and runs G10 with it as the model; G10 must fail (the real model passes G10).
+mind_reference/gate/fixtures/model/e2e_swap G10 fail asmodel -
+mind_reference/gate/fixtures/model/write_inverted G10 fail asmodel -
 # G10: the red controls that G10 runs in every run of itself.
 mind_reference/gate/fixtures/judge/fold_hand3.txt G10 control - -
 mind_reference/gate/fixtures/judge/fold_hand3_out.txt G10 control - -

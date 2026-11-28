@@ -110,6 +110,7 @@ src/res_run.mind   results artifact and results/GATE_RUN.txt
 src/main.mind      modes, the gate table, totals, unit tests
 src/selftest.mind  mode selftest over the pinned fixture list
 src/sel_form.mind  the line form of FIXTURES.txt and the text search of the selftest
+src/sel_model.mind  the selftest step that runs G10 with a wrong model fixture
 API.txt            gate form, context, spawn, and the pinned list of io.mind functions
 PROJECTS.txt       the projects of the repository
 FIXTURES.txt       the pinned fixture list of the selftest
@@ -158,6 +159,7 @@ between two bytes of a word. `expect` is `pass`, `fail`, `wait`, `control` or `d
 | `G<n>`, expect `control` | `-` | a red control that G<n> runs in every run of itself: G<n> is in the gate table, `pin` is `-`, the path is there, the run on the repository root prints `PASS G<n>`, and a line of its G<n> section that starts with `  PASS  ` names the path (without `mind_reference/`), or names the `PAIRS.txt` of the area of the path, a line of which names the path. Counts as the red coverage of G<n> |
 | `G<n>`, expect `data` | `-` | G<n> is in the gate table and `pin` is `-`: the path is there (a file that the gate reads and that is not a red control, or the description of an area). No gate runs, and the line counts for no gate |
 | `G<n>`, expect `wait` | `-` | G<n> (1 to 16) is not in the gate table and `pin` is `-`: the path (a folder or a file) is there. No gate runs, and the line counts for no gate. A `wait` line for a gate of the table is refused |
+| `G10`, expect `fail` | `asmodel` | the folder is a project (a wrong model): it builds (`mindc build --backend native`, exit 0), the run on the repository root passes G10 with the real model (the positive control), and G10 run with this folder as the model of PROJECTS.txt fails (its `FAIL` lines are in the selftest log). Counts as the red coverage of G10 |
 | `G<n>` | a word | the folder is a project: `mindc build --backend native` exits 0, and its ELF with that one argument exits 1 to 125 (`fail`) or 0 (`pass`). The selftest adds this ELF path to its exec table |
 
 `pin` is `-` or a compiler SHA-256 (G<n> lines only): when line 2 of
