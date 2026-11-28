@@ -19,6 +19,7 @@ gate io.mind nondeterministic
 gate lint.mind deterministic
 gate main.mind nondeterministic
 gate run.mind nondeterministic
+gate sel_form.mind nondeterministic
 gate selftest.mind nondeterministic
 gate tok.mind deterministic
 gate tokendiff.mind deterministic
