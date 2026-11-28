@@ -750,3 +750,13 @@ d23d2c5ca842cccdbf0a376b7790b498d5932bd4dc47fda22b279b63dcb45572  ./results/resu
 f0ac2b6d331c7ea1e7a08ffd93d5c1cc0e6af471ce62f0d346107482a53f368b  ./mind_reference/expected/v04_record.txt
 6bf12179b3851a311fcb637f41453b49be1530a647587eedec6d7ccc092b9e98  ./mind_reference/model/src/folds.mind
 f7963310b653cfee6db9ec197f0ace8ab4d409b84d3e50845e9895f70fdc4724  ./mind_reference/model/src/page.mind
+49257131a68455cd816c872d23d57296b56a51e7715597a6060f3dfb4cf61657  ./mind_reference/gate/fixtures/model/e2e_swap/Mind.toml
+234517050b0e3e86f6b7cb8080a1f1ab7c62e3525c19eb576b4865f4cc56a3c5  ./mind_reference/gate/fixtures/model/e2e_swap/src/folds.mind
+fb413203a3ea5049bfd6a9f428c60306dca61da5c107512b45022cb4acf6433a  ./mind_reference/gate/fixtures/model/e2e_swap/src/main.mind
+46109e225fcccb4710ea5264537c95238272b88bc980c2be7d8e9fa8dd6d279f  ./mind_reference/gate/fixtures/model/e2e_swap/src/model.mind
+34c7244e4e0319604a48c883abd5f78aaf14337fc1c12be73c12596a9cffb8b8  ./mind_reference/gate/fixtures/model/e2e_swap/src/modes.mind
+2d611fa3084e038c2693096d35f7f08f0586757ffdfc5be34b71dafa5d4af1dd  ./mind_reference/gate/fixtures/model/e2e_swap/src/out.mind
+f7963310b653cfee6db9ec197f0ace8ab4d409b84d3e50845e9895f70fdc4724  ./mind_reference/gate/fixtures/model/e2e_swap/src/page.mind
+954bc69c1adb98bb9bcab202df13dcf9141b646a439437d23dde4180d831707f  ./mind_reference/gate/fixtures/model/e2e_swap/src/pins.mind
+8980277b1f514beaeaed89c541c7b435cd7121185d2ea3cf96f4f1c9d5e0fbd2  ./mind_reference/gate/fixtures/model/e2e_swap/src/props.mind
+4963597a95dcad2b53f77d4fa9d2c740efdc2fae5a0cc7b9812da7e6fbb2edf7  ./mind_reference/gate/fixtures/model/e2e_swap/src/variants.mind

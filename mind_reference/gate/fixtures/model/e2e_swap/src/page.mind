@@ -1,0 +1,136 @@
+// Page data modes of the PR-25 data exporter.
+//   events K   (K = 0..23) ten lines `Y <k> <n> <z>` for the flags k = 0..9, found by the behaviour of
+//              variant K from the initial state 1023 (all ten flags hold, permit NONE, binding stale):
+//              z = 1 when the binding is stale after the events issue, invalidate k;
+//              n = 1 when the events invalidate k, issue, start give no NORMAL output (flag k is a normal condition).
+//   print_pins writes the text of src/pins.mind (the form that mkpins.sh writes) from the digests.
+import model;
+import props;
+import out;
+
+pub fn mode_events(k: i64) -> i64 {
+    let o: i64 = new_writer();
+    let issued: i64 = model_step(1023, 0, k) / 4;
+    let mut f: i64 = 0;
+    while f < 10 {
+        let after: i64 = model_step(issued, 7 + 2 * f, k) / 4;
+        let lost: i64 = model_step(1023, 7 + 2 * f, k) / 4;
+        let started: i64 = model_step(model_step(lost, 0, k) / 4, 1, k);
+        let n: i64 = started % 4 != 1;
+        let z: i64 = after / 4096 == 0;
+        put_tag(o, 89);
+        put_val(o, f);
+        put_val(o, n);
+        put_val(o, z);
+        end_line(o);
+        f = f + 1;
+    }
+    return flush(o);
+}
+
+// The bytes c0..c7 up to the first 0 (a text of at most 8 bytes per call).
+fn put8(o: i64, c0: i64, c1: i64, c2: i64, c3: i64, c4: i64, c5: i64, c6: i64, c7: i64) -> i64 {
+    let t: i64 = __mind_alloc(64);
+    st(t, 0, c0);
+    st(t, 1, c1);
+    st(t, 2, c2);
+    st(t, 3, c3);
+    st(t, 4, c4);
+    st(t, 5, c5);
+    st(t, 6, c6);
+    st(t, 7, c7);
+    let mut i: i64 = 0;
+    while i < 8 && ld(t, i) != 0 {
+        put_byte(o, ld(t, i));
+        i = i + 1;
+    }
+    return 0;
+}
+
+fn put_spaces(o: i64, n: i64) -> i64 {
+    let mut i: i64 = 0;
+    while i < n {
+        put_byte(o, 32);
+        i = i + 1;
+    }
+    return 0;
+}
+
+// `<indent>return <v>;` and a line feed.
+fn put_return(o: i64, indent: i64, v: i64) -> i64 {
+    put_spaces(o, indent);
+    put8(o, 114, 101, 116, 117, 114, 110, 32, 0);
+    put_num(o, v);
+    put_byte(o, 59);
+    return end_line(o);
+}
+
+// `<indent>}` and a line feed.
+fn put_close(o: i64, indent: i64) -> i64 {
+    put_spaces(o, indent);
+    put_byte(o, 125);
+    return end_line(o);
+}
+
+// pub fn pin_table_<letter>() -> i64 {   return v;   }
+fn put_pin_table(o: i64, letter: i64, v: i64) -> i64 {
+    put8(o, 112, 117, 98, 32, 102, 110, 32, 112);
+    put8(o, 105, 110, 95, 116, 97, 98, 108, 101);
+    put_byte(o, 95);
+    put_byte(o, letter);
+    put8(o, 40, 41, 32, 45, 62, 32, 105, 54);
+    put8(o, 52, 32, 123, 0, 0, 0, 0, 0);
+    end_line(o);
+    put_return(o, 4, v);
+    return put_close(o, 0);
+}
+
+// The text of src/pins.mind: pin_full(m) = digest_full(m) for m = 0..15, then pin_table_a and pin_table_b
+// (ta and tb, the two digests of the index-form table of the baseline).
+pub fn print_pins(ta: i64, tb: i64) -> i64 {
+    let o: i64 = new_writer();
+    // Pinned digests of the transition tables, written by mkpins.sh from the H and G lines of the exporter output.
+    put8(o, 47, 47, 32, 80, 105, 110, 110, 101);
+    put8(o, 100, 32, 100, 105, 103, 101, 115, 116);
+    put8(o, 115, 32, 111, 102, 32, 116, 104, 101);
+    put8(o, 32, 116, 114, 97, 110, 115, 105, 116);
+    put8(o, 105, 111, 110, 32, 116, 97, 98, 108);
+    put8(o, 101, 115, 44, 32, 119, 114, 105, 116);
+    put8(o, 116, 101, 110, 32, 98, 121, 32, 109);
+    put8(o, 107, 112, 105, 110, 115, 46, 115, 104);
+    put8(o, 32, 102, 114, 111, 109, 32, 116, 104);
+    put8(o, 101, 32, 72, 32, 97, 110, 100, 32);
+    put8(o, 71, 32, 108, 105, 110, 101, 115, 32);
+    put8(o, 111, 102, 32, 116, 104, 101, 32, 101);
+    put8(o, 120, 112, 111, 114, 116, 101, 114, 32);
+    put8(o, 111, 117, 116, 112, 117, 116, 46, 0);
+    end_line(o);
+    // pub fn pin_full(m: i64) -> i64 {
+    put8(o, 112, 117, 98, 32, 102, 110, 32, 112);
+    put8(o, 105, 110, 95, 102, 117, 108, 108, 40);
+    put8(o, 109, 58, 32, 105, 54, 52, 41, 32);
+    put8(o, 45, 62, 32, 105, 54, 52, 32, 123);
+    end_line(o);
+    let mut m: i64 = 0;
+    while m <= 15 {
+        // if m == <m> {
+        put_spaces(o, 4);
+        put8(o, 105, 102, 32, 109, 32, 61, 61, 32);
+        put_num(o, m);
+        put_byte(o, 32);
+        put_byte(o, 123);
+        end_line(o);
+        put_return(o, 8, digest_full(m));
+        put_close(o, 4);
+        m = m + 1;
+    }
+    // return 0 - 1;
+    put_spaces(o, 4);
+    put8(o, 114, 101, 116, 117, 114, 110, 32, 48);
+    put8(o, 32, 45, 32, 49, 59, 0, 0, 0);
+    end_line(o);
+    put_close(o, 0);
+    put_pin_table(o, 97, ta);
+    put_pin_table(o, 98, tb);
+    return flush(o);
+}
