@@ -170,7 +170,7 @@ bfece7112fc266730565c4c3d6f608837a70082e7fa64d88d617760a2dc5163e  ./mind_referen
 74fc46fd8cef3bb2e96efc4a8ef3e376911a8a6ad7d154a3e1a00912e72cf92b  ./mind_reference/gate/fixtures/runner/tampered_pair/pair/a.elf
 65507b31ec33e7a70abc21d021e46a843a051f83d8022bd96e5d671b6a499c00  ./mind_reference/gate/fixtures/runner/tampered_pair/pair/b.elf
 fe05cc3390080509034af7474c10502aa4ac7ae0c70d6ecf2196d7bd5aca6da5  ./mind_reference/gate/src/g00_04.mind
-e2c544c09d3e17cc1607089996c5ed40947ea81babcdff03f65d79d3c6127915  ./mind_reference/gate/README.md
+61f25c4bb16d51f38776f5328311b65558ea80cd248063128a46ce54e18ab76d  ./mind_reference/gate/README.md
 96f7ce8e59d4a40afa5b5a89f8c917f3708c9a4fc1641b63ee93041bf31bf922  ./mind_reference/gate/fixtures/runner/build_refused/mind_reference/EXPECTED_OUTPUT.txt
 98ad61a25e3683b6adf2474b01bbe1c27de6aad2ce3a80ff4140fe473c14e691  ./mind_reference/gate/fixtures/runner/build_refused/mind_reference/gate/PROJECTS.txt
 2b8102e4730bbeda4315e3c2dbc5aad8e0fbf1e065fe8bdeba39d375b894046e  ./mind_reference/gate/fixtures/runner/build_refused/mind_reference/model/Mind.toml
@@ -578,7 +578,7 @@ cc0518163896351beff871b4f6344a35a24f98eb399b4b5a227feda69c68cb45  ./mind_referen
 94bfe834577fe057b2970c0755ac9f7cde7369783a2bf4eba0fb3537b389b920  ./mind_reference/evidence/model/pins.mic3
 83acb11883c5c714b43cc44c25f755d6183dfa0101b69e14cd30d17718e25a11  ./mind_reference/evidence/model/props.mic3
 af8b5467c116dd3b9cd3428d64d362191602aac32fad32bca4bd3364cd70fdb0  ./mind_reference/evidence/model/variants.mic3
-29811c3dd85cc40ec79d305bd6ca7dd214bdd826f0731dcb20f5aa792aba2d79  ./mind_reference/gate/EVIDENCE_FILES.txt
+6257877837785703de1b837bc82add1733aa2f1de22ea9731f7d46bc817a1394  ./mind_reference/gate/EVIDENCE_FILES.txt
 e61b02a3061a1ff9856b0702be776aee625bf1d56267187426658e2a09b2b3a2  ./mind_reference/gate/fixtures/evidence/class_d_listed_n/mind_reference/evidence/TRACE_HASHES.txt
 852ecc2c16761fd147a41ce9df51a40a4c5dc0109d0816a58634a2a2232dc827  ./mind_reference/gate/fixtures/evidence/class_d_listed_n/mind_reference/evidence/p/m.mic3
 9e3f2330f22b407b66c1b6b0a5ee4b88ac46caa81181dcc160a5cb4205279e6b  ./mind_reference/gate/fixtures/evidence/class_d_listed_n/mind_reference/evidence/p/main.mic3
@@ -816,4 +816,4 @@ b8750fe994540492d1d406a5210d5c7556ae9a0b18cea72765013d7c7621afba  ./mind_referen
 6a5871aa8663639ea0c6893e2884bdaa9a0feca08f9e5ecaf4465dfa925060e8  ./mind_reference/gate/fixtures/site/pdf_flipped/out/data/pr25/states.6a5871aa.txt
 40d5c206c747e35a8e0babaad91d5b7b2bd20e99b8a45e8ceff9aa01358e616a  ./mind_reference/gate/fixtures/site/pdf_flipped/out/research/pr25.html
 dcf970a4c1b3bd6848cb33764b520c859a6a33577b5b00c0d0a30888df5b39bd  ./mind_reference/gate/fixtures/site/pdf_flipped/out/research/pr25/PR25_fixture.pdf
-99eb42b45b5733be246d64f96a633502aa74160eea74b65e6c0f7400c59e6995  ./mind_reference/gate/src/site.mind
+7af127fe44cf174a8cc7129d48d2afbd5c6c5ccce05784915388a88ca06fc2fc  ./mind_reference/gate/src/site.mind

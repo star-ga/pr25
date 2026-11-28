@@ -10,6 +10,7 @@ model variants.mind deterministic
 model/pack emit.mind deterministic
 model/pack lines.mind nondeterministic
 model/pack main.mind nondeterministic
+gate art.mind nondeterministic
 gate g00_04.mind nondeterministic
 gate g05.mind nondeterministic
 gate g07.mind nondeterministic
@@ -20,6 +21,7 @@ gate g12.mind nondeterministic
 gate g13.mind nondeterministic
 gate g14.mind nondeterministic
 gate g15.mind nondeterministic
+gate g16.mind nondeterministic
 gate io.mind nondeterministic
 gate lint.mind deterministic
 gate main.mind nondeterministic
@@ -28,6 +30,7 @@ gate res_run.mind nondeterministic
 gate run.mind nondeterministic
 gate sel_form.mind nondeterministic
 gate selftest.mind nondeterministic
+gate site.mind nondeterministic
 gate tok.mind deterministic
 gate tokendiff.mind deterministic
 boundary admit.mind nondeterministic

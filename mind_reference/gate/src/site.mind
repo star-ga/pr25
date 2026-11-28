@@ -294,10 +294,13 @@ fn site_brand(ofd: i64, cnt: i64) -> i64 {
 
 // ---- the check and the writer ----
 
-// The folder descriptor of a path of the repository (relative or absolute); -1 when it
-// cannot be opened (a FAIL line printed).
+// The folder descriptor of a path: relative to the working folder, else relative to the
+// repository root, else absolute; -1 when it cannot be opened (a FAIL line printed).
 fn site_open(ctx: i64, path: i64) -> i64 {
-    let fd: i64 = io_open_dir(run_ctx_repo(ctx), path);
+    let mut fd: i64 = io_open_dir(0 - 100, path);
+    if fd < 0 {
+        fd = io_open_dir(run_ctx_repo(ctx), path);
+    }
     if fd < 0 {
         print("  FAIL  cannot open the folder ");
         io_line(path)
