@@ -17,3 +17,5 @@ unreach_normal.patch     NORMAL from one encoding outside the reachable set: cou
 consumed_no_issue.patch  issue never succeeds from CONSUMED: the NORMAL progress count drops
 observer_good.tbl        a syntax sample in the observer row form: 6 rows and 2 sets are read
 observer_bad_1 .. 9.tbl  each refused at its last line, with the reason of its comment line
+(no file)                no PROTECTIVE output: the test mode makes it from table 0 (every PROTECTIVE
+                         output becomes NONE); only the PROTECTIVE progress count fails

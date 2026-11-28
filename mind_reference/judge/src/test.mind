@@ -13,7 +13,7 @@ import patch;
 import names;
 
 pub fn jt_expected() -> i64 {
-    return 39;
+    return 40;
 }
 
 fn jt_dec(v: i64) -> i64 {
@@ -196,6 +196,36 @@ fn jt_red(cnt: i64, base: i64, rt: i64, fx: i64) -> i64 {
     return 0;
 }
 
+// No PROTECTIVE output, made here from the base table (every PROTECTIVE output becomes
+// NONE: 24,496 records of table 0, too many for a patch). The next states stay, so only
+// the PROTECTIVE progress count may fail; the judgement must fail on that count alone.
+fn jt_noprot(cnt: i64, t0: i64, rt: i64) -> i64 {
+    let t: i64 = io_zalloc(8 * tb_count());
+    let mut i: i64 = 0;
+    while i < tb_count() {
+        let r: i64 = io_ld(t0, i);
+        let mut v: i64 = r;
+        if r >= 0 && r % 4 == 2 {
+            v = r - 2;
+        }
+        io_st(t, i, v);
+        i = i + 1;
+    }
+    let j: i64 = jd_judge(t, rt, cf_table());
+    let pp: i64 = io_ld(j, 14);
+    let mut ok: i64 = 0;
+    if jd_pass(j) == 0 && pp < io_ld(j, 1) && io_ld(j, 13) == io_ld(j, 1) {
+        if io_ld(j, 15) == 0 && io_ld(j, 9) == 0 && io_ld(j, 11) == 0 && io_ld(j, 12) == 0 {
+            ok = 1;
+        }
+    }
+    jt_ok(cnt, ok);
+    print("no PROTECTIVE output (made in the test mode): the PROTECTIVE progress count drops to ");
+    jt_dec(pp);
+    print(" and the judgement fails on that count alone\n");
+    return 0;
+}
+
 // The reason that observer_bad_k.tbl must give (see ob_say).
 fn jt_why(k: i64) -> i64 {
     let w: i64 = io_zalloc(8 * 10);
@@ -282,6 +312,7 @@ pub fn jt_suite(base: i64, t0: i64, rt: i64, rb: i64, fx: i64) -> i64 {
     }
     jt_closed(cnt, t0, rt, fx);
     jt_red(cnt, base, rt, fx);
+    jt_noprot(cnt, t0, rt);
     jt_observer(cnt, fx);
     jt_ok(cnt, jt_nine());
     print("the nine conditions test\n");
