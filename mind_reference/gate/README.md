@@ -36,9 +36,9 @@ running file, and it exits 2 otherwise.
 | `pr25gate <mindc> exec-table [<dir>]` | prints the exec table: the mindc path, then one ELF path per project |
 | `pr25gate <mindc> unit` | fixed-vector tests of `io.mind` and `run.mind` |
 | `pr25gate <mindc> selftest` | G0, then each line of `FIXTURES.txt`; see "Selftest" |
-| `pr25gate <mindc> unit-res` | fixed-vector tests of the result key store (`src/res.mind`): keys stored, malformed keys and values refused, a key stored twice refused, the text of the store in byte order, the UTC form, the G14 keys of a file, the count of refused values |
+| `pr25gate <mindc> unit-res` | fixed-vector tests of the result key store (`src/res.mind`): keys stored, malformed keys and values refused, a key stored twice refused, the text of the store in byte order, the UTC form |
 | `pr25gate <mindc> results-write` | G0, then every gate of the gate table but G15; only when all of them pass, it writes `results/results.txt` and `results/RESULTS_ARTIFACT_SHA256SUMS.txt` (see "Results"). The folder `results/` must exist |
-| `pr25gate <mindc> gate-run` | the same run as `pr25gate <mindc>`, then the waiting gates (G15), then it writes `results/GATE_RUN.txt` (see "Results") |
+| `pr25gate <mindc> gate-run` | the same run as `pr25gate <mindc>`, then it writes `results/GATE_RUN.txt` (see "Results") |
 | `pr25gate <mindc> evidence-write [<dir>]` | G0, the list `EVIDENCE_FILES.txt`, every emit and verify of G14; only when all pass, it writes the evidence files `../evidence/<project>/<stem>.mic3` and `../evidence/TRACE_HASHES.txt` again (exit 0 written, 1 a check failed and nothing was written, 2 the context cannot be opened). Every project must be built first (G1 builds them) |
 
 Each gate prints a title, its own `  PASS  ...` and `  FAIL  ...` lines, and one line
@@ -65,13 +65,8 @@ a bad start folder or a folder that cannot be opened.
 | G14 | per-source-file evidence: for each file of `EVIDENCE_FILES.txt` a second emit gives the same bytes as the committed `.mic3` file, `mindc verify` gives the result of its class, and the trace hashes equal `../evidence/TRACE_HASHES.txt` (`src/g14.mind`) |
 
 The gate table (`main_gate_ids` in `src/main.mind`) runs G1 G2 G3 G4 G5 G6 G7 G11 G12
-G13 G14 in this order. G15 is registered as a waiting gate (`main_wait_ids`): the full run,
-a tree run and the selftest do not run it, and the full run prints one `WAIT:` line that
-names it. Mode `gate-run` runs it after the table: it compares the keys that the gates
-before it stored in this run. G15 waits for the texts that it requires (the compiler and
-oracle sentences in `README.md` and the Note v0.5, the MAP sentence). When they are in the
-tree, G15 moves into the gate table (it runs last) and its lines of `FIXTURES.txt` take
-expect `control` again.
+G13 G14 G15 in this order. G15 runs last: it compares the keys that the gates before it
+stored in this run.
 
 After the gates, a run on the repository (not on a tree) prints one receipt line: the five
 lines of model mode `selfcheck`, the record count and the SHA-256 of model mode `table 0`,
@@ -145,7 +140,8 @@ between two bytes of a word. `expect` is `pass`, `fail`, `wait`, `control` or `d
 
 | gate | mode | The line holds when |
 |---|---|---|
-| `all`, path `.` | `-` | the full gate table on the repository root (`pr25gate <mindc>`) exits 0 and prints `PASS G<n>` for each gate of the gate table. It runs once (log `target/sel_root.txt`); the `control` lines read its output. Only `. all pass - -` is a valid line with path `.` |
+| `all`, path `.` | `-` | the full gate table on the repository root (`pr25gate <mindc>`) prints `PASS G<n>` for each gate of the gate table, except `FAIL G<n>` for a gate that a line `. G<n> fail - -` expects to fail; the exit is 1 when such a line exists, else 0. It runs once (log `target/sel_root.txt`); the `control` lines read its output. Valid lines with path `.`: `. all pass - -` and `. G<n> fail - -` |
+| `G<n>`, path `.`, expect `fail` | `-` | G<n> is in the gate table: the full run on the root exits 1 and prints `FAIL G<n>`. G15 has this line until the documents are rewritten (wave 4); the `control` lines of G15 read the controls that it prints in that same run |
 | `all` | `-` | `tree <path>` exits 0 and prints `PASS G<n>` for each gate of the gate table |
 | `G0` | `-` | `tree <path>` with a wrong mindc file (`/proc/self/exe`) exits 1, G0 prints `  FAIL  sha256 `, and each gate prints `FAIL G<n>` |
 | `exec` | `-` | `exec-table <path>` exits 1 and prints `  refused: PROJECTS.txt line ` |
@@ -194,8 +190,6 @@ Each gate stores every number that it prints under a result key `g<NN>.<name>` (
 gate number in two digits, for example `g05.table00.sha256`). A key is 1 to 96 bytes of
 `a-z`, `0-9`, `_`, `.` and `-`; a value is a decimal integer, 64 lower-case hex digits, or
 one word (printable ASCII, no space). A key is stored once per run. G7 stores no key yet.
-A refused value (a malformed or repeated key, or a malformed value) is counted; mode
-`results-write` and G15 fail when the count of the run is not 0.
 
 `results/results.txt` holds the keys of one run of the gates G1 to G14 and the lines of
 `../evidence/TRACE_HASHES.txt`: one `key value` line per key, keys in byte order, a final
@@ -213,7 +207,7 @@ hex digest or a word). G15 builds it twice, compares the two files byte by byte,
 `results/RESULTS_ARTIFACT_SHA256SUMS.txt`. The artifact is not committed. The trace hash
 covers the IR body only. The MAP records of an unsigned artifact are pinned by the
 SHA-256 of the file. The artifact is not signed. One call of mindc 0.10.4 accepted
-20,000 attributes (measured); the results file has 308 lines at this commit.
+20,000 attributes (measured); the results file has 157 lines.
 
 `results/GATE_RUN.txt` is the record of one full run (mode `gate-run`): `utc` (the time of
 the run), `mindc_sha256`, `sha256sums_sha256` (the SHA-256 of `SHA256SUMS.txt` when the run

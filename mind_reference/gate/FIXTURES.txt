@@ -14,6 +14,10 @@
 # data: a file that a gate of the table reads (or the description of an area) and that is
 # not a red control; the path is there, no gate runs, the line counts for no gate.
 # wait: G<n> NOT in the gate table, mode and pin -: the path is there, no gate runs.
+# G15 is expected to fail on the root: the documents are rewritten in wave 4 (lane DOC deletes
+# the next line then, and the root run must pass every gate). G15 runs its own controls in the
+# same run, and the control lines of G15 below read them.
+. G15 fail - -
 . all pass - -
 mind_reference/gate/fixtures/runner/good G1 pass - -
 mind_reference/gate/fixtures/runner/good G2 pass - -
@@ -119,14 +123,12 @@ mind_reference/gate/fixtures/evidence/class_d_listed_n G14 fail - -
 mind_reference/gate/fixtures/evidence/class_n_listed_d G14 fail - -
 mind_reference/gate/fixtures/evidence/import_pair G14 fail - -
 # G15: the controls of results/PAIRS.txt, run in every run of G15 (one folder per line).
-# G15 is a waiting gate (not in the gate table; mode gate-run runs it): expect wait. When
-# G15 joins the gate table, each of these lines takes expect control.
-mind_reference/gate/fixtures/results/PAIRS.txt G15 wait - -
-mind_reference/gate/fixtures/results/good G15 wait - -
-mind_reference/gate/fixtures/results/wrong_number G15 wait - -
-mind_reference/gate/fixtures/results/marker_no_key G15 wait - -
-mind_reference/gate/fixtures/results/banned_word G15 wait - -
-mind_reference/gate/fixtures/results/independent_spec G15 wait - -
-mind_reference/gate/fixtures/results/no_bound_sentence G15 wait - -
-mind_reference/gate/fixtures/results/map_no_bound G15 wait - -
-mind_reference/gate/fixtures/results/changed_number G15 wait - -
+mind_reference/gate/fixtures/results/PAIRS.txt G15 control - -
+mind_reference/gate/fixtures/results/good G15 control - -
+mind_reference/gate/fixtures/results/wrong_number G15 control - -
+mind_reference/gate/fixtures/results/marker_no_key G15 control - -
+mind_reference/gate/fixtures/results/banned_word G15 control - -
+mind_reference/gate/fixtures/results/independent_spec G15 control - -
+mind_reference/gate/fixtures/results/no_bound_sentence G15 control - -
+mind_reference/gate/fixtures/results/map_no_bound G15 control - -
+mind_reference/gate/fixtures/results/changed_number G15 control - -
