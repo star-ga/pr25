@@ -145,7 +145,7 @@ pub fn g08_g08_run(ctx: i64) -> i64 {
         ok = g08_keys(ctx, b);
     }
     if ok == 1 {
-        print("  PASS  graph part: 15 of 15 graph variants found by part A on their own graphs, each with a property name and a trace, 15 of 15 equal to the v0.4 record in property and trace length; G8b (variants 16 to 23, apart from the 42): part A 0 of 8, observer 7 of 8, table difference 8 of 8 (variant 22 only as a table difference); rule-row mutants: without the H1 rows variant 16 passes (gate/fixtures/judge/observer_minus_h1.tbl), 1 of 11 part A rows has a known-bad variant that passes without it; red control gate/fixtures/judge/v04_record_wrong.txt gives 14 of 15\n");
+        print("  PASS  graph part: 15 of 15 graph variants found by part A on their own graphs, each with a property name and a trace, 15 of 15 equal to the v0.4 record in property and trace length; G8b (variants 16 to 23, apart from the 42): part A 0 of 8, observer 7 of 8, table difference 8 of 8 (variant 22 only as a table difference); rule-row mutants: without the H1 rows variant 16 passes with the table gate/fixtures/judge/observer_minus_h1.tbl, 1 of 11 part A rows has a known-bad variant that passes without it; red control gate/fixtures/judge/v04_record_wrong.txt gives 14 of 15\n");
         return 1;
     }
     print("  FAIL  judge variant set: exit ");

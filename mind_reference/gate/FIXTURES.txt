@@ -14,7 +14,7 @@
 # data: a file that a gate of the table reads (or the description of an area) and that is
 # not a red control; the path is there, no gate runs, the line counts for no gate.
 # wait: G<n> NOT in the gate table, mode and pin -: the path is there, no gate runs.
-# G15 is expected to fail on the root: the documents are rewritten in wave 4 (lane DOC deletes
+# G15 is expected to fail on the root: the documents are rewritten in wave 4 (the document rewrite deletes
 # the next line then, and the root run must pass every gate). G15 runs its own controls in the
 # same run, and the control lines of G15 below read them.
 . G15 fail - -
@@ -132,7 +132,7 @@ mind_reference/gate/fixtures/results/independent_spec G15 control - -
 mind_reference/gate/fixtures/results/no_bound_sentence G15 control - -
 mind_reference/gate/fixtures/results/map_no_bound G15 control - -
 mind_reference/gate/fixtures/results/changed_number G15 control - -
-# lane P1b: the fold-to-flag mapping with flags 2 and 9 exchanged; foldcheck of the model must fail.
+# fold-to-flag mapping with flags 2 and 9 exchanged; foldcheck of the model must fail.
 mind_reference/gate/fixtures/model/e2e_swap G2 fail foldcheck -
 # G7 Part B: read by pr25judge ptest in every run of G7 (the PASS line names counts only).
 mind_reference/gate/fixtures/judge/planted_h1.patch G7 data - -
