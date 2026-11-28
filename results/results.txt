@@ -24,7 +24,8 @@ evidence.gate.res.trace_hash d7fc90face43556c01da5e25d7537f648e95d54ebc3864e9848
 evidence.gate.res_run.trace_hash 78f08c36816af36e0e8deecc4270082e3578e254da38e56838df2590f80fbcee
 evidence.gate.run.trace_hash bbded0dd1741138f8641f71e8e6ad88004843bf4799f4b7d2e04250fe1dcca66
 evidence.gate.sel_form.trace_hash d58a3ba8f5c88edfc7a943d653ad61341bbebb430b7e1bb4fda0ef49d771a42f
-evidence.gate.selftest.trace_hash 52e5f90b8af995c74d53c327fe37cd4a09ac82d03403ec815f8d1d74d55a35d5
+evidence.gate.sel_model.trace_hash f023a39d8168ec23eaa63a1a7934279fca2064d37ab0e28a0c6fefd91a797aad
+evidence.gate.selftest.trace_hash fef7418e312348454b2ec9eb6a30e84b3047645f1cad928ce87e0bd97b834080
 evidence.gate.site.trace_hash b0363f018aca29f35b61ad674eee659cffdde568ba415cc2782c773deeffc86c
 evidence.gate.tok.trace_hash 1f296c2d6ab7c03998c6f515f6f464e4776ebf932888da808ac7f96c7d767a2a
 evidence.gate.tokendiff.trace_hash 52fb6534299a6dffb0d9160d6698cb1c30c3ff24a369b13d462dc734c3b64786
@@ -90,7 +91,7 @@ g03.runs 10
 g03.selfcheck_sha256 96f7ce8e59d4a40afa5b5a89f8c917f3708c9a4fc1641b63ee93041bf31bf922
 g04.boundary.elf_sha256 f14807885c1bc466a3a7abe73094ea8037d508af01bd9b3e5781a65482b4a172
 g04.boundary_oracle.elf_sha256 f4ccac430356abf5045376b664ca92a66903de33cbe978477f5025ea39b91481
-g04.gate.elf_sha256 b339ed2a0214842e1d9fb3ad5774400ae94ab0b3d8fc21affa062a193b74eae1
+g04.gate.elf_sha256 7a0e5395ddbb949eac4cfd5a4ff1ae378de21667fced1653875e8eccb76dc133
 g04.judge.elf_sha256 cf80907decda2a90a9114e8616fd3a7002a502901ae54548bfb2831f8428634c
 g04.model.elf_sha256 6a70d9cbedbb455b635b8ba7e36cd68121b3d6927c070c496dfcb8c68a38ee1b
 g04.model.pack.elf_sha256 3fef2d54392dfc5876c270a3f179ef1b3573f1b8850321616823dbb3c4b689f4
@@ -250,7 +251,7 @@ g14.boundary_oracle.main.verify_rc 0
 g14.boundary_oracle.text.det_rc 1
 g14.boundary_oracle.text.emit_rc 0
 g14.boundary_oracle.text.verify_rc 0
-g14.files 69
+g14.files 70
 g14.gate.art.det_rc 1
 g14.gate.art.emit_rc 0
 g14.gate.art.verify_rc 0
@@ -310,6 +311,9 @@ g14.gate.run.verify_rc 0
 g14.gate.sel_form.det_rc 1
 g14.gate.sel_form.emit_rc 0
 g14.gate.sel_form.verify_rc 0
+g14.gate.sel_model.det_rc 1
+g14.gate.sel_model.emit_rc 0
+g14.gate.sel_model.verify_rc 0
 g14.gate.selftest.det_rc 1
 g14.gate.selftest.emit_rc 0
 g14.gate.selftest.verify_rc 0
