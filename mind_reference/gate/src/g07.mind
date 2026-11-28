@@ -68,13 +68,13 @@ fn g07_count(b: i64, ex: i64) -> i64 {
     return v;
 }
 
-// 1 when the blob b ends with the line "test: pass=41 fail=0".
+// 1 when the blob b ends with the line "test: pass=42 fail=0".
 fn g07_test_ok(b: i64) -> i64 {
     if b == 0 {
         return 0;
     }
     let w: i64 = g07_w(116, 101, 115, 116, 58, 32, 112, 97);
-    io_add8(w, 115, 115, 61, 52, 49, 32, 102, 97);
+    io_add8(w, 115, 115, 61, 52, 50, 32, 102, 97);
     io_add8(w, 105, 108, 61, 48, 10, 0, 0, 0);
     let k: i64 = io_len(w);
     let n: i64 = io_blob_len(b);
@@ -162,7 +162,7 @@ pub fn g07_g07_run(ctx: i64) -> i64 {
     if rc2 == 0 && n9 >= 0 && rc3 == 0 && tok == 1 {
         print("  PASS  judge on model table 0: states 3078, transitions 83106, longest witness 12, census 1024 1026 2 1026; the BFS set equals the closed form on 8192 encodings; grant safety: 0 violations (property 9: ");
         g07_dec(n9);
-        print(" records outside the reachable set); progress 3078 3078; red and green fixtures 41 of 41\n");
+        print(" records outside the reachable set); progress 3078 3078; red and green fixtures 42 of 42\n");
         return 1;
     }
     print("  FAIL  judge on model table 0: check exit ");
@@ -172,7 +172,7 @@ pub fn g07_g07_run(ctx: i64) -> i64 {
     print("; the check output:\n");
     g07_show(ctx, cl);
     if tok == 0 {
-        print("  FAIL  judge red and green fixtures: the test output does not end with test: pass=41 fail=0\n");
+        print("  FAIL  judge red and green fixtures: the test output does not end with test: pass=42 fail=0\n");
     }
     return 0;
 }

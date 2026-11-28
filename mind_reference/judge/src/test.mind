@@ -13,7 +13,7 @@ import patch;
 import names;
 
 pub fn jt_expected() -> i64 {
-    return 41;
+    return 42;
 }
 
 fn jt_dec(v: i64) -> i64 {
@@ -290,6 +290,22 @@ fn jt_observer(cnt: i64, fx: i64) -> i64 {
     return 0;
 }
 
+// rules_bad.tbl: a rules file with codes out of order is refused at line 3 (reason 15).
+fn jt_rbad(cnt: i64, fx: i64) -> i64 {
+    let st: i64 = io_zalloc(16);
+    let b: i64 = io_read(fx, nm_rbad());
+    let mut ok: i64 = 0;
+    if b != 0 && rr_parse(io_blob_addr(b), io_blob_len(b), st) == 0 {
+        if io_ld(st, 0) == 3 && io_ld(st, 1) == 15 {
+            ok = 1;
+        }
+        rr_say(st)
+    }
+    jt_ok(cnt, ok);
+    print("rules_bad.tbl: a rules file with codes out of order is refused at line 3\n");
+    return 0;
+}
+
 // The nine conditions: of the 1,024 flag values, exactly 511 and 1023 hold N511.
 pub fn jt_nine() -> i64 {
     let p2: i64 = rl_pow2();
@@ -332,6 +348,7 @@ pub fn jt_suite(base: i64, t0: i64, rt: i64, rb: i64, fx: i64) -> i64 {
     jt_red(cnt, base, rt, fx);
     jt_noprot(cnt, t0, rt);
     jt_observer(cnt, fx);
+    jt_rbad(cnt, fx);
     jt_ok(cnt, jt_nine());
     print("the nine conditions test\n");
     print("test: pass=");

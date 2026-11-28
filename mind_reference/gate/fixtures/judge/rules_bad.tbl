@@ -1,0 +1,3 @@
+# codes not strictly ascending: refused at line 3 with reason 15
+A 2 normal_output_without_current_conditions all o=1 require af=N511 Paper-p4-3.2
+A 1 invalid_output_code all * require valid Note-p2

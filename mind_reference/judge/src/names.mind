@@ -79,3 +79,8 @@ pub fn nm_noissue() -> i64 {
 pub fn nm_long() -> i64 {
     return nm_patch(io_add8(nm_w(116, 97, 98, 108, 101, 95, 108, 111), 110, 103, 0, 0, 0, 0, 0, 0));
 }
+
+// "rules_bad.tbl"
+pub fn nm_rbad() -> i64 {
+    return nm_tbl(io_add8(nm_w(114, 117, 108, 101, 115, 95, 98, 97), 100, 0, 0, 0, 0, 0, 0, 0));
+}
