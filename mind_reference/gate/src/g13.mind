@@ -371,7 +371,26 @@ fn g13_build(ctx: i64, i: i64) -> i64 {
     return 1;
 }
 
-// Table K of both projects; 0 when the same bytes, else 1 with the first record that differs.
+// Line feeds in the output file g13_<i>_<what>; -1 when it cannot be read.
+fn g13_lines(ctx: i64, i: i64, what: i64) -> i64 {
+    let b: i64 = io_read(run_ctx_out(ctx), g13_log(i, what));
+    if b == 0 {
+        return 0 - 1;
+    }
+    let a: i64 = io_blob_addr(b);
+    let mut n: i64 = 0;
+    let mut k: i64 = 0;
+    while k < io_blob_len(b) {
+        if io_byte(a, k) == 10 {
+            n = n + 1;
+        }
+        k = k + 1;
+    }
+    return n;
+}
+
+// Table K of both projects; 0 when the same bytes in 8192 x 27 = 221184 lines (s 0..8191,
+// e 0..26), else 1 with the first record that differs or the line count.
 fn g13_table(ctx: i64, im: i64, ip: i64, k: i64) -> i64 {
     let tw: i64 = g13_w(116, 97, 98, 108, 101, 0, 0, 0);
     let kw: i64 = io_adddec(io_new(24), k);
@@ -380,7 +399,8 @@ fn g13_table(ctx: i64, im: i64, ip: i64, k: i64) -> i64 {
     let rp: i64 = g13_run(ctx, ip, tw, kw, what);
     let od: i64 = run_ctx_out(ctx);
     let line: i64 = io_cmp_text(od, g13_log(ip, what), od, g13_log(im, what));
-    if rm == 0 && rp == 0 && line == 0 {
+    let nl: i64 = g13_lines(ctx, ip, what);
+    if rm == 0 && rp == 0 && line == 0 && nl == 221184 {
         return 0;
     }
     print("  FAIL  link 3: table ");
@@ -389,6 +409,11 @@ fn g13_table(ctx: i64, im: i64, ip: i64, k: i64) -> i64 {
     g13_dec(rp);
     print(", model ");
     g13_dec(rm);
+    if line == 0 && nl != 221184 {
+        print("; the same ");
+        g13_dec(nl);
+        print(" lines in both, not 221184");
+    }
     if line > 0 {
         print("; first record that differs: line ");
         g13_dec(line);
@@ -404,7 +429,8 @@ fn g13_table(ctx: i64, im: i64, ip: i64, k: i64) -> i64 {
     return 1;
 }
 
-// v04port fold equals the F lines at the start of model range; both exit 0.
+// v04port fold equals the F lines at the start of model range, 12 x 16 = 192 lines (acc -2..9,
+// letter -2..13); both exit 0.
 fn g13_fold(ctx: i64, im: i64, ip: i64) -> i64 {
     let rm: i64 = g13_run(ctx, im, g13_w(114, 97, 110, 103, 101, 0, 0, 0), 0, g13_txt(g13_w(114, 97, 110, 103, 101, 0, 0, 0)));
     let rp: i64 = g13_run(ctx, ip, g13_w(102, 111, 108, 100, 0, 0, 0, 0), 0, g13_txt(g13_w(102, 111, 108, 100, 0, 0, 0, 0)));
@@ -426,7 +452,7 @@ fn g13_fold(ctx: i64, im: i64, ip: i64) -> i64 {
         lines = lines + 1;
     }
     let d: i64 = io_first_diff(io_blob_addr(bp), io_blob_len(bp), a, f);
-    if rm == 0 && rp == 0 && d < 0 && lines > 0 {
+    if rm == 0 && rp == 0 && d < 0 && lines == 192 {
         print("  PASS  link 3: v04port fold = the ");
         g13_dec(lines);
         print(" F lines of model range (fold_step for acc -2..9, letter -2..13)\n");
@@ -439,12 +465,16 @@ fn g13_fold(ctx: i64, im: i64, ip: i64) -> i64 {
     if d >= 0 {
         print("; first F line that differs: ");
         g13_dec(io_line_no(a, d))
+    } else {
+        print("; ");
+        g13_dec(lines);
+        print(" F lines, not 192");
     }
     print("\n");
     return 1;
 }
 
-// selfcheck of both projects: exit 0, the same lines.
+// selfcheck of both projects: exit 0, the same 5 lines.
 fn g13_selfcheck(ctx: i64, im: i64, ip: i64) -> i64 {
     let sw: i64 = io_add8(g13_w(115, 101, 108, 102, 99, 104, 101, 99), 107, 0, 0, 0, 0, 0, 0, 0);
     let what: i64 = io_add8(g13_w(115, 101, 108, 102, 99, 104, 101, 99), 107, 46, 116, 120, 116, 0, 0, 0);
@@ -452,7 +482,8 @@ fn g13_selfcheck(ctx: i64, im: i64, ip: i64) -> i64 {
     let rp: i64 = g13_run(ctx, ip, sw, 0, what);
     let od: i64 = run_ctx_out(ctx);
     let line: i64 = io_cmp_text(od, g13_log(ip, what), od, g13_log(im, what));
-    if rm == 0 && rp == 0 && line == 0 {
+    let nl: i64 = g13_lines(ctx, ip, what);
+    if rm == 0 && rp == 0 && line == 0 && nl == 5 {
         print("  PASS  link 3: selfcheck of v04port and model: exit 0, the same 5 lines\n");
         return 0;
     }
@@ -462,6 +493,8 @@ fn g13_selfcheck(ctx: i64, im: i64, ip: i64) -> i64 {
     g13_dec(rm);
     print(", first line that differs ");
     g13_dec(line);
+    print(", lines ");
+    g13_dec(nl);
     print("\n");
     return 1;
 }
