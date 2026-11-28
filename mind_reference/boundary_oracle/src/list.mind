@@ -15,59 +15,17 @@ fn lst_at(buf: i64, k: i64) -> i64 {
     return __mind_load_i8(buf + k);
 }
 
-fn lst_is_digit(c: i64) -> i64 {
-    if c >= 48 && c <= 57 {
-        return 1;
-    }
-    return 0;
-}
-
-// Code 10 when some byte is outside the five allowed byte kinds, else 0.
-fn lst_byte_scan(buf: i64, len: i64) -> i64 {
-    let mut k: i64 = 0;
-    while k < len {
-        let c: i64 = lst_at(buf, k);
-        if lst_is_digit(c) == 0 && c != 44 && c != 45 && c != 10 {
-            return 10;
-        }
-        k = k + 1;
-    }
-    return 0;
-}
-
-// Code 13 when the text does not end with a line feed or holds an empty line, else 0.
-// The empty text has no line, so it passes.
-fn lst_line_end_scan(buf: i64, len: i64) -> i64 {
-    if len == 0 {
-        return 0;
-    }
-    if lst_at(buf, len - 1) != 10 {
-        return 13;
-    }
-    let mut prev: i64 = 10;
-    let mut k: i64 = 0;
-    while k < len {
-        let c: i64 = lst_at(buf, k);
-        if c == 10 && prev == 10 {
-            return 13;
-        }
-        prev = c;
-        k = k + 1;
-    }
-    return 0;
-}
-
 // Field automaton. A field state is mag * 32 + s: mag is the magnitude read so far,
 // and s is 0 (nothing read), 1 (a "-" read), 2 (the field "0"), 3 to 11 (a positive
-// number of 1 to 9 digits), 12 to 20 (a negative one) or 21 (refused). Only digits and
-// "-" reach it: a comma or a line feed closes the field in the caller.
-fn lst_field_next(f: i64, c: i64) -> i64 {
+// number of 1 to 9 digits), 12 to 20 (a negative one) or 21 (refused). The scan of
+// lst_classify gives the class cls of the byte and d = byte - 48; only class 0 (a digit)
+// and class 1 ("-") reach the automaton.
+fn lst_field_next(f: i64, cls: i64, d: i64) -> i64 {
     let s: i64 = f % 32;
-    let d: i64 = c - 48;
-    if s == 0 && c == 45 {
+    if s == 0 && cls == 1 {
         return 1;
     }
-    if lst_is_digit(c) == 0 || s == 2 || s == 11 || s >= 20 {
+    if cls != 0 || s == 2 || s == 11 || s >= 20 {
         return 21;
     }
     if s == 0 && d == 0 {
@@ -153,53 +111,74 @@ fn lst_fold(kept: i64, code: i64) -> i64 {
     return kept;
 }
 
-// One scan over the bytes of a text whose bytes and line ends are admitted. Each byte
-// moves the state of the open field; a comma closes a field; a line feed closes the
-// line and folds its code. No kept code at the end: no line has A = 0, code 24.
-fn lst_scan(buf: i64, len: i64) -> i64 {
+// Result code of the list text buf[0..len): code 14 for a text over 4,096 bytes, else one
+// scan over its bytes. Each byte gets one class, once: 0 a digit, 1 "-", 2 a comma, 3 a
+// line feed, 4 any other byte. Class 0 and 1 move the state of the open field; a comma
+// closes a field; a line feed closes the line and folds its code. After the scan, the
+// first code that applies: 10 (a byte of class 4), 13 (an empty line, or no line feed at
+// the end), the kept line code, or 24 (no line has A = 0; the empty text too).
+pub fn lst_classify(buf: i64, len: i64) -> i64 {
+    if len > 4096 {
+        return 14;
+    }
     let mut kept: i64 = 0;
     let mut commas: i64 = 0;
     let mut first: i64 = 0;
     let mut cur: i64 = 0;
+    let mut stray: i64 = 0;
+    let mut blank: i64 = 0;
+    let mut prev: i64 = 3;
     let mut k: i64 = 0;
     while k < len {
         let c: i64 = lst_at(buf, k);
+        let d: i64 = c - 48;
+        let mut cls: i64 = 4;
+        if d >= 0 && d <= 9 {
+            cls = 0;
+        }
+        if c == 45 {
+            cls = 1;
+        }
+        if c == 44 {
+            cls = 2;
+        }
         if c == 10 {
+            cls = 3;
+        }
+        if cls <= 1 {
+            cur = lst_field_next(cur, cls, d);
+        }
+        if cls == 2 {
+            if commas == 0 {
+                first = cur;
+            }
+            commas = commas + 1;
+            cur = 0;
+        }
+        if cls == 3 {
+            if prev == 3 {
+                blank = 1;
+            }
             kept = lst_fold(kept, lst_line_code(commas, first, cur));
             commas = 0;
             cur = 0;
-        } else {
-            if c == 44 {
-                if commas == 0 {
-                    first = cur;
-                }
-                commas = commas + 1;
-                cur = 0;
-            } else {
-                cur = lst_field_next(cur, c);
-            }
         }
+        if cls == 4 {
+            stray = 1;
+        }
+        prev = cls;
         k = k + 1;
+    }
+    if stray == 1 {
+        return 10;
+    }
+    if prev != 3 || blank == 1 {
+        return 13;
     }
     if kept == 0 {
         return 24;
     }
     return kept;
-}
-
-// Result code of the list text buf[0..len).
-pub fn lst_classify(buf: i64, len: i64) -> i64 {
-    if len > 4096 {
-        return 14;
-    }
-    let mut code: i64 = lst_byte_scan(buf, len);
-    if code == 0 {
-        code = lst_line_end_scan(buf, len);
-    }
-    if code != 0 {
-        return code;
-    }
-    return lst_scan(buf, len);
 }
 
 // Mode list: one line "L <code>", exit 0; exit 2 with no output when the file at the
