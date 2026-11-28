@@ -134,6 +134,15 @@ mind_reference/gate/fixtures/results/map_no_bound G15 control - -
 mind_reference/gate/fixtures/results/changed_number G15 control - -
 # fold-to-flag mapping with flags 2 and 9 exchanged; foldcheck of the model must fail.
 mind_reference/gate/fixtures/model/e2e_swap G2 fail foldcheck -
+# G10: the model with the fold-to-flag mapping swapped prints a words text unlike wordlist; the model with the
+# write branch inverted passes foldcheck (no write pass) but prints no words lines.
+mind_reference/gate/fixtures/model/e2e_swap G10 fail e2e -
+mind_reference/gate/fixtures/model/write_inverted G10 fail words -
+# G10: the red controls that G10 runs in every run of itself.
+mind_reference/gate/fixtures/judge/fold_hand3.txt G10 control - -
+mind_reference/gate/fixtures/judge/fold_hand3_out.txt G10 control - -
+mind_reference/gate/fixtures/judge/e2e_changed.patch G10 control - -
+mind_reference/gate/fixtures/judge/wordlist_flipped.patch G10 control - -
 # G7 Part B: read by pr25judge ptest in every run of G7 (the PASS line names counts only).
 mind_reference/gate/fixtures/judge/planted_h1.patch G7 data - -
 mind_reference/gate/fixtures/judge/planted_h2.patch G7 data - -

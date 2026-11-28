@@ -16,6 +16,7 @@ gate g05.mind nondeterministic
 gate g07.mind nondeterministic
 gate g08.mind nondeterministic
 gate g09.mind nondeterministic
+gate g10.mind nondeterministic
 gate g11.mind nondeterministic
 gate g12.mind nondeterministic
 gate g13.mind nondeterministic
@@ -47,6 +48,7 @@ spec modes.mind nondeterministic
 spec rules.mind nondeterministic
 spec step.mind deterministic
 judge bfs.mind nondeterministic
+judge foldbfs.mind nondeterministic
 judge closed.mind deterministic
 judge io.mind nondeterministic
 judge judge.mind nondeterministic
