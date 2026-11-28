@@ -164,7 +164,14 @@ pub fn g08_g08_run(ctx: i64) -> i64 {
     let b: i64 = io_read(run_ctx_out(ctx), vl);
     let mut ok: i64 = 0;
     let fs: i64 = io_zalloc(32);
-    if rc == 0 && g08_pins(b) == 1 && g10_fold_variants(ctx, fs) == 1 && io_ld(fs, 0) == 27 {
+    if rc == 0 && g08_pins(b) == 1 {
+        let fv: i64 = g10_fold_variants(ctx, fs);
+        if fv == 0 || io_ld(fs, 0) != 27 {
+            print("  FAIL  fold part: ");
+            g07_dec(io_ld(fs, 0));
+            print(" of 27 fold variants are found (a variant must differ from the specification and be recorded as caught)\n");
+            return 0;
+        }
         ok = g08_keys(ctx, b) * g08_fold_keys(ctx, fs);
     }
     if ok == 1 {

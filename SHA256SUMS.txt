@@ -773,7 +773,7 @@ cfb3fe84825deca113e46d6734bf1bd1f24192fb1e8eea26f132c2c39573b01e  ./mind_referen
 8a26583e1a7b0efb6b19182742a09438312678a845faa36abdfc7ea62dd861e2  ./mind_reference/judge/src/ptest.mind
 aed86a929b6eacbc7491655e5336fbfc942c3915925ac461fe90effd11f467da  ./mind_reference/judge/src/variants.mind
 7e98f8757b8a505a407f12551a442798ef5ff8b051da02625aa51eeb4311cd63  ./mind_reference/judge/src/vset.mind
-c386ef379af0e22b2a4f0ff65a2a89d9bd7cab4eedcafd294e8fa2cf115f5408  ./mind_reference/gate/src/g08.mind
+82c4265675a913fb7d3edb62b760b48adba73f43f6dc8b26dfba7330870324ef  ./mind_reference/gate/src/g08.mind
 172cc061ec1226a79c535613abe548b765ae834389afe75fc1f91be542a61e83  ./mind_reference/gate/src/g09.mind
 cdc98bb125a6127e71669d5841e400252ee503148e153c7dda08bc0750452fb9  ./mind_reference/evidence/gate/g08.mic3
 50021e5fdd874404fcb725848f7f74e3ad31ce31fd8dae127a18b44570908de0  ./mind_reference/evidence/gate/g09.mic3
