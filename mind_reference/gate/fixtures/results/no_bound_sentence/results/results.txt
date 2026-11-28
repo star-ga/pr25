@@ -1,0 +1,2 @@
+g05.table0.records 221184
+g07.states 3078

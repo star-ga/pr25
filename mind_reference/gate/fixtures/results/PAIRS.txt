@@ -1,0 +1,13 @@
+# Controls of G15, run in every run of G15: <folder> <kind> <detail>; folders below
+# mind_reference/. Parts 2 to 4 of G15 on the folder give findings of <kind> only, one of
+# them with <detail>; kind pass: no finding. Kind results: the first key that differs
+# between the results.txt of gate/fixtures/results/good and the results.txt of the folder.
+# In these folders each "@bound@" stands for the compiler sentence of G15.
+gate/fixtures/results/good pass -
+gate/fixtures/results/wrong_number marker g07.states
+gate/fixtures/results/marker_no_key marker g07.missing
+gate/fixtures/results/banned_word banned certified
+gate/fixtures/results/independent_spec banned independent
+gate/fixtures/results/no_bound_sentence required compiler
+gate/fixtures/results/map_no_bound required map
+gate/fixtures/results/changed_number results g05.table0.records

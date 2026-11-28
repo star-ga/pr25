@@ -18,6 +18,8 @@ import g12;
 import g13;
 import g11;
 import g14;
+import res;
+import g15;
 
 // unit: count one result (cnt slot 0 pass, slot 1 fail) and start its line.
 fn main_tally(cnt: i64, ok: i64) -> i64 {
@@ -291,7 +293,7 @@ fn main_unit(mindc: i64) -> i64 {
 // added by its id here, its title in main_gate_title and its call in main_gate_run.
 fn main_gate_ids() -> i64 {
     let t: i64 = io_zalloc(8 * 32);
-    io_st(t, 0, 11);
+    io_st(t, 0, 12);
     io_st(t, 1, 1);
     io_st(t, 2, 2);
     io_st(t, 3, 3);
@@ -303,6 +305,7 @@ fn main_gate_ids() -> i64 {
     io_st(t, 9, 12);
     io_st(t, 10, 13);
     io_st(t, 11, 14);
+    io_st(t, 12, 15);
     return t;
 }
 
@@ -351,6 +354,10 @@ fn main_gate_title(id: i64) -> i64 {
         print("== G14: per-source-file evidence: second emit byte-equal, verify, trace hashes ==\n");
         return 0;
     }
+    if id == 15 {
+        print("== G15: results/results.txt equals the store of the run; markers, banned list, required sentences ==\n");
+        return 0;
+    }
     print("== G");
     io_out(io_adddec(io_new(24), id));
     print(": no title ==\n");
@@ -391,6 +398,9 @@ fn main_gate_run(id: i64, ctx: i64) -> i64 {
     }
     if id == 14 {
         return g14_g14_run(ctx);
+    }
+    if id == 15 {
+        return g15_g15_run(ctx);
     }
     return 0 - 1;
 }
@@ -595,6 +605,10 @@ fn main() -> i64 {
     // "unit"
     if n == 3 && io_eq(mode, main_w(117, 110, 105, 116, 0, 0, 0, 0)) == 1 {
         return main_unit(mindc);
+    }
+    // "unit-res"
+    if n == 3 && io_eq(mode, main_w(117, 110, 105, 116, 45, 114, 101, 115)) == 1 {
+        return res_unit();
     }
     // "selftest"
     if n == 3 && io_eq(mode, main_w(115, 101, 108, 102, 116, 101, 115, 116)) == 1 {
