@@ -133,8 +133,8 @@ pub fn sel_run(ctx: i64, ids: i64) -> i64
 ## Result keys (src/res.mind and src/res_run.mind, prefix res_)
 # Each gate stores every number that it prints under a key "g<NN>.<name>" (NN the gate
 # number in two digits). A key is 1 to 96 bytes of a-z 0-9 _ . -; a value is a decimal
-# integer, 64 lower-case hex digits, or a word (1 to 256 bytes, no space, line feed,
-# carriage return or zero byte). A store function returns 1 when stored, 0 when the key
+# integer, 64 lower-case hex digits, or a word (1 to 256 printable ASCII bytes, bytes 33
+# to 126: no space). A store function returns 1 when stored, 0 when the key
 # is malformed, was stored before in this context, or the value is refused. The store of
 # a context is slot 15 of the context table; slot 14 is 1 once the lines of
 # mind_reference/evidence/TRACE_HASHES.txt are in the store (run.mind uses slots 0 to 11).

@@ -10,4 +10,4 @@ The MAP records of the results artifact carry the bound sentence. The trace hash
 the IR body only. The MAP records of an unsigned artifact are pinned by the SHA-256 of
 the file. The artifact is not signed.
 
-The spec/ program is an independent check.
+The spec/ program was written independently.

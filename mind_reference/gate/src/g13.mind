@@ -65,9 +65,10 @@ fn g13_diff(ctx: i64, ra: i64, rb: i64, rl: i64) -> i64 {
 }
 
 // Print a text handle of tokendiff (slot 0 bytes, slot 1 length) on one line, line feeds as |.
-// A copy of t with ',' for each space and '|' for each line feed (a result word).
+// The text t (a buffer: address, length) with ',' for each space and '|' for each line
+// feed, as a result word.
 fn g13_res_word(t: i64) -> i64 {
-    let w: i64 = io_addz(io_new(io_len(t) + 1), t);
+    let w: i64 = io_addn(io_new(tok_get(t, 1) + 1), tok_get(t, 0), tok_get(t, 1));
     let mut i: i64 = 0;
     while i < io_len(w) {
         if io_byte(w, i) == 32 {

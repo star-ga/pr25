@@ -1,7 +1,7 @@
 // Result keys of a gate run (prefix res_). Native backend, i64 only.
 // Each gate stores every number that it prints under a key "<gate id>.<name>" (gate id
 // g00 to g16). A key is 1 to 96 bytes of a-z, 0-9, '_', '.', '-'. A value is a decimal
-// integer, 64 lower-case hex digits, or a word (no space, no line feed). Mode
+// integer, 64 lower-case hex digits, or a word (printable ASCII, no space). Mode
 // results-write writes the store and the lines of mind_reference/evidence/TRACE_HASHES.txt
 // as results/results.txt: one "key value" line per key, keys in byte order, a final line
 // feed. The store of a context is slot 15 of the context table (run.mind uses 0 to 11).
@@ -99,7 +99,7 @@ pub fn res_hex(ctx: i64, key: i64, key_len: i64, hex: i64) -> i64 {
     return res_put(ctx, key, key_len, hex, 64);
 }
 
-// w: 1 to 256 bytes, none of them a space, a line feed, a carriage return or a zero.
+// w: 1 to 256 printable ASCII bytes other than the space (33 to 126).
 pub fn res_word(ctx: i64, key: i64, key_len: i64, w: i64, w_len: i64) -> i64 {
     if w_len < 1 || w_len > 256 {
         return 0;
@@ -107,7 +107,7 @@ pub fn res_word(ctx: i64, key: i64, key_len: i64, w: i64, w_len: i64) -> i64 {
     let mut i: i64 = 0;
     while i < w_len {
         let c: i64 = io_byte(w, i);
-        if c == 32 || c == 10 || c == 13 || c == 0 {
+        if c < 33 || c > 126 {
             return 0;
         }
         i = i + 1;
@@ -451,10 +451,11 @@ fn res_t_store(cnt: i64, ctx: i64, v: i64) -> i64 {
     print("a key stored twice is refused\n");
     let k9: i64 = res_key(9, 0, res_item(v, 13));
     let mut badv: i64 = res_kh(ctx, k9, res_t_hex(1)) + res_kw(ctx, k9, res_item(v, 8));
+    badv = badv + res_kw(ctx, k9, io_add8(io_new(8), 97, 200, 98, 0, 0, 0, 0, 0));
     badv = badv + res_ki(ctx, k9, 0 - 9223372036854775807 - 1);
     badv = badv + res_add_lines(ctx, res_item(v, 10), 6) + res_add_lines(ctx, res_item(v, 21), 3);
     res_t_say(cnt, res_t_is(badv * 10 + io_ld(res_store(ctx), 0), 0 - 14));
-    print("values refused: upper-case hex, a word with a space, the i64 minimum, two bad lines; 6 keys\n");
+    print("values refused: upper-case hex, a word with a space or a byte over 126, the i64 minimum, two bad lines; 6 keys\n");
     let c2: i64 = io_zalloc(8 * 16);
     res_t_say(cnt, res_t_is(res_ki(c2, res_t_z(96), 0), 1));
     print("a key of 96 bytes is stored\n");

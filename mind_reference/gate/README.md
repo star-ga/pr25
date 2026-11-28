@@ -188,7 +188,7 @@ count for a gate.
 Each gate stores every number that it prints under a result key `g<NN>.<name>` (NN the
 gate number in two digits, for example `g05.table00.sha256`). A key is 1 to 96 bytes of
 `a-z`, `0-9`, `_`, `.` and `-`; a value is a decimal integer, 64 lower-case hex digits, or
-one word (no space and no line feed). A key is stored once per run. G7 stores no key yet.
+one word (printable ASCII, no space). A key is stored once per run. G7 stores no key yet.
 
 `results/results.txt` holds the keys of one run of the gates G1 to G14 and the lines of
 `../evidence/TRACE_HASHES.txt`: one `key value` line per key, keys in byte order, a final
