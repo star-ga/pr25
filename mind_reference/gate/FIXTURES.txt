@@ -48,3 +48,5 @@ mind_reference/gate/fixtures/lint/renamed_copy G12 fail - -
 mind_reference/gate/fixtures/lint/symlink G12 fail - -
 mind_reference/gate/fixtures/lint/io_added G12 fail - -
 mind_reference/gate/fixtures/tokendiff/link3_branch G13 fail - -
+mind_reference/gate/fixtures/boundary/classifier_code_swapped G11 fail - -
+mind_reference/gate/fixtures/boundary/list_code_swapped G11 fail - -

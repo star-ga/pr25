@@ -16,6 +16,7 @@ import g05;
 import g07;
 import g12;
 import g13;
+import g11;
 
 // unit: count one result (cnt slot 0 pass, slot 1 fail) and start its line.
 fn main_tally(cnt: i64, ok: i64) -> i64 {
@@ -289,7 +290,7 @@ fn main_unit(mindc: i64) -> i64 {
 // added by its id here, its title in main_gate_title and its call in main_gate_run.
 fn main_gate_ids() -> i64 {
     let t: i64 = io_zalloc(8 * 32);
-    io_st(t, 0, 9);
+    io_st(t, 0, 10);
     io_st(t, 1, 1);
     io_st(t, 2, 2);
     io_st(t, 3, 3);
@@ -297,8 +298,9 @@ fn main_gate_ids() -> i64 {
     io_st(t, 5, 5);
     io_st(t, 6, 6);
     io_st(t, 7, 7);
-    io_st(t, 8, 12);
-    io_st(t, 9, 13);
+    io_st(t, 8, 11);
+    io_st(t, 9, 12);
+    io_st(t, 10, 13);
     return t;
 }
 
@@ -339,6 +341,10 @@ fn main_gate_title(id: i64) -> i64 {
         print("== G13: source chain AS_RECEIVED -> v0.4 reference -> port snapshot -> v04port = model ==\n");
         return 0;
     }
+    if id == 11 {
+        print("== G11: malformed-input boundary: descriptor records, list cases, model range refusal ==\n");
+        return 0;
+    }
     print("== G");
     io_out(io_adddec(io_new(24), id));
     print(": no title ==\n");
@@ -373,6 +379,9 @@ fn main_gate_run(id: i64, ctx: i64) -> i64 {
     }
     if id == 13 {
         return g13_g13_run(ctx);
+    }
+    if id == 11 {
+        return g11_g11_run(ctx);
     }
     return 0 - 1;
 }
