@@ -816,4 +816,4 @@ b8750fe994540492d1d406a5210d5c7556ae9a0b18cea72765013d7c7621afba  ./mind_referen
 6a5871aa8663639ea0c6893e2884bdaa9a0feca08f9e5ecaf4465dfa925060e8  ./mind_reference/gate/fixtures/site/pdf_flipped/out/data/pr25/states.6a5871aa.txt
 40d5c206c747e35a8e0babaad91d5b7b2bd20e99b8a45e8ceff9aa01358e616a  ./mind_reference/gate/fixtures/site/pdf_flipped/out/research/pr25.html
 dcf970a4c1b3bd6848cb33764b520c859a6a33577b5b00c0d0a30888df5b39bd  ./mind_reference/gate/fixtures/site/pdf_flipped/out/research/pr25/PR25_fixture.pdf
-17bc0c2aaa406567cf2ff97591cae2499a72392df1056cb7d1831bed230a9e92  ./mind_reference/gate/src/site.mind
+99eb42b45b5733be246d64f96a633502aa74160eea74b65e6c0f7400c59e6995  ./mind_reference/gate/src/site.mind

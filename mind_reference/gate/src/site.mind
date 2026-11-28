@@ -89,6 +89,12 @@ fn site_hex8(s: i64, i: i64) -> i64 {
     return 1;
 }
 
+// 1 for the page copies of the two result files (pins.<h8>.txt, numbers.<h8>.txt): they are not
+// pinned, a pin file cannot hold its own hash.
+fn site_own(name: i64) -> i64 {
+    return art_at(name, io_len(name), 0, io_add8(io_new(21), 112, 105, 110, 115, 46, 0, 0, 0)) + art_at(name, io_len(name), 0, io_add8(io_new(24), 110, 117, 109, 98, 101, 114, 115, 46));
+}
+
 // The pin lines of one page folder sub of the out folder ofd appended to text; ext: the text
 // the file names must end with (0: any). Returns 0, or 1 when the folder or a file cannot
 // be read; bad counts the hashed names that disagree (slot 0 of the table bad).
@@ -104,7 +110,7 @@ fn site_folder(ofd: i64, sub: i64, ext: i64, text: i64, bad: i64) -> i64 {
     let mut k: i64 = 1;
     while k <= io_ld(t, 0) {
         let name: i64 = io_ld(t, k);
-        if ext == 0 || site_ends(name, ext) == 1 {
+        if (ext == 0 || site_ends(name, ext) == 1) && site_own(name) == 0 {
             let rel: i64 = io_addz(io_add8(io_addz(io_new(300), sub), 47, 0, 0, 0, 0, 0, 0, 0), name);
             let b: i64 = io_read(ofd, rel);
             if b == 0 {
