@@ -77,5 +77,5 @@ is and which check of the native gate runner `gate/` (`pr25gate`) covers it now.
    both files say that a rolling checksum admits constructed collisions. Not wired.
    Covered by the SHA-256 of the 221,184 records of the model mode `table 0`: `pr25gate`
    prints it in its receipt line (see `GATE_LOG.md`), and the line says whether it equals
-   the digest of rows c and h of `expected/w0_digests.txt` (the records of the Python
-   reference and of the last v0.4 gate run).
+   the digest of row h of `expected/w0_digests.txt` (the record of the last v0.4 gate run;
+   row c, the record of the Python reference, holds the same digest).
