@@ -306,7 +306,7 @@ fn g10_fold_bfs(ctx: i64, m: i64, j: i64, k: i64) -> i64 {
         return 0;
     }
     if g07_equals(io_read(out, io_add8(io_add8(io_new(60), 103, 49, 48, 95, 104, 97, 110, 100), 46, 116, 120, 116, 0, 0, 0, 0)), io_add8(io_new(55), 66, 32, 51, 32, 51, 54, 10, 0)) == 0 || g07_equals(io_read(out, io_add8(io_add8(io_new(64), 103, 49, 48, 95, 104, 97, 110, 100), 95, 111, 117, 116, 46, 116, 120, 116)), io_add8(io_new(55), 66, 32, 51, 32, 51, 53, 10, 0)) == 0 {
-        print("  FAIL  control fixtures/judge/fold_hand3.txt or fixtures/judge/fold_hand3_out.txt: the hand counts 3 36 and 3 35 are not found\n");
+        print("  FAIL  control gate/fixtures/judge/fold_hand3.txt or gate/fixtures/judge/fold_hand3_out.txt: the hand counts 3 36 and 3 35 are not found\n");
         return 0;
     }
     io_st(k, 9, 6);
@@ -406,7 +406,7 @@ fn g10_control(ctx: i64, mw: i64, me: i64, wl: i64, e2e: i64) -> i64 {
     }
     let pb: i64 = g10_patched(ctx, b, pname);
     if pb == 0 {
-        print("  FAIL  control fixtures/judge/");
+        print("  FAIL  control gate/fixtures/judge/");
         io_out(pname);
         print(": the patch cannot be read or does not match\n");
         return 0;
@@ -420,14 +420,14 @@ fn g10_control(ctx: i64, mw: i64, me: i64, wl: i64, e2e: i64) -> i64 {
         g10_walk(mw, pb, g10_opts(3, 3, 0 - 1, 0), r)
     }
     if io_ld(r, 0) != 1 {
-        print("  FAIL  control fixtures/judge/");
+        print("  FAIL  control gate/fixtures/judge/");
         io_out(pname);
         print(": the changed value gave ");
         g07_dec(io_ld(r, 0));
         print(" mismatches, not 1\n");
         return 0;
     }
-    print("  PASS  control fixtures/judge/");
+    print("  PASS  control gate/fixtures/judge/");
     io_out(pname);
     print(": one changed value gives one mismatch, first mismatch ");
     g10_say(m, io_ld(r, 1));
@@ -474,7 +474,7 @@ pub fn g10_g10_run(ctx: i64) -> i64 {
     }
     let mut ok: i64 = g10_fold_bfs(ctx, m, j, k);
     if ok == 1 {
-        print("  PASS  fold search on the model range text: 6 states, 72 transitions; hand tables fixtures/judge/fold_hand3.txt 3 states 36 transitions and fixtures/judge/fold_hand3_out.txt 3 states 35 transitions\n");
+        print("  PASS  fold search on the model range text: 6 states, 72 transitions; hand tables gate/fixtures/judge/fold_hand3.txt 3 states 36 transitions and gate/fixtures/judge/fold_hand3_out.txt 3 states 35 transitions\n");
     }
     ok = ok * g10_words(mw, wl, k);
     ok = ok * g10_positional(mp, pl, k);
