@@ -416,7 +416,7 @@ ce79b9a006e5a17948dc9a74cdd65dd3db90a40b86017428bcfef2b3f2e6d640  ./mind_referen
 abc5da6db4e8fe222de4430ed8dd2f3ebd3d182e7e3ef621108ce83bffada7ed  ./mind_reference/judge/src/closed.mind
 adaf8658048dd3409475e196ab60b4a69b0b372d3de39b63c8202bd7a26e1b3a  ./mind_reference/judge/src/io.mind
 30457628da53202938c3b7424b1d08c6f7884162e2027b2c47f522c35e0b7ffc  ./mind_reference/judge/src/judge.mind
-5a1a0b79a2132cdf89c0c39139453f93730366e2c1618cd216a942ed2c979fef  ./mind_reference/judge/src/main.mind
+6a690a633bc68c60d277769a0f9903e5d5dbfe8e586419e4835c76311bff9a6b  ./mind_reference/judge/src/main.mind
 db80c3a5d466acb56b76af019f32ec353f3cd4c9c60ab9b4bfaa9743c5b14aa7  ./mind_reference/judge/src/names.mind
 76831e04cbb3451554cc545afa8f84a93508208c69fe7e90c52483e7a11eaaab  ./mind_reference/judge/src/observer.mind
 9a361a4c5abde6ebc7fbe426d6319523f3da40401603dabac8ab9c066304750f  ./mind_reference/judge/src/patch.mind
