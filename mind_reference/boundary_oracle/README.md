@@ -84,6 +84,9 @@ that applies is the result:
 
 The first pass looks at every line before the second pass starts. In each pass the
 lines are read in file order, and on one line the codes are tried in table order.
+The program gets this result in one scan over the bytes. An automaton reads each
+field, and each line feed gives the line its code. A code of the first pass wins
+over a code of the second pass, and in one pass the earlier line wins.
 
 ## Hand cases
 

@@ -57,95 +57,63 @@ fn lst_line_end_scan(buf: i64, len: i64) -> i64 {
     return 0;
 }
 
-// Index of the line feed that ends the line starting at lo.
-fn lst_line_stop(buf: i64, lo: i64) -> i64 {
-    let mut k: i64 = lo;
-    while lst_at(buf, k) != 10 {
-        k = k + 1;
-    }
-    return k;
-}
-
-// Number of commas in buf[lo..hi).
-fn lst_comma_count(buf: i64, lo: i64, hi: i64) -> i64 {
-    let mut n: i64 = 0;
-    let mut k: i64 = lo;
-    while k < hi {
-        if lst_at(buf, k) == 44 {
-            n = n + 1;
-        }
-        k = k + 1;
-    }
-    return n;
-}
-
-// Index of the first comma in buf[lo..hi); the line holds one (shape pass).
-fn lst_comma_at(buf: i64, lo: i64) -> i64 {
-    let mut k: i64 = lo;
-    while lst_at(buf, k) != 44 {
-        k = k + 1;
-    }
-    return k;
-}
-
-// 1 when buf[lo..hi) has the decimal field form, else 0.
-fn lst_field_form(buf: i64, lo: i64, hi: i64) -> i64 {
-    if hi - lo == 1 && lst_at(buf, lo) == 48 {
+// Field automaton. A field state is mag * 32 + s: mag is the magnitude read so far,
+// and s is 0 (nothing read), 1 (a "-" read), 2 (the field "0"), 3 to 11 (a positive
+// number of 1 to 9 digits), 12 to 20 (a negative one) or 21 (refused). Only digits and
+// "-" reach it: a comma or a line feed closes the field in the caller.
+fn lst_field_next(f: i64, c: i64) -> i64 {
+    let s: i64 = f % 32;
+    let d: i64 = c - 48;
+    if s == 0 && c == 45 {
         return 1;
     }
-    let mut k: i64 = lo;
-    if hi > lo && lst_at(buf, lo) == 45 {
-        k = lo + 1;
+    if lst_is_digit(c) == 0 || s == 2 || s == 11 || s >= 20 {
+        return 21;
     }
-    let digits: i64 = hi - k;
-    if digits < 1 || digits > 9 {
-        return 0;
+    if s == 0 && d == 0 {
+        return 2;
     }
-    if lst_at(buf, k) == 48 {
-        return 0;
+    if s == 0 {
+        return d * 32 + 3;
     }
-    while k < hi {
-        if lst_is_digit(lst_at(buf, k)) == 0 {
-            return 0;
-        }
-        k = k + 1;
+    if s == 1 && d == 0 {
+        return 21;
     }
-    return 1;
+    if s == 1 {
+        return d * 32 + 12;
+    }
+    return ((f / 32) * 10 + d) * 32 + s + 1;
 }
 
-// Value of a field that has the decimal field form.
-fn lst_field_value(buf: i64, lo: i64, hi: i64) -> i64 {
-    let mut sign: i64 = 1;
-    let mut k: i64 = lo;
-    if lst_at(buf, lo) == 45 {
-        sign = 0 - 1;
-        k = lo + 1;
-    }
-    let mut v: i64 = 0;
-    while k < hi {
-        v = v * 10 + lst_at(buf, k) - 48;
-        k = k + 1;
-    }
-    return sign * v;
-}
-
-// Shape code of the line buf[lo..hi): 11, 12 or 0.
-fn lst_line_shape(buf: i64, lo: i64, hi: i64) -> i64 {
-    if lst_comma_count(buf, lo, hi) != 1 {
-        return 11;
-    }
-    let mid: i64 = lst_comma_at(buf, lo);
-    if lst_field_form(buf, lo, mid) == 0 || lst_field_form(buf, mid + 1, hi) == 0 {
-        return 12;
+// 1 when the field state f ends in the decimal field form, else 0.
+fn lst_field_ok(f: i64) -> i64 {
+    let s: i64 = f % 32;
+    if s >= 2 && s <= 20 {
+        return 1;
     }
     return 0;
 }
 
-// Value code of the well-shaped line buf[lo..hi): 20, 21, 22, 23 or 0.
-fn lst_line_value(buf: i64, lo: i64, hi: i64) -> i64 {
-    let mid: i64 = lst_comma_at(buf, lo);
-    let a: i64 = lst_field_value(buf, lo, mid);
-    let v: i64 = lst_field_value(buf, mid + 1, hi);
+// Signed value of a field state that ends in the decimal field form.
+fn lst_field_num(f: i64) -> i64 {
+    if f % 32 >= 12 {
+        return 0 - f / 32;
+    }
+    return f / 32;
+}
+
+// Code of one closed line from its comma count and the states of its first and last
+// field: 11 or 12 (shape), 20 to 23 (value), 1 (a good line with A = 0) or 0 (a good
+// line with A = 1).
+fn lst_line_code(commas: i64, first: i64, last: i64) -> i64 {
+    if commas != 1 {
+        return 11;
+    }
+    if lst_field_ok(first) == 0 || lst_field_ok(last) == 0 {
+        return 12;
+    }
+    let a: i64 = lst_field_num(first);
+    let v: i64 = lst_field_num(last);
     if a < 0 || a > 2 {
         return 20;
     }
@@ -158,40 +126,65 @@ fn lst_line_value(buf: i64, lo: i64, hi: i64) -> i64 {
     if a == 0 && v != 0 {
         return 23;
     }
+    if a == 0 {
+        return 1;
+    }
     return 0;
 }
 
-// One pass over the lines; pass 0 gives the shape code, pass 1 the value code, of
-// the first line that has one; 0 when no line has one.
-fn lst_pass(buf: i64, len: i64, pass: i64) -> i64 {
-    let mut lo: i64 = 0;
-    while lo < len {
-        let hi: i64 = lst_line_stop(buf, lo);
-        let mut code: i64 = 0;
-        if pass == 0 {
-            code = lst_line_shape(buf, lo, hi);
+// Rank of a line code in the order of the rule passes: a shape code (3) wins over a
+// value code (2), which wins over a good line with A = 0 (1) and a good line (0).
+fn lst_rank(code: i64) -> i64 {
+    if code == 0 || code == 1 {
+        return code;
+    }
+    if code >= 20 {
+        return 2;
+    }
+    return 3;
+}
+
+// The code kept after one more line: the higher rank wins; on the same rank the
+// earlier line stays.
+fn lst_fold(kept: i64, code: i64) -> i64 {
+    if lst_rank(code) > lst_rank(kept) {
+        return code;
+    }
+    return kept;
+}
+
+// One scan over the bytes of a text whose bytes and line ends are admitted. Each byte
+// moves the state of the open field; a comma closes a field; a line feed closes the
+// line and folds its code. No kept code at the end: no line has A = 0, code 24.
+fn lst_scan(buf: i64, len: i64) -> i64 {
+    let mut kept: i64 = 0;
+    let mut commas: i64 = 0;
+    let mut first: i64 = 0;
+    let mut cur: i64 = 0;
+    let mut k: i64 = 0;
+    while k < len {
+        let c: i64 = lst_at(buf, k);
+        if c == 10 {
+            kept = lst_fold(kept, lst_line_code(commas, first, cur));
+            commas = 0;
+            cur = 0;
         } else {
-            code = lst_line_value(buf, lo, hi);
+            if c == 44 {
+                if commas == 0 {
+                    first = cur;
+                }
+                commas = commas + 1;
+                cur = 0;
+            } else {
+                cur = lst_field_next(cur, c);
+            }
         }
-        if code != 0 {
-            return code;
-        }
-        lo = hi + 1;
+        k = k + 1;
     }
-    return 0;
-}
-
-// 1 when some well-formed line has A = 0, else 0.
-fn lst_has_required(buf: i64, len: i64) -> i64 {
-    let mut lo: i64 = 0;
-    while lo < len {
-        let hi: i64 = lst_line_stop(buf, lo);
-        if lst_field_value(buf, lo, lst_comma_at(buf, lo)) == 0 {
-            return 1;
-        }
-        lo = hi + 1;
+    if kept == 0 {
+        return 24;
     }
-    return 0;
+    return kept;
 }
 
 // Result code of the list text buf[0..len).
@@ -203,19 +196,10 @@ pub fn lst_classify(buf: i64, len: i64) -> i64 {
     if code == 0 {
         code = lst_line_end_scan(buf, len);
     }
-    if code == 0 {
-        code = lst_pass(buf, len, 0);
-    }
-    if code == 0 {
-        code = lst_pass(buf, len, 1);
-    }
     if code != 0 {
         return code;
     }
-    if lst_has_required(buf, len) == 0 {
-        return 24;
-    }
-    return 1;
+    return lst_scan(buf, len);
 }
 
 // Mode list: one line "L <code>", exit 0; exit 2 with no output when the file at the
