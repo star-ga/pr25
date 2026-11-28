@@ -1,4 +1,4 @@
-# pr25judge: the Part A judge of a model table
+# pr25judge: the judge of a model table (Part A and Part B)
 
 A MIND program, built on the native backend of `mindc 0.10.4`, that reads a table of the
 finite PR-25 reference model and checks it against property rows. Its results are
@@ -17,10 +17,20 @@ requirement families; "25" is not claimed complete or minimal.
   `../INTERFACE.md` part A, A10. The row language is `rules/FORMAT.txt`.
 - The reachable set that the search is compared with is the closed form of
   `../INTERFACE.md` part A, A8 (`src/closed.mind`).
+- Part B is a history observer. Its rows `rules/observer.tbl` were written from the
+  text of the Paper (sections 2.2, 3.1, 4.2 and 4.4, PR-03 and PR-10) by an external
+  seat of a second model family, with the three PDFs and part A of `../INTERFACE.md`
+  only, in a tree with no model source and no rule rows derived from the model.
+  `rules/OBSERVER_SOURCES.txt` names the sentence of each row. A review by the first
+  model family, which had the model in view, found two wrong rows. The seat corrected
+  them in a second step, from questions about the paper text with event and output
+  sequences of the review: the rows `end_discard` and `start_live` are therefore not
+  blind work; the other rows are. Part B reads the event, the output and the nine
+  condition bits only. It does not read the permit or the binding.
 - The judge is separately written MIND code, a second code shape over the same encoding.
-  It does not import the model and calls none of its functions. The judge, the model and
-  the texts have the same authors. A result of the judge is a result about the tables
-  that it reads.
+  It does not import the model and calls none of its functions. No part of it is
+  third-party work: the judge, the model and the texts have the same authors. A result
+  of the judge is a result about the tables that it reads.
 
 ## Build and run
 
@@ -45,6 +55,15 @@ A table is the output of `../model/target/debug/pr25export table K` (221,184 lin
 | `pr25judge nine` | one-line test of the nine normal conditions (flags 0 to 8) |
 | `pr25judge check <table> <rules>` | the judgement below; one result line |
 | `pr25judge test <table 0> <rules> <fixtures>` | the red and green fixtures of `../gate/fixtures/judge/` on table 0 |
+| `pr25judge product <table> <observer>` | Part B: the observer rows over the product search; the `B` line below |
+| `pr25judge ptest <table 0> <observer> <fixtures>` | the Part B fixtures of `../gate/fixtures/judge/` on table 0 |
+| `pr25judge graph <table> <base> <rules> <observer>` | both parts on a variant table, against the base table 0: one `K` line |
+| `pr25judge gpatch <table 0> <fixtures> <patch>` | the mode `graph` on table 0 with a patch of the fixture folder applied |
+| `pr25judge variants <folder> <fixtures> <record>` | the variant set below on `table_00.txt` to `table_23.txt` of the folder |
+
+The modes `gpatch` and `variants` read `rules/part_a.tbl` and `rules/observer.tbl` of the
+folder that they run in. The modes `product`, `graph` and `gpatch` exit 1 when a part
+finds the table (an observer hit, or a Part A counterexample), else 0.
 
 Exit status: 0 pass; 1 a refused input, a failed judgement or a failed test; 2 a bad
 argument.
@@ -76,6 +95,58 @@ J rules <n> states <n> transitions <n> witness <n> census <n> <n> <n> <n> closed
 The last field pair is printed for each row of scope `reach`: the hits on encodings
 outside the visited set. When the judgement fails, lines that start with `judge:` come
 first and say why.
+
+## Part B: the product search
+
+A FIFO breadth-first search runs over the pairs (model state, observer state) from
+(1023, 0), events 0 to 26 in order. Observer state 0: no admitted permit; 1: admitted
+and not void; 2: action live. For each valid record the first `V` row in file order that
+matches the observer state before the event, the event, the nine conditions before the
+event (flags 0 to 8 of the state) and the output is the hit; the first `N` row that
+matches gives the next observer state, and when no `N` row matches the state stays. The
+row form is `rules/FORMAT.txt`, section OBSERVER ROWS. The result lines are:
+
+```
+B states <n> transitions <n> hits <n> H1 <n> H2 <n> H3 <n> H4 <n> first H<k>
+B trace H<k> state <s> observer <g> event <e> output <o>: <events>
+```
+
+The second line is printed when a row hits: the first hit in visit order and its trace.
+On model table 0 the search has 3,080 product states, 83,160 transitions and no hit.
+
+## The variant set (mode `variants`)
+
+For each table K of 1 to 23 one line:
+
+```
+K <k> A <code> <name> at <states> <transitions> length <n> trace <events> | S <states> <transitions> safety <n> | B <hits> H<p> trace <events> | D <all> <base> <own> | found <word>
+```
+
+`A`: the first counterexample of Part A on the table's own graph (`A 0`: none), with the
+counts of the search when it was found and the trace length. `S`: the size of the own
+graph and the violations of the scan of every record. `B`: the observer hits and the
+first one. `D`: the records that differ from table 0, over all encodings, over the states
+visited in table 0 and over the states visited in table K (a count of 0 is an equivalent
+variant). `found`: `AB`, `A`, `B`, `D` (a table difference only) or `none`.
+
+Variants 1 to 15 (the graph variants of v0.4) are compared with the record
+`../expected/v04_record.txt`: the status `COUNTEREXAMPLE`, the property name and the trace
+length (`R` lines). Variants 16 to 23 are judged with both parts and reported apart from
+the 42 variants of v0.4; they are never summed with them. The rule-row mutants:
+`observer_minus_h1.tbl` (the rows without H1) on variant 16, and each
+`part_a_minus_<kk>.tbl` on the known-bad variants 1 to 23 (the variants that then pass
+Part A are listed). The red control `v04_record_wrong.txt` (one changed trace length)
+must give 14 of 15. The last line is `variants: pass` or `variants: fail`.
+
+## Variant names
+
+The record names the v0.4 variants; the tables are numbered. The judge uses this map
+(`src/vset.mind`): 1 omit_commit_recheck, 2 omit_context_check, 3
+omit_continuation_recheck, 4 allow_consumed_replay, 5 recovery_requires_mission_authority,
+6 recovery_requires_logging, 7 to 15 omit_shared_ followed by obligations,
+applicability, required_set, profile, evidence, context, mission_authority, gate_healthy,
+recovery_ready (flags 0 to 8). For the variants 2 and 5 to 15 the trace of the table
+invalidates the condition that the name gives (Note p3 names variant 9 and its trace).
 
 ## Fixtures
 

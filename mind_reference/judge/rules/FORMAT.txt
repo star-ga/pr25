@@ -36,3 +36,14 @@ A hit of a row of scope all is a violation for every encoding s.
 A hit of a row of scope reach is a violation when s is in the reachable set; a hit on an encoding
 outside the reachable set is counted apart and is not a violation.
 A checker reports the first row in file order that hits; a scan counts the hits of every row.
+OBSERVER ROWS
+The rows of observer.tbl (Part B) have their own form: E <name> <codes>, N <row> <g> <events>
+<cond> <outs> <g2> <source>, V <prop> <g> <events> <cond> <outs> - <source> (one space between
+fields; a line that starts with # is a comment). g: observer states (0 no admitted permit,
+1 admitted and not void, 2 action live) as a comma list or *. events: a comma list of event
+codes, a set name of an E row, !name (the other events of 0 to 26) or *. cond: *, nine (the
+nine normal conditions hold before the event) or !nine. outs: output codes or *. g2: 0, 1,
+2 or = (unchanged). The product search applies them on each valid record (state s, event e,
+output o): the first V row in file order that matches the observer state before the event,
+e, the nine conditions of s and o is the hit; the first N row that matches gives the next
+observer state; with no N row the state stays.
