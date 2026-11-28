@@ -150,7 +150,7 @@ The programs that give the results are separately written MIND programs. Each st
 - judge Part A: the 10 v0.4 properties by name (11 codes). Part A shares the state encoding with the model.
 - judge Part B: a history observer with rule rows written from the Paper (section 2.2, 3.1, 4.2, 4.4 and the rules PR-03 and PR-10). It reads the event, the output and the nine condition bits. It does not read the permit or the binding. judge/ is not third-party work.
 - Who wrote the Part B rows. A second model, of another model family than the other programs, wrote the rows from the three PDFs and from part A of the interface document, in a tree with no model source and no rows derived from the model. A review by the first model family, which had the model in view, then found two wrong rows (end_discard and start_live). The second model corrected them in a second step. It got the two points as questions about the paper text, with event and output sequences that came from the review's own simulation, and its corrected rows equal the rows that the review proposed. So these two rows are not blind work. The other rows are.
-- boundary and boundary_oracle: the oracle is stated apart from the model's helper. It shares the state encoding and the author.
+- boundary and boundary_oracle. The oracle is stated apart from the model's helper. It shares the state encoding and the author.
 - Common to all programs: same operator, same machine, not third-party. No program is a review by a third party.
 
 Two findings from the construction.
