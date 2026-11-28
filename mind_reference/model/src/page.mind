@@ -1,0 +1,8 @@
+// Page data modes of the PR-25 data exporter.
+//   events K   (K = 0..23) ten lines `Y <k> <normal condition> <stale after invalidate>` for the flags k = 0..9
+import model;
+import out;
+
+pub fn mode_events(k: i64) -> i64 {
+    return 0;
+}

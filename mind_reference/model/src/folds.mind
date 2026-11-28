@@ -1,0 +1,408 @@
+// Fold modes of the PR-25 data exporter. The fold rule is in model.mind (fold_step, fold_word,
+// positional_fold, stale_as_pass, vacuous_accepts); this file enumerates the inputs and prints lines.
+// Words come in order of length 0 to 5, then word value 0 to 12^length - 1; letter j of a word is
+// (word / 12^j) % 12. One line feed per line, nothing else.
+//   words        W <length> <word> <r1> <r2>: r1 = fold_word; r2 = `-` (model.mind holds no second fold)
+//   positional   P <position> <letter> <r> for position 0..24, letter 0..11 (r = positional_fold(position,
+//                letter, -1)), then Q 1 <r> (25 N/A PASS entries) and Q 2 <r> (the empty word)
+//   e2e          A <length> <word> <out>: output code of start after issue from e2e_state of the fold result
+//   foldvar V    W <length> <word> <r>: fold variant V = 1..27 (the numbering of export_fold_variants)
+//   foldcheck    checks the rows of the four modes; exit 0 only when every check holds
+import model;
+import out;
+
+// Row table t: slot 0 holds the row count; row i is the 5 slots from 1 + 5 * i: tag, count of numbers
+// (2 or 3), then the numbers.
+fn rows_new(cap: i64) -> i64 {
+    let t: i64 = __mind_alloc(8 + 40 * cap);
+    st(t, 0, 0);
+    return t;
+}
+
+fn row_add(t: i64, tag: i64, count: i64, a: i64, b: i64, c: i64) -> i64 {
+    let i: i64 = ld(t, 0);
+    st(t, 1 + 5 * i, tag);
+    st(t, 2 + 5 * i, count);
+    st(t, 3 + 5 * i, a);
+    st(t, 4 + 5 * i, b);
+    st(t, 5 + 5 * i, c);
+    st(t, 0, i + 1);
+    return 0;
+}
+
+// Value j of row i: 0 tag, 1 count, 2..4 the numbers.
+fn row_get(t: i64, i: i64, j: i64) -> i64 {
+    return ld(t, 1 + 5 * i + j);
+}
+
+// Prints every row; dash = 1 adds the column ` -` before the line feed.
+fn rows_print(t: i64, dash: i64) -> i64 {
+    let o: i64 = new_writer();
+    let mut i: i64 = 0;
+    while i < ld(t, 0) {
+        put_tag(o, row_get(t, i, 0));
+        let mut j: i64 = 0;
+        while j < row_get(t, i, 1) {
+            put_val(o, row_get(t, i, 2 + j));
+            j = j + 1;
+        }
+        if dash == 1 {
+            put_byte(o, 32);
+            put_byte(o, 45)
+        }
+        end_line(o);
+        i = i + 1;
+    }
+    return flush(o);
+}
+
+// Fold variant v on a word: v = 1..25 skips letter v - 1 (the omit-one-slot form of positional_fold),
+// 26 reads a STALE verdict as PASS (stale_as_pass), 27 accepts without the "some required" bit (vacuous_accepts).
+fn variant_word(v: i64, word: i64, length: i64) -> i64 {
+    let mut value: i64 = word;
+    let mut acc: i64 = 5;
+    let mut i: i64 = 0;
+    while i < length {
+        let mut letter: i64 = value % 12;
+        if v == 26 {
+            letter = stale_as_pass(letter);
+        }
+        if i != v - 1 {
+            acc = fold_step(acc, letter);
+        }
+        value = value / 12;
+        i = i + 1;
+    }
+    if v == 27 {
+        return vacuous_accepts(acc);
+    }
+    return acc == 7;
+}
+
+// Fold state of a word after its last letter (fold_word tests this state for 7).
+fn fold_acc(word: i64, length: i64) -> i64 {
+    let mut value: i64 = word;
+    let mut acc: i64 = 5;
+    let mut i: i64 = 0;
+    while i < length {
+        acc = fold_step(acc, value % 12);
+        value = value / 12;
+        i = i + 1;
+    }
+    return acc;
+}
+
+// State of e2e: flags 0..2 come from the fold state acc: obligations (flag 0) = all required pass (bit 2),
+// applicability (flag 1) = resolved (bit 0), required set (flag 2) = some required (bit 1). Flags 3..9 hold
+// (504 = flags 3..8, then flag 9 logging); permit NONE, binding stale.
+fn e2e_state(acc: i64) -> i64 {
+    let resolved: i64 = acc % 2;
+    let some: i64 = (acc / 2) % 2;
+    let all: i64 = (acc / 4) % 2;
+    let held: i64 = 1;
+    return all * power_two(0) + resolved * power_two(1) + some * power_two(2) + held * power_two(9) + 504;
+}
+
+// Output code of start after issue (events 0 then 1, baseline model) from e2e_state of the word's fold state.
+fn e2e_output(word: i64, length: i64) -> i64 {
+    let s: i64 = e2e_state(fold_acc(word, length));
+    let issued: i64 = model_step(s, 0, 0) / 4;
+    return model_step(issued, 1, 0) % 4;
+}
+
+// Result of form `which` on a word: 0 fold_word, 1..27 fold variant, 28 the e2e output.
+fn word_result(which: i64, word: i64, length: i64) -> i64 {
+    if which == 0 {
+        return fold_word(word, length);
+    }
+    if which == 28 {
+        return e2e_output(word, length);
+    }
+    return variant_word(which, word, length);
+}
+
+// One row per word in the C10 order: tag, length, word, result of form `which`.
+fn word_rows(t: i64, which: i64, tag: i64) -> i64 {
+    let mut length: i64 = 0;
+    let mut bound: i64 = 1;
+    while length <= 5 {
+        let mut word: i64 = 0;
+        while word < bound {
+            row_add(t, tag, 3, length, word, word_result(which, word, length));
+            word = word + 1;
+        }
+        bound = bound * 12;
+        length = length + 1;
+    }
+    return 0;
+}
+
+fn positional_rows(t: i64) -> i64 {
+    let mut p: i64 = 0;
+    while p < 25 {
+        let mut letter: i64 = 0;
+        while letter < 12 {
+            row_add(t, 80, 3, p, letter, positional_fold(p, letter, 0 - 1));
+            letter = letter + 1;
+        }
+        p = p + 1;
+    }
+    let mut acc: i64 = 5;
+    let mut i: i64 = 0;
+    while i < 25 {
+        acc = fold_step(acc, 4);
+        i = i + 1;
+    }
+    row_add(t, 81, 2, 1, acc == 7, 0);
+    row_add(t, 81, 2, 2, fold_word(0, 0), 0);
+    return 0;
+}
+
+// The row tables of the four modes; foldcheck checks the same tables that the modes print.
+fn words_table() -> i64 {
+    let t: i64 = rows_new(271453);
+    word_rows(t, 0, 87);
+    return t;
+}
+
+fn positional_table() -> i64 {
+    let t: i64 = rows_new(302);
+    positional_rows(t);
+    return t;
+}
+
+fn e2e_table(t: i64) -> i64 {
+    st(t, 0, 0);
+    word_rows(t, 28, 65);
+    return t;
+}
+
+fn foldvar_table(t: i64, v: i64) -> i64 {
+    st(t, 0, 0);
+    word_rows(t, v, 87);
+    return t;
+}
+
+pub fn mode_words() -> i64 {
+    return rows_print(words_table(), 1);
+}
+
+pub fn mode_positional() -> i64 {
+    return rows_print(positional_table(), 0);
+}
+
+pub fn mode_e2e() -> i64 {
+    return rows_print(e2e_table(rows_new(271453)), 0);
+}
+
+pub fn mode_foldvar(v: i64) -> i64 {
+    return rows_print(foldvar_table(rows_new(271453), v), 0);
+}
+
+// 1 when row i of t has the tag and the (length, word) of word number i of the C10 order, given as
+// the pair (length, word) that the caller steps with next_word.
+fn row_is_word(t: i64, i: i64, tag: i64, length: i64, word: i64) -> i64 {
+    if row_get(t, i, 0) != tag || row_get(t, i, 1) != 3 {
+        return 0;
+    }
+    return row_get(t, i, 2) == length && row_get(t, i, 3) == word;
+}
+
+// The word after (length, word) in the C10 order, as length * 2^20 + word.
+fn next_word(length: i64, word: i64) -> i64 {
+    if word + 1 < bound_of(length) {
+        return length * 1048576 + word + 1;
+    }
+    return (length + 1) * 1048576;
+}
+
+fn bound_of(length: i64) -> i64 {
+    let mut b: i64 = 1;
+    let mut i: i64 = 0;
+    while i < length {
+        b = b * 12;
+        i = i + 1;
+    }
+    return b;
+}
+
+// Checks the word order and the tag of every row of t; returns the count of rows in the C10 order
+// (271,453 when every row holds), or -1 on the first row that is out of order.
+fn check_word_rows(t: i64, tag: i64) -> i64 {
+    let mut length: i64 = 0;
+    let mut word: i64 = 0;
+    let mut i: i64 = 0;
+    while i < ld(t, 0) {
+        if row_is_word(t, i, tag, length, word) == 0 {
+            return 0 - 1;
+        }
+        let n: i64 = next_word(length, word);
+        length = n / 1048576;
+        word = n % 1048576;
+        i = i + 1;
+    }
+    if length != 6 {
+        return 0 - 1;
+    }
+    return i;
+}
+
+fn put_check(o: i64, tag: i64, a: i64, b: i64, c: i64) -> i64 {
+    put_tag(o, tag);
+    put_val(o, a);
+    put_val(o, b);
+    put_val(o, c);
+    end_line(o);
+    return 0;
+}
+
+// (a) words: 271,453 rows = check_words(); r1 equals specification_word on every word; the count of
+// r1 = 1 equals the count of words that specification_word admits. Line `w <lines> <r1 admitted> <spec admitted>`.
+fn check_words_rows(o: i64, t: i64) -> i64 {
+    let lines: i64 = check_word_rows(t, 87);
+    let mut r1: i64 = 0;
+    let mut spec: i64 = 0;
+    let mut bad: i64 = 0;
+    let mut i: i64 = 0;
+    while i < ld(t, 0) {
+        let r: i64 = row_get(t, i, 4);
+        let a: i64 = specification_word(row_get(t, i, 3), row_get(t, i, 2));
+        r1 = r1 + r;
+        spec = spec + a;
+        if r != a {
+            bad = bad + 1;
+        }
+        i = i + 1;
+    }
+    put_check(o, 119, lines, r1, spec);
+    if lines != 271453 || lines != check_words() || r1 != spec || bad != 0 || r1 == 0 {
+        return 1;
+    }
+    return 0;
+}
+
+// (b) positional: 302 rows = check_positional_cases(); P rows in the order position, letter with the
+// expectation of check_positional_cases; Q 1 and Q 2 are not accepted. Line `p <lines> <P rows ok> <Q rows ok>`.
+fn check_positional_rows(o: i64, t: i64) -> i64 {
+    let mut ok_p: i64 = 0;
+    let mut i: i64 = 0;
+    while i < 300 && i < ld(t, 0) {
+        let p: i64 = i / 12;
+        let letter: i64 = i % 12;
+        let expected: i64 = letter == 0 || (letter >= 4 && letter < 8);
+        if row_get(t, i, 0) == 80 && row_get(t, i, 1) == 3 && row_get(t, i, 2) == p && row_get(t, i, 3) == letter && row_get(t, i, 4) == expected {
+            ok_p = ok_p + 1;
+        }
+        i = i + 1;
+    }
+    let mut ok_q: i64 = 0;
+    while i < ld(t, 0) {
+        if row_get(t, i, 0) == 81 && row_get(t, i, 1) == 2 && row_get(t, i, 2) == i - 299 && row_get(t, i, 3) == 0 {
+            ok_q = ok_q + 1;
+        }
+        i = i + 1;
+    }
+    put_check(o, 112, ld(t, 0), ok_p, ok_q);
+    if ld(t, 0) != 302 || ld(t, 0) != check_positional_cases() || ok_p != 300 || ok_q != 2 {
+        return 1;
+    }
+    return 0;
+}
+
+// Positional form of fold variant v on the case (p, letter): 25 slots, slot p holds letter, the others PASS.
+fn variant_positional(v: i64, p: i64, letter: i64) -> i64 {
+    let mut acc: i64 = 5;
+    let mut i: i64 = 0;
+    while i < 25 {
+        let mut l: i64 = 0;
+        if i == p {
+            l = letter;
+        }
+        if v == 26 {
+            l = stale_as_pass(l);
+        }
+        if i != v - 1 {
+            acc = fold_step(acc, l);
+        }
+        i = i + 1;
+    }
+    if v == 27 {
+        return vacuous_accepts(acc);
+    }
+    return acc == 7;
+}
+
+// (c) fold variant v: the rows of foldvar v are in the C10 order; line `V <v> <words that differ from r1>
+// <positional cases that differ from positional_fold>`. A variant passes when it differs on at least one
+// word or one positional case: the slot variants 6..25 omit a slot that no word of length 0..5 has.
+fn check_variant_rows(o: i64, w: i64, t: i64, v: i64) -> i64 {
+    let lines: i64 = check_word_rows(t, 87);
+    let mut wd: i64 = 0;
+    let mut i: i64 = 0;
+    while i < ld(t, 0) && i < ld(w, 0) {
+        if row_get(t, i, 4) != row_get(w, i, 4) {
+            wd = wd + 1;
+        }
+        i = i + 1;
+    }
+    let mut pd: i64 = 0;
+    i = 0;
+    while i < 300 {
+        if variant_positional(v, i / 12, i % 12) != positional_fold(i / 12, i % 12, 0 - 1) {
+            pd = pd + 1;
+        }
+        i = i + 1;
+    }
+    put_check(o, 86, v, wd, pd);
+    if lines != 271453 || (wd == 0 && pd == 0) {
+        return 1;
+    }
+    return 0;
+}
+
+// (d) e2e: rows in the C10 order; out is NORMAL (1) exactly when specification_word admits the word,
+// else NONE (0). Line `a <lines> <NORMAL count> <mismatches>`.
+fn check_e2e_rows(o: i64, t: i64) -> i64 {
+    let lines: i64 = check_word_rows(t, 65);
+    let mut normal: i64 = 0;
+    let mut bad: i64 = 0;
+    let mut i: i64 = 0;
+    while i < ld(t, 0) {
+        let out: i64 = row_get(t, i, 4);
+        let a: i64 = specification_word(row_get(t, i, 3), row_get(t, i, 2));
+        if out == 1 {
+            normal = normal + 1;
+        }
+        if (a == 1 && out != 1) || (a == 0 && out != 0) {
+            bad = bad + 1;
+        }
+        i = i + 1;
+    }
+    put_check(o, 97, lines, normal, bad);
+    if lines != 271453 || bad != 0 || normal == 0 {
+        return 1;
+    }
+    return 0;
+}
+
+pub fn mode_foldcheck() -> i64 {
+    let o: i64 = new_writer();
+    let w: i64 = words_table();
+    let mut fails: i64 = check_words_rows(o, w);
+    fails = fails + check_positional_rows(o, positional_table());
+    let t: i64 = rows_new(271453);
+    let mut v: i64 = 1;
+    while v <= 27 {
+        fails = fails + check_variant_rows(o, w, foldvar_table(t, v), v);
+        v = v + 1;
+    }
+    fails = fails + check_e2e_rows(o, e2e_table(t));
+    put_tag(o, 70);
+    put_val(o, fails);
+    end_line(o);
+    flush(o);
+    if fails != 0 {
+        return 1;
+    }
+    return 0;
+}
