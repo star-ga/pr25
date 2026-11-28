@@ -359,7 +359,7 @@ a8b9107b32cdc297aa0c1517f96261306330eaa58d13f6618ea9ae884cd02ad2  ./mind_referen
 613ff1f4703d59d1d32c057e7404989685761069f7ce520edf308013fcf425f2  ./mind_reference/gate/fixtures/runner/refused/mind_reference/model/src/main.mind
 f0a35f2891029fdb69eec716d2e25bf4d48a4644feca1a5f6460848f0ec964c5  ./mind_reference/gate/src/selftest.mind
 e7fb824b881c07ea128e1ee8e166792f6e2c66e7fcc89493b2b89283e808d2f2  ./mind_reference/spec/Mind.toml
-e162dcdcceb745859ed9e8e141b5293d5c44560f3551481ef1b9f35380e11789  ./mind_reference/spec/src/fold.mind
+a4238ca417437322161a367716f0b94e38136146644faf51829e54ddbb24a6ba  ./mind_reference/spec/src/fold.mind
 9a6daaf2db6d82ec42a028a8e7aa36fb93275668a642d0f9e6b94007c93f3008  ./mind_reference/spec/src/hand.mind
 adaf8658048dd3409475e196ab60b4a69b0b372d3de39b63c8202bd7a26e1b3a  ./mind_reference/spec/src/io.mind
 b921d7679c6d7bc84dd3de26d76b2de68f6321cd9025161a9bcfc02091a08016  ./mind_reference/spec/src/main.mind
@@ -369,7 +369,7 @@ b921d7679c6d7bc84dd3de26d76b2de68f6321cd9025161a9bcfc02091a08016  ./mind_referen
 cffc767c30d640ca904fce28007948bd30e29f59161b2a557ea6a75b11ad79f9  ./mind_reference/gate/src/g05.mind
 3a4119676b2bf60bc79d4b36898a54cba5a69cb003e66844228e148d5f6b988e  ./mind_reference/gate/fixtures/spec/one_row/base.tbl
 88de458ca6dc65a909223c38d244a1412639549f663809c313d5d5d7f9bf7900  ./mind_reference/gate/fixtures/spec/one_row/v01.tbl
-e5573ae405957caafcfbdd747e9f9cc9fa86c03143142845314d2e6df0a7d9f7  ./mind_reference/spec/README.md
+1fbb719ffaae7fc4155e86489dac7eeaec23573649a5942088901d97e2f49171  ./mind_reference/spec/README.md
 c92806dedac702e761a4918e7003cd60b3d0d3ce94a7066ee98bb6d1ebc58a60  ./mind_reference/gate/fixtures/judge/README.txt
 f451d863cffa5a93d4e28fc185c6d0521af6570f58b9a2007185e32ad44b4f98  ./mind_reference/gate/fixtures/judge/closed_minus_one.txt
 ef04b6d509120939823e80622dd7b612bfa200742a1e97ae24462a7bc24551c8  ./mind_reference/gate/fixtures/judge/consumed_no_issue.patch

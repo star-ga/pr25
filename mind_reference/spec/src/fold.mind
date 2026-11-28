@@ -27,7 +27,7 @@ pub fn fd_admit(a: i64, n: i64) -> i64 {
 }
 
 // a of the word w of length n (word form of A9: letter j is (w / 12^j) % 12): the letters
-// are written at the scratch buffer b (5 bytes or more); 1 when admitted, else 0.
+// are written at the work buffer b (5 bytes or more); 1 when admitted, else 0.
 pub fn fd_word_a(b: i64, n: i64, w: i64) -> i64 {
     let mut x: i64 = w;
     let mut j: i64 = 0;
@@ -96,7 +96,7 @@ fn fd_case(a: i64, c: i64) -> i64 {
     return 25;
 }
 
-// a of case c of the 302 (written at the scratch buffer b, 32 bytes or more).
+// a of case c of the 302 (written at the work buffer b, 32 bytes or more).
 pub fn fd_case_a(b: i64, c: i64) -> i64 {
     return fd_admit(b, fd_case(b, c));
 }
