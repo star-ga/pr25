@@ -69,7 +69,7 @@ folds.mind:194 e2e         271,453 lines `A <length> <word> <out>`: out = output
 folds.mind:198 foldvar V   V = 1..27: 271,453 lines `W <length> <word> <r>` for fold variant V (variant_word, folds.mind:61):
                            1..25 the fold without letter V - 1, 26 STALE read as PASS (stale_as_pass), 27 acceptance
                            without bit 1 (vacuous_accepts); the numbering of the D lines (variants.mind:182).
-folds.mind:388 foldcheck   checks the row tables of the four modes above (the same tables that they print); exit 0 only when
+folds.mind:373 foldcheck   checks the row tables of the four modes above (the same tables that they print); exit 0 only when
                            every check holds.
 page.mind:11   events K    K = 0..23: 10 lines `Y <k> <n> <z>` (flag k = 0..9) by the behaviour of variant K from state 1023.
 main.mind:205  export K    K = 0..23: export_all(k); the S, T, H and C lines come from the graph of variant k; for k > 0 the

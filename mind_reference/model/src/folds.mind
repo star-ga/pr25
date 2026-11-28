@@ -199,8 +199,7 @@ pub fn mode_foldvar(v: i64) -> i64 {
     return rows_print(foldvar_table(rows_new(271453), v), 0);
 }
 
-// 1 when row i of t has the tag and the (length, word) of word number i of the C10 order, given as
-// the pair (length, word) that the caller steps with next_word.
+// 1 when row i of t has the tag, three numbers and the pair (length, word).
 fn row_is_word(t: i64, i: i64, tag: i64, length: i64, word: i64) -> i64 {
     if row_get(t, i, 0) != tag || row_get(t, i, 1) != 3 {
         return 0;
@@ -208,37 +207,23 @@ fn row_is_word(t: i64, i: i64, tag: i64, length: i64, word: i64) -> i64 {
     return row_get(t, i, 2) == length && row_get(t, i, 3) == word;
 }
 
-// The word after (length, word) in the C10 order, as length * 2^20 + word.
-fn next_word(length: i64, word: i64) -> i64 {
-    if word + 1 < bound_of(length) {
-        return length * 1048576 + word + 1;
-    }
-    return (length + 1) * 1048576;
-}
-
-fn bound_of(length: i64) -> i64 {
-    let mut b: i64 = 1;
-    let mut i: i64 = 0;
-    while i < length {
-        b = b * 12;
-        i = i + 1;
-    }
-    return b;
-}
-
-// Checks the word order and the tag of every row of t; returns the count of rows in the C10 order
-// (271,453 when every row holds), or -1 on the first row that is out of order.
+// Checks the tag and the C10 word order of every row of t: returns the row count (271,453 when every
+// word of length 0..5 is there once, in order), or -1 when a row is out of order or rows are missing.
 fn check_word_rows(t: i64, tag: i64) -> i64 {
     let mut length: i64 = 0;
     let mut word: i64 = 0;
+    let mut bound: i64 = 1;
     let mut i: i64 = 0;
     while i < ld(t, 0) {
         if row_is_word(t, i, tag, length, word) == 0 {
             return 0 - 1;
         }
-        let n: i64 = next_word(length, word);
-        length = n / 1048576;
-        word = n % 1048576;
+        word = word + 1;
+        if word == bound {
+            length = length + 1;
+            word = 0;
+            bound = bound * 12;
+        }
         i = i + 1;
     }
     if length != 6 {

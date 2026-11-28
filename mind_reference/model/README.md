@@ -69,8 +69,8 @@ without the flag builds the same binary.
 Expected: `mindc --version` prints `mind 0.10.4` on its first line; `check` and `build` exit 0 (`check`
 also prints a note that 3 `.mind` files below this folder are not in its source
 set: they are the files of `pack/`, a separate package); the
-binary is 152,492 bytes with SHA-256
-`a558500f60db7243aa8be1cde179eb358d5e41f00d3789c3e293bc15e6541978` (two clean builds
+binary is 151,931 bytes with SHA-256
+`883ffe0979ecbffeb19f218faf85c279916db11e2e78195c51596ca060fbcfd8` (two clean builds
 give the same bytes); the program exits 0; `export.txt` is 594,043 bytes, 6,279
 lines, with SHA-256
 
