@@ -315,3 +315,28 @@ pr25.body.mic3: OK
 
 TOTALS: pass=21 fail=0
 ```
+
+## 2026-11-27: native gate runner (`gate/`, `pr25gate`), selftest and equality receipt
+
+Compiler: the public mindc 0.10.4 release (`mind 0.10.4`, compiler binary SHA-256 `eb0b96d6f0f52c65199df22824e31a93b27119bff60dc239f530a36c28bc0502`), native backend only. x86-64 Linux. The tree of commit 37e3e9c, from a fresh clone. No MLIR run.
+
+| Command (in `mind_reference/gate`, after `"$MINDC" build`) | Result |
+|---|---|
+| `target/debug/pr25gate "$MINDC"` | `TOTALS: pass=4 fail=0`, exit 0 |
+| `target/debug/pr25gate "$MINDC" selftest` | `SELFTEST: lines=17 held=17 failed=0`, exit 0 |
+| `target/debug/pr25gate "$MINDC" tree mind_reference/gate/fixtures/runner/wrong_output` | `TOTALS: pass=3 fail=1`, exit 1 (the negative control) |
+| `target/debug/pr25gate /proc/self/exe` and `target/debug/pr25gate /nonexistent/mindc` | `TOTALS: pass=0 fail=4`, exit 1 (a wrong compiler file) |
+| the gate program of `fixtures/runner/gate_removed`, built and run on its own root | `  FAIL  no result`, `TOTALS: pass=3 fail=1`, exit 1 |
+| `target/debug/pr25gate "$MINDC" unit` | `unit: pass=21 fail=0`, exit 0 |
+| each command above under `env -i PATH=/nonexistent` | the same results |
+
+A copy of the tree with the fixture folder `fixtures/model/fold_stale_as_pass` removed: `selftest` exits 1 (`SELFTEST: lines=17 held=16 failed=1`).
+
+Equality receipt against W0(h), row h of `expected/w0_digests.txt` (the 221,184 records of gate 5 of the last v0.4 run, built through the MLIR route; its gate 2 compared the five counts with `EXPECTED_OUTPUT.txt`). Verbatim, the last two lines of the first command:
+
+```
+RECEIPT W0(h): counts 3078 83106 271453 302 42, table 0 records 221184, sha256 075d0205e91f03ea7ffa439c2f5d96f37f4469bd3bc058aa6b5e43a52502e417: equal to mind_reference/EXPECTED_OUTPUT.txt and row h of mind_reference/expected/w0_digests.txt
+TOTALS: pass=4 fail=0
+```
+
+The receipt is a record, not a gate. In a copy with one digit of row h changed, the line ends with `differs from mind_reference/EXPECTED_OUTPUT.txt or row h of mind_reference/expected/w0_digests.txt`, and the exit status stays 0.
