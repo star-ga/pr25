@@ -225,7 +225,7 @@ Concrete counterexamples. For each graph variant 1 to 15 the judge prints a Part
 
 Blind spots.
 
-- Over-restriction. The property list names one over-restriction fault: protective output that is blocked while it is available. Only the variants 5 and 6 are of that kind. A model that denies a normal grant or withholds an output that it should give is not tested by the other variants.
+- Over-restriction. The variants 5, 6 and 22 make the model more restrictive; the other variants weaken a check or keep authority. Part A names one over-restriction property: protective output that is blocked while it is available. Variant 22 is the one that neither part of the judge finds.
 - Fold variants 6 to 25 differ on positional cases only. A word-level check cannot find them.
 - Variant 22 passes both parts of the judge.
 - The observer reads the event, the output and the nine bits. A fault that shows only in the permit or the binding can be seen only through the table difference.
