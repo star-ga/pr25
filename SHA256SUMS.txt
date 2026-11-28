@@ -887,3 +887,5 @@ dacf36547c7774a0a170806363b5d412991fbc0d6260b2c00b1d3a80a816c23f  ./mind_referen
 5abf7f3c4e32b9b3e25f2bea7736f9ba3dfe4fc4ff1292204f6bd9936c9aaae2  ./mind_reference/evidence/gate/claims.mic3
 66af0230cd93f8ec6efa3521284b783c637676c980c2d6f212ab5a0bc4ee087e  ./mind_reference/evidence/gate/links.mic3
 5d2f2f9264d51a1ad2ce6fe30373ff350cf52d03119521b099f78273aabeaf6e  ./mind_reference/evidence/gate/sums.mic3
+e07b8be125172205e2a35e7613de5ac9d1fbebb2ca48d43022bab10ed8b183c9  ./docs/PR25_Verification_Note_v0.5.md
+999b24e58681f5ec05cb58dae545b10fa1b28da35c81eaa4893046ddebd0d98b  ./docs/PR25_Verification_Note_v0.5.pdf
