@@ -1,0 +1,33 @@
+utc 2026-11-28T05:25:30Z
+mindc_sha256 eb0b96d6f0f52c65199df22824e31a93b27119bff60dc239f530a36c28bc0502
+sha256sums_sha256 b966ebe89eb0a6d7ad2e26712e17f21aa95ec074754e6a01ca57ebfbb869e7e7
+PASS G1
+PASS G2
+PASS G3
+PASS G4
+PASS G5
+PASS G6
+PASS G7
+PASS G11
+PASS G12
+PASS G13
+PASS G14
+FAIL G15
+TOTALS: pass=11 fail=1
+receipt mind_reference/src/pr25_reference.mind G13 E,2551,2613|U,1,17,17|U,2,17,17|U,3,15,15|U,4,1,1|
+receipt mind_reference/src/pr25_parity_digest.mind G5 075d0205e91f03ea7ffa439c2f5d96f37f4469bd3bc058aa6b5e43a52502e417
+receipt mind_reference/src/pr25_reference_AS_RECEIVED.mind G13 formatting-only
+receipt mind_reference/EXPECTED_OUTPUT.txt G2 pass
+receipt mind_reference/verify/EXPECTED_OUTPUT_NOT_EXECUTED.txt cmp equal
+receipt mind_reference/verify/independent_reference.py G5 075d0205e91f03ea7ffa439c2f5d96f37f4469bd3bc058aa6b5e43a52502e417
+receipt mind_reference/verify/run_gates.sh W0(h) 075d0205e91f03ea7ffa439c2f5d96f37f4469bd3bc058aa6b5e43a52502e417
+receipt mind_reference/verify/check_compiled_output.sh W0(h) 075d0205e91f03ea7ffa439c2f5d96f37f4469bd3bc058aa6b5e43a52502e417
+receipt mind_reference/docs/token_diff.py G13 formatting-only
+receipt mind_reference/docs/CHANGES_TO_SOURCE.md review unverified
+receipt mind_reference/GATE_LOG.md none none-needed
+receipt reference_model/ G7-G10 unverified
+receipt mind_reference/verify/malformed_reference.py G11 98f8794d9dca0f4c5de1e38d341006a4b21ecf3d3096de369972bc81d41cefe5
+receipt .github/workflows/verify.yml CI unverified
+receipt page-data-tools G16 unverified
+receipt page-prototype-tools site unverified
+receipt logo-tools site unverified
