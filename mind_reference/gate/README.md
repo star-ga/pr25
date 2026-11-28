@@ -36,6 +36,7 @@ running file, and it exits 2 otherwise.
 | `pr25gate <mindc> exec-table [<dir>]` | prints the exec table: the mindc path, then one ELF path per project |
 | `pr25gate <mindc> unit` | fixed-vector tests of `io.mind` and `run.mind` |
 | `pr25gate <mindc> selftest` | G0, then each line of `FIXTURES.txt`; see "Selftest" |
+| `pr25gate <mindc> evidence-write [<dir>]` | G0, the list `EVIDENCE_FILES.txt`, every emit and verify of G14; only when all pass, it writes the evidence files `../evidence/<project>/<stem>.mic3` and `../evidence/TRACE_HASHES.txt` again (exit 0 written, 1 a check failed and nothing was written, 2 the context cannot be opened). Every project must be built first (G1 builds them) |
 
 Each gate prints a title, its own `  PASS  ...` and `  FAIL  ...` lines, and one line
 `PASS G<n>` or `FAIL G<n>`. The last line is `TOTALS: pass=N fail=M`. Exit status: 0
@@ -51,6 +52,16 @@ a bad start folder or a folder that cannot be opened.
 | G2 | the ELF of the project `model` exists, and in mode `selfcheck` it exits 0 and prints exactly `mind_reference/EXPECTED_OUTPUT.txt` of the root; the first differing line of both files is printed |
 | G3 | 10 runs of that mode give one result (one output hash, one exit status) |
 | G4 | for each project: `mindc clean`, build, keep the ELF, `mindc clean`, build, compare the kept ELF with the new one byte by byte |
+| G5 | model `table 0` and spec `table 0` give the same 221,184 records and their SHA-256 is W0(c); part B of `../INTERFACE.md` equals the files of `../spec/rules`; negative controls on `fixtures/spec/one_row` (`src/g05.mind`) |
+| G6 | model `table K` and spec `table K` give the same records for the variants 1 to 23, and the count of compared tables equals the count of variant files; negative control on `fixtures/spec/one_row` (`src/g05.mind`) |
+| G7 | the judge on model table 0: BFS census, closed form, grant safety and progress; `pr25judge test` runs the red and green fixtures of `fixtures/judge/` and must print `test: pass=42 fail=0` (`src/g07.mind`) |
+| G11 | the malformed-input boundary: descriptor records of `pr25boundary` and `pr25boracle` (row d of `../expected/w0_digests.txt`), the list cases of both programs, the model range refusal (`src/g11.mind`) |
+| G12 | no shared function body, file or symlink across model, spec, judge, boundary and boundary_oracle; the io copies; first the lint core pairs of `fixtures/lint/PAIRS.txt` (`src/g12.mind`, `src/lint.mind`, `src/tok.mind`) |
+| G13 | the source chain AS_RECEIVED, v0.4 reference, port snapshot, v04port = model; first the red pairs of `fixtures/tokendiff/PAIRS.txt` (`src/g13.mind`, `src/tokendiff.mind`, `src/tok.mind`) |
+| G14 | per-source-file evidence: for each file of `EVIDENCE_FILES.txt` a second emit gives the same bytes as the committed `.mic3` file, `mindc verify` gives the result of its class, and the trace hashes equal `../evidence/TRACE_HASHES.txt` (`src/g14.mind`) |
+
+The gate table (`main_gate_ids` in `src/main.mind`) runs G1 G2 G3 G4 G5 G6 G7 G11 G12
+G13 G14 in this order.
 
 After the gates, a run on the repository (not on a tree) prints one receipt line: the five
 lines of model mode `selfcheck`, the record count and the SHA-256 of model mode `table 0`,
@@ -74,12 +85,22 @@ Mind.toml          package pr25gate, backend native
 src/io.mind        byte strings, files, compare, decimal and hex writers, SHA-256 (canonical copy)
 src/run.mind       exec table, project list, context, spawn
 src/g00_04.mind    gates G0 to G4
+src/g05.mind       gates G5 and G6
+src/g07.mind       gate G7
+src/g11.mind       gate G11
+src/g12.mind       gate G12 (with src/lint.mind and src/tok.mind)
+src/g13.mind       gate G13 (with src/tokendiff.mind and src/tok.mind)
+src/g14.mind       gate G14 and mode evidence-write
 src/main.mind      modes, the gate table, totals, unit tests
 src/selftest.mind  mode selftest over the pinned fixture list
+src/sel_form.mind  the line form of FIXTURES.txt and the text search of the selftest
 API.txt            gate form, context, spawn, and the pinned list of io.mind functions
 PROJECTS.txt       the projects of the repository
 FIXTURES.txt       the pinned fixture list of the selftest
-fixtures/runner/   committed trees laid out like the repository root
+EVIDENCE_FILES.txt the source files of G14 and their class
+fixtures/<area>/   committed fixtures: runner, model, lint, tokendiff, spec, judge,
+                   boundary, evidence (FIXTURES.txt names each entry with a comment
+                   for each group)
 ```
 
 Logs and copies go to `target/` of this folder (`g<gate>_<project index>_<what>`).
@@ -88,7 +109,8 @@ Logs and copies go to `target/` of this folder (`g<gate>_<project index>_<what>`
 
 | Tree | Expected result |
 |---|---|
-| `fixtures/runner/good` | `TOTALS: pass=4 fail=0`, exit 0 |
+| `fixtures/runner/good` | G1 to G4 PASS (the tree holds only the model, so the gates of the other projects FAIL), exit 1 |
+| `fixtures/runner/judge_red` | a small model (mode `table` prints one line) and a small judge whose mode `check` prints the pinned line of G7 and whose mode `test` ends with `test: pass=41 fail=1`: G1 PASS, G7 FAIL (only on the count of the red and green fixtures), exit 1 |
 | `fixtures/runner/build_refused` | G1 FAIL (the native backend refuses the model, build exit 3); G2, G3 FAIL (no model ELF); G4 FAIL; exit 1 |
 | `fixtures/runner/wrong_output` | G2 FAIL (first difference at line 3), exit 1 |
 | `fixtures/runner/nondeterministic` | G2 FAIL (an extra line 6), G3 FAIL (10 results), exit 1 |
@@ -104,16 +126,20 @@ With `/bin/true` as the mindc path, G0 fails and every gate is FAIL.
 `pr25gate <mindc> selftest` runs G0, then each line of `FIXTURES.txt` (the pinned list:
 a fixture folder that is missing makes its line fail). A line is
 `<path> <gate> <expect> <mode> <pin>`, one space between fields; `#` starts a comment
-line. `path` is a folder (or a data file) below `mind_reference/gate/fixtures/`,
-relative to the repository root; a `.` may stand between two bytes of a word.
+line. `path` is `.` (the repository root) or a folder (or a data file) below
+`mind_reference/gate/fixtures/`, relative to the repository root; a `.` may stand
+between two bytes of a word. `expect` is `pass`, `fail`, `wait`, `control` or `data`.
 
 | gate | mode | The line holds when |
 |---|---|---|
+| `all`, path `.` | `-` | the full gate table on the repository root (`pr25gate <mindc>`) exits 0 and prints `PASS G<n>` for each gate of the gate table. It runs once (log `target/sel_root.txt`); the `control` lines read its output. Only `. all pass - -` is a valid line with path `.` |
 | `all` | `-` | `tree <path>` exits 0 and prints `PASS G<n>` for each gate of the gate table |
 | `G0` | `-` | `tree <path>` with a wrong mindc file (`/proc/self/exe`) exits 1, G0 prints `  FAIL  sha256 `, and each gate prints `FAIL G<n>` |
 | `exec` | `-` | `exec-table <path>` exits 1 and prints `  refused: PROJECTS.txt line ` |
 | `table` | `-` | the gate project of the tree builds, and run on its own root it exits 1 and prints `  FAIL  no result` |
 | `G<n>` | `-` | `tree <path>`: with `fail`, exit 1 and `FAIL G<n>`; with `pass`, `PASS G<n>`; for n > 1 also `PASS G1` (the tree was built). G<n> must be in the gate table |
+| `G<n>`, expect `control` | `-` | a red control that G<n> runs in every run of itself: G<n> is in the gate table, `pin` is `-`, the path is there, the run on the repository root prints `PASS G<n>`, and a line of its G<n> section that starts with `  PASS  ` names the path (without `mind_reference/`), or names the `PAIRS.txt` of the area of the path, a line of which names the path. Counts as the red coverage of G<n> |
+| `G<n>`, expect `data` | `-` | G<n> is in the gate table and `pin` is `-`: the path is there (a file that the gate reads and that is not a red control, or the description of an area). No gate runs, and the line counts for no gate |
 | `G<n>`, expect `wait` | `-` | G<n> (1 to 16) is not in the gate table and `pin` is `-`: the path (a folder or a file) is there. No gate runs, and the line counts for no gate. A `wait` line for a gate of the table is refused |
 | `G<n>` | a word | the folder is a project: `mindc build --backend native` exits 0, and its ELF with that one argument exits 1 to 125 (`fail`) or 0 (`pass`). The selftest adds this ELF path to its exec table |
 
@@ -123,7 +149,9 @@ The program runs itself (`target/debug/pr25gate`) for each tree line, so each li
 also runs G0. Logs go to `target/sel_<line>.txt`.
 
 Exit status 0 only when every line held, G0, `all` and each gate of the gate table
-have a held line of their own with mode `-` (the gate itself ran and went red), and the
+have a held line of their own: for `all` the line `. all pass - -` (or a tree that passes
+every gate), for G0 and each gate a red tree with mode `-` (the gate itself ran and went
+red) or a `control` line (the gate ran the control in its run on the repository root), and the
 fixture set is pinned: each entry of `mind_reference/gate/fixtures/` is a folder (an
 area), and each entry of an area (a folder or a file) is the path of a line. So a fixture
 folder that is removed makes its line fail, and a fixture folder with no line makes the
@@ -138,5 +166,11 @@ count for a gate.
 - `fixtures/runner/gate_removed` holds a copy of `../expected/compiler.txt` (its gate
   program reads the copy for G0). When the pinned compiler changes, that copy changes too,
   and the `refused` line expects the other result.
+- G7 prints no path of `fixtures/judge/` (its PASS line counts the red and green fixtures),
+  so the judge fixtures have `data` lines, and the tree `fixtures/runner/judge_red` holds
+  the red coverage of G7.
+- The core pair `fixtures/lint/renamed` holds the layout case of the lint (names and
+  layout changed); the tree `fixtures/lint/renamed_copy` is formatted, because G1 runs
+  `mindc check` on it and the check refuses a file with another layout.
 - G3 and G4 compare runs and builds on one machine; they say nothing about another
   machine or another compiler.
