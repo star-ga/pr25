@@ -125,3 +125,7 @@ pub fn sel_run(ctx: i64, ids: i64) -> i64
 # holds when the path (a folder or a file) is there; no gate runs and the line counts for
 # no gate. A wait line for a gate of the table is refused. A path may hold '.' between
 # two bytes of a word.
+# Fixture set: the selftest exits 1 when an entry of mind_reference/gate/fixtures/ is not a
+# folder, or an entry of mind_reference/gate/fixtures/<area>/ (a folder or a file) is not
+# the path of a line of FIXTURES.txt. A change that adds a fixture adds its line in the
+# same commit.

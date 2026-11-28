@@ -122,9 +122,13 @@ relative to the repository root; a `.` may stand between two bytes of a word.
 The program runs itself (`target/debug/pr25gate`) for each tree line, so each line
 also runs G0. Logs go to `target/sel_<line>.txt`.
 
-Exit status 0 only when every line held and G0, `all` and each gate of the gate table
-have a held line of their own with mode `-` (the gate itself ran and went red). The
-project lines (a mode word) check the model's own modes; they do not count for a gate.
+Exit status 0 only when every line held, G0, `all` and each gate of the gate table
+have a held line of their own with mode `-` (the gate itself ran and went red), and the
+fixture set is pinned: each entry of `mind_reference/gate/fixtures/` is a folder (an
+area), and each entry of an area (a folder or a file) is the path of a line. So a fixture
+folder that is removed makes its line fail, and a fixture folder with no line makes the
+selftest fail. The project lines (a mode word) check the model's own modes; they do not
+count for a gate.
 
 ## Limits
 

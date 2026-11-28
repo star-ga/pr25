@@ -3,26 +3,13 @@
 // gate of the gate table must have gone red on a fixture tree of its own. Native backend,
 // i64 only; strings and blobs as in io.mind.
 // Line form: <path> <gate> <expect> <mode> <pin>, one space between fields, a line feed at
-// the end; a line that starts with '#' is a comment. path: a folder below
-// mind_reference/gate/fixtures/, relative to the repository root ([a-z0-9_] words and '/').
-//   all   -   `tree <path>` exits 0 and prints "PASS G<n>" for each gate of the table.
-//   G0    -   `tree <path>` with a wrong mindc file (/proc/self/exe) exits 1; G0 prints
-//             "  FAIL  sha256 " and each gate of the table prints "FAIL G<n>".
-//   exec  -   `exec-table <path>` exits 1 and prints "  refused: PROJECTS.txt line ".
-//   table -   path is a tree that holds a gate project (the runner with one gate removed
-//             from its run list): built, and run on its own root, it exits 1 and prints
-//             "  FAIL  no result".
-//   G<n>  -   (n 1..16, a gate of the table) `tree <path>`. fail: exit 1 and "FAIL G<n>";
-//             pass: "PASS G<n>"; for n > 1 also "PASS G1" (the tree was built).
-//   G<n>  m   (n 1..16) path is a project folder: `mindc build --backend native` exits 0, and
-//             its ELF with the one argument m exits 1..125 (fail) or 0 (pass). The ELF path
-//             is added to the exec table of the selftest.
-//   G<n>  -   with expect wait (n 1..16, NOT a gate of the table, pin -): the path (a
-//             folder or a file) is there; no gate runs, the line counts for no coverage.
-//   pin: - or a compiler SHA-256 (G<n> lines only): when line 2 of
-//        mind_reference/expected/compiler.txt holds another digest, expect is the other result.
-// The selftest runs G0 first. Exit 0 only when every line held, and G0, `all` and each gate
-// of the table have a held line of their own that ran the gate (mode -).
+// the end; a line that starts with '#' is a comment. path: a folder or a data file below
+// mind_reference/gate/fixtures/, relative to the repository root. The gate and expect words
+// and when a line holds: README.md "Selftest", and the comment of each sel_<kind> below
+// (all, g0, exec, table, gate, mode, present).
+// The selftest runs G0 first. Exit 0 only when every line held, G0, `all` and each gate
+// of the table have a held line of their own that ran the gate (mode -), and each entry of
+// mind_reference/gate/fixtures/<area>/ (a folder or a file) is the path of a line.
 // State st slots: 0 ctx, 1 gate table, 2 gate project record, 3 compiler digest (0 when
 // unread), 4 coverage (slot n: held red lines of gate n, slot 17: held `all` lines), 5 line.
 import io;
@@ -288,13 +275,7 @@ fn sel_fields(a: i64, n: i64) -> i64 {
 
 // 1 for a byte of [a-z0-9_].
 fn sel_word_byte(c: i64) -> i64 {
-    if c >= 97 && c <= 122 {
-        return 1;
-    }
-    if c >= 48 && c <= 57 {
-        return 1;
-    }
-    if c == 95 {
+    if (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c == 95 {
         return 1;
     }
     return 0;
@@ -469,18 +450,14 @@ fn sel_want(st: i64, x: i64, pin: i64) -> i64 {
     return 1 - x;
 }
 
-// wait: the path (a folder or a file) is there. Its gate is not in the gate table yet.
+// wait (G<n> not in the gate table, mode and pin -): the path (a folder or a file) opens.
 fn sel_present(st: i64, path: i64) -> i64 {
-    let repo: i64 = run_ctx_repo(io_ld(st, 0));
-    let fd: i64 = io_open_dir(repo, path);
-    if fd >= 0 {
-        __mind_sys_close(fd)
-    } else {
-        if io_read(repo, path) == 0 {
-            print("  the path is not there\n");
-            return 0;
-        }
+    let fd: i64 = __mind_sys_openat(run_ctx_repo(io_ld(st, 0)), path, 524288, 0);
+    if fd < 0 {
+        print("  the path is not there\n");
+        return 0;
     }
+    __mind_sys_close(fd);
     print("  wait: the gate is not in the gate table; the path is there, no gate ran\n");
     return 1;
 }
@@ -605,6 +582,110 @@ fn sel_cover(st: i64) -> i64 {
     return ok;
 }
 
+// 1 for the names "." and "..".
+fn sel_is_dot(z: i64) -> i64 {
+    if io_eq(z, sel_w(46, 0, 0, 0, 0, 0, 0, 0)) == 1 || io_eq(z, sel_w(46, 46, 0, 0, 0, 0, 0, 0)) == 1 {
+        return 1;
+    }
+    return 0;
+}
+
+// The entries of folder path (below folder dirfd) other than "." and "..": slot 0 the
+// count, slots 1.. the names. 0 when it is not a folder, cannot be read or holds more
+// than 4,096 entries.
+fn sel_entries(dirfd: i64, path: i64) -> i64 {
+    let fd: i64 = io_open_dir(dirfd, path);
+    if fd < 0 {
+        return 0;
+    }
+    let t: i64 = io_zalloc(8 * 4097);
+    let buf: i64 = io_zalloc(65536);
+    let mut n: i64 = 0;
+    let mut got: i64 = __mind_sys_getdents64(fd, buf, 65536);
+    while got > 0 {
+        let mut p: i64 = 0;
+        while p < got {
+            let z: i64 = buf + p + 19;
+            n = n + 1 - sel_is_dot(z);
+            if sel_is_dot(z) == 0 && n <= 4096 {
+                io_st(t, n, io_addz(io_new(io_len(z)), z))
+            }
+            let len: i64 = io_byte(buf, p + 16) + 256 * io_byte(buf, p + 17);
+            if len < 20 {
+                __mind_sys_close(fd);
+                return 0;
+            }
+            p = p + len;
+        }
+        got = __mind_sys_getdents64(fd, buf, 65536);
+    }
+    __mind_sys_close(fd);
+    if got < 0 || n > 4096 {
+        return 0;
+    }
+    io_st(t, 0, n);
+    return t;
+}
+
+// The count of the entries of table e (folder pa) that are not the path of a line of
+// FIXTURES.txt; each one is printed.
+fn sel_unnamed(st: i64, pa: i64, e: i64) -> i64 {
+    let mut bad: i64 = 0;
+    let mut k: i64 = 1;
+    while k <= io_ld(e, 0) {
+        let nm: i64 = io_ld(e, k);
+        let path: i64 = io_add8(io_addz(io_new(io_len(pa) + io_len(nm) + 1), pa), 47, 0, 0, 0, 0, 0, 0, 0);
+        io_addz(path, nm);
+        let key: i64 = io_add8(io_addz(io_new(io_len(path) + 1), path), 32, 0, 0, 0, 0, 0, 0, 0);
+        if sel_find(io_ld(st, 6), key, 1) == 0 {
+            print("  FAIL  no line of FIXTURES.txt names ");
+            io_line(path);
+            bad = bad + 1;
+        }
+        k = k + 1;
+    }
+    return bad;
+}
+
+// The fixture set: each entry of mind_reference/gate/fixtures/ is a folder (an area), and
+// each entry of an area (a folder or a file) is the path of a line. 1 when both hold and
+// there is at least one entry (printed).
+fn sel_names(st: i64) -> i64 {
+    print("== fixture set: each entry of mind_reference/gate/fixtures/<area>/ is the path of a line ==\n");
+    let repo: i64 = run_ctx_repo(io_ld(st, 0));
+    let areas: i64 = sel_entries(repo, sel_fix_dir());
+    if areas == 0 {
+        print("  FAIL  mind_reference/gate/fixtures/ cannot be read\n");
+        return 0;
+    }
+    let mut count: i64 = 0;
+    let mut bad: i64 = 0;
+    let mut k: i64 = 1;
+    while k <= io_ld(areas, 0) {
+        let pa: i64 = io_addz(io_addz(io_new(64 + io_len(io_ld(areas, k))), sel_fix_dir()), io_ld(areas, k));
+        let e: i64 = sel_entries(repo, pa);
+        if e == 0 {
+            print("  FAIL  not a folder, or it cannot be read: ");
+            io_line(pa);
+            bad = bad + 1;
+        } else {
+            count = count + io_ld(e, 0);
+            bad = bad + sel_unnamed(st, pa, e);
+        }
+        k = k + 1;
+    }
+    if bad == 0 && count > 0 {
+        print("  PASS  ");
+        sel_dec(count);
+        print(" entries, each the path of a line\n");
+        return 1;
+    }
+    print("  FAIL  ");
+    sel_dec(bad);
+    print(" entries with no line (or no entry at all)\n");
+    return 0;
+}
+
 // Line 2 of mind_reference/expected/compiler.txt of the repository: its first 64 bytes
 // when a space follows them, else 0.
 fn sel_compiler_digest(ctx: i64) -> i64 {
@@ -658,8 +739,8 @@ fn sel_state(ctx: i64, ids: i64) -> i64 {
     return st;
 }
 
-// selftest: every line of FIXTURES.txt, then the coverage. 0 only when every line held,
-// at least one line was run and the coverage holds; 1 otherwise.
+// selftest: every line of FIXTURES.txt, the fixture set, then the coverage. 0 only when
+// every line held, at least one line was run, the fixture set and the coverage hold.
 pub fn sel_run(ctx: i64, ids: i64) -> i64 {
     let st: i64 = sel_state(ctx, ids);
     if st == 0 {
@@ -688,6 +769,7 @@ pub fn sel_run(ctx: i64, ids: i64) -> i64 {
         }
         i = e + 1;
     }
+    let names: i64 = sel_names(st);
     let cover: i64 = sel_cover(st);
     print("SELFTEST: lines=");
     sel_dec(lines);
@@ -696,7 +778,7 @@ pub fn sel_run(ctx: i64, ids: i64) -> i64 {
     print(" failed=");
     sel_dec(lines - held);
     print("\n");
-    if lines > 0 && held == lines && cover == 1 {
+    if lines > 0 && held == lines && cover == 1 && names == 1 {
         return 0;
     }
     return 1;
