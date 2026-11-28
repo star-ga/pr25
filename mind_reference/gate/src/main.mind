@@ -17,6 +17,8 @@ import g00_04;
 import selftest;
 import g05;
 import g07;
+import g08;
+import g09;
 import g12;
 import g13;
 import g11;
@@ -297,7 +299,7 @@ fn main_unit(mindc: i64) -> i64 {
 // added by its id here, its title in main_gate_title and its call in main_gate_run.
 fn main_gate_ids() -> i64 {
     let t: i64 = io_zalloc(8 * 32);
-    io_st(t, 0, 12);
+    io_st(t, 0, 14);
     io_st(t, 1, 1);
     io_st(t, 2, 2);
     io_st(t, 3, 3);
@@ -305,11 +307,13 @@ fn main_gate_ids() -> i64 {
     io_st(t, 5, 5);
     io_st(t, 6, 6);
     io_st(t, 7, 7);
-    io_st(t, 8, 11);
-    io_st(t, 9, 12);
-    io_st(t, 10, 13);
-    io_st(t, 11, 14);
-    io_st(t, 12, 15);
+    io_st(t, 8, 8);
+    io_st(t, 9, 9);
+    io_st(t, 10, 11);
+    io_st(t, 11, 12);
+    io_st(t, 12, 13);
+    io_st(t, 13, 14);
+    io_st(t, 14, 15);
     return t;
 }
 
@@ -340,6 +344,14 @@ fn main_gate_title(id: i64) -> i64 {
     }
     if id == 7 {
         print("== G7: judge BFS census, closed form, grant safety and progress on model table 0 ==\n");
+        return 0;
+    }
+    if id == 8 {
+        print("== G8: judge on the graph variants 1 to 15 (graph part) and G8b, the variants 16 to 23 with both parts ==\n");
+        return 0;
+    }
+    if id == 9 {
+        print("== G9: model coupled 9 passes the omitted required-set variant; the judge rejects it ==\n");
         return 0;
     }
     if id == 12 {
@@ -390,6 +402,12 @@ fn main_gate_run(id: i64, ctx: i64) -> i64 {
     }
     if id == 7 {
         return g07_g07_run(ctx);
+    }
+    if id == 8 {
+        return g08_g08_run(ctx);
+    }
+    if id == 9 {
+        return g09_g09_run(ctx);
     }
     if id == 12 {
         return g12_g12_run(ctx);

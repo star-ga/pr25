@@ -1,7 +1,9 @@
+model folds.mind deterministic
 model main.mind deterministic
 model model.mind deterministic
 model modes.mind deterministic
 model out.mind deterministic
+model page.mind deterministic
 model pins.mind deterministic
 model props.mind deterministic
 model variants.mind deterministic
@@ -11,6 +13,8 @@ model/pack main.mind nondeterministic
 gate g00_04.mind nondeterministic
 gate g05.mind nondeterministic
 gate g07.mind nondeterministic
+gate g08.mind nondeterministic
+gate g09.mind nondeterministic
 gate g11.mind nondeterministic
 gate g12.mind nondeterministic
 gate g13.mind nondeterministic
@@ -47,10 +51,14 @@ judge main.mind nondeterministic
 judge names.mind nondeterministic
 judge observer.mind nondeterministic
 judge patch.mind nondeterministic
+judge product.mind nondeterministic
+judge ptest.mind nondeterministic
 judge rowread.mind nondeterministic
 judge rules.mind nondeterministic
 judge scan.mind deterministic
 judge table.mind nondeterministic
 judge test.mind nondeterministic
+judge variants.mind nondeterministic
+judge vset.mind nondeterministic
 v04port main.mind deterministic
 v04port model.mind deterministic

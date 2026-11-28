@@ -132,3 +132,15 @@ mind_reference/gate/fixtures/results/independent_spec G15 control - -
 mind_reference/gate/fixtures/results/no_bound_sentence G15 control - -
 mind_reference/gate/fixtures/results/map_no_bound G15 control - -
 mind_reference/gate/fixtures/results/changed_number G15 control - -
+# lane P1b: the fold-to-flag mapping with flags 2 and 9 exchanged; foldcheck of the model must fail.
+mind_reference/gate/fixtures/model/e2e_swap G2 fail foldcheck -
+# G7 Part B: read by pr25judge ptest in every run of G7 (the PASS line names counts only).
+mind_reference/gate/fixtures/judge/planted_h1.patch G7 data - -
+mind_reference/gate/fixtures/judge/planted_h2.patch G7 data - -
+mind_reference/gate/fixtures/judge/planted_h3.patch G7 data - -
+mind_reference/gate/fixtures/judge/planted_h4.patch G7 data - -
+mind_reference/gate/fixtures/judge/observer_minus_h3b.tbl G7 data - -
+mind_reference/gate/fixtures/judge/observer_minus_h1.tbl G8 control - -
+mind_reference/gate/fixtures/judge/v04_record_wrong.txt G8 control - -
+mind_reference/gate/fixtures/judge/coupled_fail.txt G9 control - -
+mind_reference/gate/fixtures/judge/g09_nothing.patch G9 control - -
