@@ -396,3 +396,21 @@ G12 on this tree, verbatim:
 ```
 
 The list mode of the boundary oracle now puts each byte into one class in the step of its one scan, so the oracle has no separate digit test. Its 7,000 descriptor records, its hand cases and the corpus cases give the same results as before. The selftest has three new line forms: `. all pass - -` (the full gate table on the repository root), `control` (a red control that a gate runs in every run of itself, named by a PASS line of that gate on the repository root) and `data` (a path that a gate reads; it counts for no gate). G7 names its judge fixtures by count only, so they have `data` lines, and the tree `fixtures/runner/judge_red` holds the red coverage of G7.
+
+## 2026-11-28: gate table G1 to G9 and G11 to G15 on the joined wave 3a tree
+
+Run on a fresh clone of the joined head, with the release compiler `mind 0.10.4` on the native backend. G15 is expected to fail on the repository root until the documents are rewritten.
+
+| Command | Result |
+|---|---|
+| `"$MINDC" check` and `"$MINDC" build --backend native` in each folder of `gate/PROJECTS.txt` (G1) | exit 0 each, `PASS G1` |
+| `target/debug/pr25gate "$MINDC"` | `TOTALS: pass=13 fail=1`: G1 to G9 and G11 to G14 PASS; G15 FAIL with exactly six findings (the Note file, the MAP sentence in three files, the compiler sentence and the oracle sentence in README.md) |
+| `target/debug/pr25gate "$MINDC" selftest` | `SELFTEST: lines=118 held=118 failed=0`, exit 0 |
+| `target/debug/pr25gate "$MINDC" tree mind_reference/gate/fixtures/runner/wrong_output` | `TOTALS: pass=4 fail=10`, exit 1 (the negative control) |
+| `verify/run_native_export_gate.sh`, `verify/run_pack_gate.sh`, `verify/run_artifact_gate.sh` | `TOTALS: pass=7 fail=0`, `TOTALS: pass=23 fail=0`, `TOTALS: pass=21 fail=0`, exit 0 each |
+
+The receipt line of the first command:
+
+```
+RECEIPT W0(h): counts 3078 83106 271453 302 42, table 0 records 221184, sha256 075d0205e91f03ea7ffa439c2f5d96f37f4469bd3bc058aa6b5e43a52502e417: equal to mind_reference/EXPECTED_OUTPUT.txt and row h of mind_reference/expected/w0_digests.txt
+```
