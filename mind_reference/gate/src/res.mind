@@ -77,13 +77,27 @@ fn res_put(ctx: i64, key: i64, n: i64, val: i64, vn: i64) -> i64 {
     return 1;
 }
 
+// The count of values refused by res_int, res_hex and res_word in this context (slot 13
+// of the context table). Mode results-write and G15 part 1 fail when it is not 0.
+pub fn res_refused(ctx: i64) -> i64 {
+    return io_ld(ctx, 13);
+}
+
+// r (1 stored, 0 refused); a refusal adds 1 to slot 13 of ctx.
+fn res_seen(ctx: i64, r: i64) -> i64 {
+    if r == 0 {
+        io_st(ctx, 13, io_ld(ctx, 13) + 1)
+    }
+    return r;
+}
+
 pub fn res_int(ctx: i64, key: i64, key_len: i64, v: i64) -> i64 {
     let t: i64 = io_zalloc(24);
     let p: i64 = io_dec(t, 0, v);
     if p < 0 {
-        return 0;
+        return res_seen(ctx, 0);
     }
-    return res_put(ctx, key, key_len, t, p);
+    return res_seen(ctx, res_put(ctx, key, key_len, t, p));
 }
 
 // hex: the address of 64 lower-case hex digits.
@@ -92,27 +106,27 @@ pub fn res_hex(ctx: i64, key: i64, key_len: i64, hex: i64) -> i64 {
     while i < 64 {
         let c: i64 = io_byte(hex, i);
         if (c < 48 || c > 57) && (c < 97 || c > 102) {
-            return 0;
+            return res_seen(ctx, 0);
         }
         i = i + 1;
     }
-    return res_put(ctx, key, key_len, hex, 64);
+    return res_seen(ctx, res_put(ctx, key, key_len, hex, 64));
 }
 
 // w: 1 to 256 printable ASCII bytes other than the space (33 to 126).
 pub fn res_word(ctx: i64, key: i64, key_len: i64, w: i64, w_len: i64) -> i64 {
     if w_len < 1 || w_len > 256 {
-        return 0;
+        return res_seen(ctx, 0);
     }
     let mut i: i64 = 0;
     while i < w_len {
         let c: i64 = io_byte(w, i);
         if c < 33 || c > 126 {
-            return 0;
+            return res_seen(ctx, 0);
         }
         i = i + 1;
     }
-    return res_put(ctx, key, key_len, w, w_len);
+    return res_seen(ctx, res_put(ctx, key, key_len, w, w_len));
 }
 
 // The forms with a zero-ended key (and word): the length is the string length.
@@ -264,8 +278,15 @@ pub fn res_results_name() -> i64 {
 }
 
 // Add the lines of mind_reference/evidence/TRACE_HASHES.txt of the root to the store
-// (once per context: slot 14 of the context marks it). 1, or 0 with a FAIL line.
+// (once per context: slot 14 of the context marks it). 1, or 0 with a FAIL line (also
+// when a value of this context was refused, so that no refused key is missed).
 pub fn res_merge_evidence(ctx: i64) -> i64 {
+    if res_refused(ctx) != 0 {
+        print("  FAIL  ");
+        io_out(io_adddec(io_new(24), res_refused(ctx)));
+        print(" result value(s) refused in this run (a malformed or repeated key, or a malformed value)\n");
+        return 0;
+    }
     if io_ld(ctx, 14) == 1 {
         return 1;
     }
@@ -531,6 +552,18 @@ fn res_t_g14(cnt: i64) -> i64 {
     return 0;
 }
 
+// unit-res: the refusals of a context are counted, the stored keys are not.
+fn res_t_refused(cnt: i64, v: i64) -> i64 {
+    let c: i64 = io_zalloc(8 * 16);
+    let mut n: i64 = res_ki(c, res_item(v, 5), 1) + res_kh(c, res_item(v, 0), res_t_hex(1));
+    n = n + res_ki(c, res_item(v, 0), 1) + res_ki(c, res_item(v, 0), 2);
+    let c2: i64 = io_zalloc(8 * 16);
+    res_ki(c2, res_item(v, 0), 1);
+    res_t_say(cnt, res_t_is(n * 100 + res_refused(c) * 10 + res_refused(c2), 130));
+    print("refusals counted: a malformed key, an upper-case hex, a key stored twice; 0 in a context with none\n");
+    return 0;
+}
+
 // Mode unit-res: fixed-vector tests of this file. 0 when every test passed.
 pub fn res_unit() -> i64 {
     let cnt: i64 = io_zalloc(16);
@@ -539,11 +572,12 @@ pub fn res_unit() -> i64 {
     res_t_store(cnt, ctx, v);
     res_t_text(cnt, ctx, v);
     res_t_g14(cnt);
+    res_t_refused(cnt, v);
     print("unit-res: pass=");
     io_out(io_adddec(io_new(24), io_ld(cnt, 0)));
     print(" fail=");
     io_line(io_adddec(io_new(24), io_ld(cnt, 1)));
-    if io_ld(cnt, 1) != 0 || io_ld(cnt, 0) != 10 {
+    if io_ld(cnt, 1) != 0 || io_ld(cnt, 0) != 11 {
         return 1;
     }
     return 0;
