@@ -363,10 +363,10 @@ e7fb824b881c07ea128e1ee8e166792f6e2c66e7fcc89493b2b89283e808d2f2  ./mind_referen
 841a0dc7edf5c4fa03293d8059269292c2f87fb6ccb5af267a7eee90a0c68af1  ./mind_reference/spec/src/hand.mind
 adaf8658048dd3409475e196ab60b4a69b0b372d3de39b63c8202bd7a26e1b3a  ./mind_reference/spec/src/io.mind
 940b120195490ad53290b90a41ba45e6bb4c543717695cad78ca4980300e16d9  ./mind_reference/spec/src/main.mind
-5fa71ff2900cc1a37f08ee9f1cdf4e0a78f1fc28739b0c0a57ff296eeab61215  ./mind_reference/spec/src/modes.mind
+50a3c24fe7bb60fe01721d2faf2860b46dd9eec05e5e85ecca51cf08c5368a5c  ./mind_reference/spec/src/modes.mind
 2316acc17b69b4d7c2385bfa4c15bee94b1595749079e3e4e6766de7347524ea  ./mind_reference/spec/src/rules.mind
 954361a823a3a3f833ea6dc5633f44025a2df9379787d707156d75fe038deffa  ./mind_reference/spec/src/step.mind
 7b52fd97a9e3340c386e7c5ac43f02473bcaa46d6bb942f7ad5a8768052680d1  ./mind_reference/gate/src/g05.mind
 3a4119676b2bf60bc79d4b36898a54cba5a69cb003e66844228e148d5f6b988e  ./mind_reference/gate/fixtures/spec/one_row/base.tbl
 88de458ca6dc65a909223c38d244a1412639549f663809c313d5d5d7f9bf7900  ./mind_reference/gate/fixtures/spec/one_row/v01.tbl
-1a4d647946e54340ab486b706ad30a4b881fa33fa6ebc5693cf723e3efcae9ea  ./mind_reference/spec/README.md
+e5573ae405957caafcfbdd747e9f9cc9fa86c03143142845314d2e6df0a7d9f7  ./mind_reference/spec/README.md

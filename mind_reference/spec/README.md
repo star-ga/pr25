@@ -41,7 +41,8 @@ target/debug/pr25spec table rules 0 | sha256sum
 Arguments are decimal. A bad argument gives no output and exit 2. A rules file that
 breaks `FORMAT.txt` gives one line `spec: refused <file> line <n>` and exit 3 (line 0:
 the file as a whole, for example a missing final line feed or a byte that is not
-printable ASCII).
+printable ASCII). A rules folder that cannot be opened gives one line
+`spec: cannot open the rules folder <dir>` and exit 3. These lines go to standard output.
 
 | Command | Output |
 |---|---|
