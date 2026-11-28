@@ -1,0 +1,303 @@
+// Mode `links <root>` of the gate runner (prefix links_). Native backend, i64 only.
+// For each Markdown file (path ends in .md) of the names listed in <root>/SHA256SUMS.txt:
+// every inline link target "](x)" that is not http://, https://, mailto: or an anchor "#..."
+// must name a listed file. The target is cut at '#', resolved from the folder of the Markdown
+// file (components "." and ".." are folded; a target that leaves <root> or starts with '/'
+// is dead), and looked up in the list. A directory is not a listed file, so a link to a
+// directory is dead. Not read: lines inside a fenced block (``` or ~~~), text between
+// backticks of one line, and Markdown files below mind_reference/gate/fixtures/ (the committed
+// red controls of this mode). A target ends at ')', a space, a tab, or at '>' when it starts
+// with '<'. Percent escapes are not decoded; reference-style links are not read.
+// A dead link prints "<path>:<line>: dead link <target>". The run FAILs on a dead link, and
+// when it reads no Markdown file (a run that read nothing is not a pass).
+// Exit status: 0 no dead link, 1 a dead link or a file that cannot be read, 2 a bad argument.
+import io;
+import sums;
+
+// "mind_reference/gate/fixtures/" as a byte string.
+fn links_skip_prefix() -> i64 {
+    let s: i64 = io_new(32);
+    io_add8(s, 109, 105, 110, 100, 95, 114, 101, 102);
+    io_add8(s, 101, 114, 101, 110, 99, 101, 47, 103);
+    io_add8(s, 97, 116, 101, 47, 102, 105, 120, 116);
+    io_add8(s, 117, 114, 101, 115, 47, 0, 0, 0);
+    return s;
+}
+
+// 1 when the target starts with an anchor mark, "http://", "https://" or "mailto:".
+fn links_external(t: i64) -> i64 {
+    if io_byte(t, 0) == 35 {
+        return 1;
+    }
+    let h: i64 = io_add8(io_new(16), 104, 116, 116, 112, 58, 47, 47, 0);
+    let hs: i64 = io_add8(io_new(16), 104, 116, 116, 112, 115, 58, 47, 47);
+    let m: i64 = io_add8(io_new(16), 109, 97, 105, 108, 116, 111, 58, 0);
+    if sums_starts(t, h) == 1 || sums_starts(t, hs) == 1 || sums_starts(t, m) == 1 {
+        return 1;
+    }
+    return 0;
+}
+
+// Remove the last component of the path in out. 0 when it holds none (above the root).
+fn links_pop(out: i64) -> i64 {
+    let n: i64 = io_len(out);
+    if n == 0 {
+        return 0;
+    }
+    let mut k: i64 = n;
+    while k > 0 && io_byte(out, k - 1) != 47 {
+        k = k - 1;
+    }
+    if k == 0 {
+        __mind_store_i8(out, 0);
+        return 1;
+    }
+    __mind_store_i8(out + k - 1, 0);
+    return 1;
+}
+
+// The folded path of target t written in the Markdown file p: 0 when it leaves the root.
+fn links_resolve(p: i64, t: i64) -> i64 {
+    let pl: i64 = io_len(p);
+    let tl: i64 = io_len(t);
+    let src: i64 = io_new(pl + tl + 2);
+    let mut cut: i64 = pl;
+    while cut > 0 && io_byte(p, cut - 1) != 47 {
+        cut = cut - 1;
+    }
+    io_addn(src, p, cut);
+    io_addn(src, t, tl);
+    let out: i64 = io_new(pl + tl + 2);
+    let slash: i64 = io_zalloc(2);
+    __mind_store_i8(slash, 47);
+    let n: i64 = io_len(src);
+    let mut i: i64 = 0;
+    while i < n {
+        let mut j: i64 = i;
+        while j < n && io_byte(src, j) != 47 {
+            j = j + 1;
+        }
+        let cl: i64 = j - i;
+        let mut kind: i64 = 0;
+        if cl == 0 || (cl == 1 && io_byte(src, i) == 46) {
+            kind = 1;
+        }
+        if cl == 2 && io_byte(src, i) == 46 && io_byte(src, i + 1) == 46 {
+            kind = 2;
+        }
+        if kind == 2 && links_pop(out) == 0 {
+            return 0;
+        }
+        if kind == 0 {
+            if io_len(out) > 0 {
+                io_addn(out, slash, 1)
+            }
+            io_addn(out, src + i, cl)
+        }
+        i = j + 1;
+    }
+    return out;
+}
+
+// 1 when the name is one of the listed names (table slot 0 the count).
+fn links_listed(list: i64, s: i64) -> i64 {
+    let mut k: i64 = 1;
+    while k <= io_ld(list, 0) {
+        if io_eq(io_ld(list, k), s) == 1 {
+            return 1;
+        }
+        k = k + 1;
+    }
+    return 0;
+}
+
+// 1 when target t (an anchor cut off) names a listed file from the Markdown file p.
+fn links_resolves(c: i64, p: i64, t: i64) -> i64 {
+    if io_byte(t, 0) == 0 || io_byte(t, 0) == 47 {
+        return 0;
+    }
+    let mut cut: i64 = 0;
+    while io_byte(t, cut) != 0 && io_byte(t, cut) != 35 {
+        cut = cut + 1;
+    }
+    let path: i64 = io_zalloc(cut + 1);
+    io_copy_bytes(path, t, cut);
+    let r: i64 = links_resolve(p, path);
+    if r == 0 {
+        return 0;
+    }
+    return links_listed(io_ld(c, 1), r);
+}
+
+// Check one target of line ln of the Markdown file p; count it and print a dead link.
+fn links_check(c: i64, p: i64, t: i64, ln: i64) -> i64 {
+    if links_external(t) == 1 {
+        return 0;
+    }
+    io_st(c, 2, io_ld(c, 2) + 1);
+    if links_resolves(c, p, t) == 1 {
+        return 0;
+    }
+    io_st(c, 3, io_ld(c, 3) + 1);
+    io_out(p);
+    print(":");
+    io_out(io_adddec(io_new(24), ln));
+    print(": dead link ");
+    io_line(t);
+    return 0;
+}
+
+// The target that starts at byte s of a (the line ends at e): copied, then checked.
+fn links_target(c: i64, p: i64, a: i64, s: i64, e: i64, ln: i64) -> i64 {
+    let mut stop1: i64 = 41;
+    let mut st: i64 = s;
+    if st < e && io_byte(a, st) == 60 {
+        stop1 = 62;
+        st = st + 1;
+    }
+    let mut j: i64 = st;
+    let mut open: i64 = 1;
+    while open == 1 && j < e {
+        let ch: i64 = io_byte(a, j);
+        if ch == stop1 || (stop1 == 41 && (ch == 32 || ch == 9)) {
+            open = 0;
+        }
+        if open == 1 {
+            j = j + 1;
+        }
+    }
+    let t: i64 = io_zalloc(j - st + 1);
+    io_copy_bytes(t, a + st, j - st);
+    return links_check(c, p, t, ln);
+}
+
+// Every "](" of line [s, e) of a outside a backtick span.
+fn links_line(c: i64, p: i64, a: i64, s: i64, e: i64, ln: i64) -> i64 {
+    let mut in_code: i64 = 0;
+    let mut i: i64 = s;
+    while i < e {
+        if io_byte(a, i) == 96 {
+            in_code = 1 - in_code;
+        }
+        if in_code == 0 && io_byte(a, i) == 93 && i + 1 < e && io_byte(a, i + 1) == 40 {
+            links_target(c, p, a, i + 2, e, ln)
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+// 1 when line [s, e) of a opens or closes a fenced block: up to 3 spaces, then 3 of ` or ~.
+fn links_fence(a: i64, s: i64, e: i64) -> i64 {
+    let mut i: i64 = s;
+    while i < e && i - s < 3 && io_byte(a, i) == 32 {
+        i = i + 1;
+    }
+    if e - i < 3 {
+        return 0;
+    }
+    let ch: i64 = io_byte(a, i);
+    if (ch == 96 || ch == 126) && io_byte(a, i + 1) == ch && io_byte(a, i + 2) == ch {
+        return 1;
+    }
+    return 0;
+}
+
+// Read the Markdown file p and check its links.
+fn links_file(c: i64, p: i64) -> i64 {
+    let b: i64 = io_read(io_ld(c, 0), p);
+    if b == 0 {
+        print("  cannot read ");
+        io_line(p);
+        io_st(c, 3, io_ld(c, 3) + 1);
+        return 0;
+    }
+    let a: i64 = io_blob_addr(b);
+    let n: i64 = io_blob_len(b);
+    let mut s: i64 = 0;
+    let mut fenced: i64 = 0;
+    let mut ln: i64 = 0;
+    while s < n {
+        let mut e: i64 = s;
+        while e < n && io_byte(a, e) != 10 {
+            e = e + 1;
+        }
+        ln = ln + 1;
+        let fence: i64 = links_fence(a, s, e);
+        if fence == 1 {
+            fenced = 1 - fenced;
+        }
+        if fence == 0 && fenced == 0 {
+            links_line(c, p, a, s, e, ln)
+        }
+        s = e + 1;
+    }
+    return 0;
+}
+
+// The summary line and the exit status of a run. Context slots: 0 folder, 1 names,
+// 2 links checked, 3 dead links, 4 Markdown files read, 5 Markdown files skipped.
+fn links_report(c: i64) -> i64 {
+    print("  links: ");
+    io_out(io_adddec(io_new(24), io_ld(c, 4)));
+    print(" Markdown files read, ");
+    io_out(io_adddec(io_new(24), io_ld(c, 5)));
+    print(" skipped below mind_reference/gate/fixtures/, ");
+    io_out(io_adddec(io_new(24), io_ld(c, 2)));
+    print(" relative links checked\n");
+    if io_ld(c, 3) > 0 {
+        print("  FAIL  links: ");
+        io_out(io_adddec(io_new(24), io_ld(c, 3)));
+        print(" dead links\n");
+        return 1;
+    }
+    if io_ld(c, 4) == 0 {
+        print("  FAIL  links: no Markdown file was read\n");
+        return 1;
+    }
+    print("  PASS  links: every relative link names a listed file\n");
+    return 0;
+}
+
+fn links_run(path: i64) -> i64 {
+    let rootfd: i64 = io_open_dir(0 - 100, path);
+    if rootfd < 0 {
+        print("  cannot open the folder\n");
+        return 2;
+    }
+    let list: i64 = sums_list(rootfd);
+    if list == 0 {
+        return 1;
+    }
+    let c: i64 = io_zalloc(8 * 8);
+    io_st(c, 0, rootfd);
+    io_st(c, 1, list);
+    let skip: i64 = links_skip_prefix();
+    let mut k: i64 = 1;
+    while k <= io_ld(list, 0) {
+        let p: i64 = io_ld(list, k);
+        if sums_ext_is(p, 109, 100, 0, 0) == 1 {
+            let skipped: i64 = sums_starts(p, skip);
+            io_st(c, 5, io_ld(c, 5) + skipped);
+            if skipped == 0 {
+                io_st(c, 4, io_ld(c, 4) + 1);
+                links_file(c, p)
+            }
+        }
+        k = k + 1;
+    }
+    return links_report(c);
+}
+
+// The mode of this file. -1 when argv[2] is not `links`; else the exit status.
+pub fn links_mode(n: i64) -> i64 {
+    let m: i64 = io_add8(io_new(8), 108, 105, 110, 107, 115, 0, 0, 0);
+    if io_eq(io_arg(2), m) == 0 {
+        return 0 - 1;
+    }
+    if n != 4 {
+        print("usage: pr25gate <mindc> links <root>\n");
+        return 2;
+    }
+    return links_run(io_arg(3));
+}

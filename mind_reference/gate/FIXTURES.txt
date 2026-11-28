@@ -171,3 +171,20 @@ mind_reference/gate/fixtures/site/pdf_flipped G16 data - -
 mind_reference/gate/fixtures/site/count_changed G16 data - -
 mind_reference/gate/fixtures/site/banned_word G16 data - -
 mind_reference/gate/fixtures/site/mark_24 G16 data - -
+# Modes sums, sums-write, links and claims (src/sums.mind, links.mind, claims.mind) are modes, not
+# gates: no line form runs them. Each folder below is run by hand as its README.txt says; the
+# lines name the entries so that the fixture set stays pinned (the label G15 is the public-text gate).
+mind_reference/gate/fixtures/sums/README.txt G15 data - -
+mind_reference/gate/fixtures/sums/good G15 data - -
+mind_reference/gate/fixtures/sums/bad_hash G15 data - -
+mind_reference/gate/fixtures/sums/bad_order G15 data - -
+mind_reference/gate/fixtures/sums/bad_missing G15 data - -
+mind_reference/gate/fixtures/sums/bad_dotdot G15 data - -
+mind_reference/gate/fixtures/links/README.txt G15 data - -
+mind_reference/gate/fixtures/links/good G15 data - -
+mind_reference/gate/fixtures/links/bad G15 data - -
+mind_reference/gate/fixtures/links/bad_up G15 data - -
+mind_reference/gate/fixtures/claims/README.txt G15 data - -
+mind_reference/gate/fixtures/claims/words.txt G15 data - -
+mind_reference/gate/fixtures/claims/good G15 data - -
+mind_reference/gate/fixtures/claims/bad G15 data - -

@@ -45,6 +45,10 @@ running file, and it exits 2 otherwise.
 | `pr25gate <mindc> g16` | G16 alone (the same function as in the gate table) |
 | `pr25gate <mindc> site <out dir> [<results dir>]` | the check of a built page (`src/site.mind`): the pins of the page files equal `<results dir>/site_pins.txt`, hashed names, each `data-k` number of `research/pr25.html` equals `numbers.txt`, no banned word of the G15 list, each brand SVG holds 25 ring marks and 1 square. `<out dir>` and `<results dir>` may be absolute, relative to the working folder, or relative to the repository root (tried in this order); `<results dir>` is `results` when not given; exit 0 pass, 1 fail, 2 a folder cannot be opened |
 | `pr25gate <mindc> site-write <out dir> [<results dir>]` | writes `<results dir>/site_pins.txt` (sha256sum lines of `brand/pr25/*`, `data/pr25/*` and `research/pr25/*.pdf`, names in byte order) and `numbers.txt` (the `data-k` keys of `NUMBERS_MAP.txt` with the value of their result key in `<results dir>/results.txt`) |
+| `pr25gate <mindc> sums-write <root>` | `src/sums.mind`: reads the names of `<root>/SHA256SUMS.txt`, hashes each listed file, and writes the lines `<64 hex>  ./<path>` in byte order of the path (one line per file, the file itself not listed) into that file. A name that is empty, starts with `/`, holds a `..` component or is listed twice is refused, and so is a listed file that cannot be read (nothing is written). `<root>` is relative to the working folder or absolute |
+| `pr25gate <mindc> sums <root>` | exit 0 only when `<root>/SHA256SUMS.txt` equals the text that `sums-write` would write: right hashes, byte order, one line per file. The first differing line is printed with the committed and the expected text |
+| `pr25gate <mindc> links <root>` | `src/links.mind`: for each `.md` file listed in `<root>/SHA256SUMS.txt`, every inline link `](x)` that is not `http://`, `https://`, `mailto:` or `#...` must name a listed file (the anchor after `#` is cut; the path is read from the folder of the Markdown file; `..` that leaves `<root>`, a leading `/` and a directory are dead). Not read: fenced blocks, text between backticks of one line, and Markdown files below `mind_reference/gate/fixtures/`. A dead link prints `<path>:<line>: dead link <target>`; a run that reads no Markdown file fails |
+| `pr25gate <mindc> claims <root> <word file>` | `src/claims.mind`: every text file listed in `<root>/SHA256SUMS.txt` (not `.pdf`, `.bin`, `.mic3`; the run prints how many it skipped) is scanned for each line of the word file (one word or phrase per line, A to Z and a to z equal, any other byte exact). A hit prints `<path>:<line>: <word>`. Exit 0 only with no hit. The word file stays outside the tree |
 
 Each gate prints a title, its own `  PASS  ...` and `  FAIL  ...` lines, and one line
 `PASS G<n>` or `FAIL G<n>`. The last line is `TOTALS: pass=N fail=M`. Exit status: 0
@@ -108,6 +112,9 @@ src/g15.mind       gate G15: results, markers, banned list, required sentences, 
 src/res.mind       result key store, mode unit-res, results/results.txt
 src/res_run.mind   results artifact and results/GATE_RUN.txt
 src/main.mind      modes, the gate table, totals, unit tests
+src/sums.mind      modes sums-write and sums, and the list of listed names
+src/links.mind     mode links
+src/claims.mind    mode claims
 src/selftest.mind  mode selftest over the pinned fixture list
 src/sel_form.mind  the line form of FIXTURES.txt and the text search of the selftest
 src/sel_model.mind  the selftest step that runs G10 with a wrong model fixture

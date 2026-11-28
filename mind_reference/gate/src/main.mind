@@ -8,6 +8,7 @@
 //   target/debug/pr25gate <mindc> unit-res    fixed-vector tests of res.mind
 //   target/debug/pr25gate <mindc> results-write   the gates but G15, then results/results.txt
 //   target/debug/pr25gate <mindc> gate-run    the gates, then results/GATE_RUN.txt
+//   target/debug/pr25gate <mindc> sums-write|sums|links <root>, claims <root> <word file>
 // <mindc> is an absolute path. <dir> is a tree laid out like the repository root,
 // relative to the repository root or absolute.
 // Exit status: 0 all pass, 1 a check failed, 2 a bad argument or a bad start folder.
@@ -30,6 +31,9 @@ import res_run;
 import art;
 import g16;
 import site;
+import sums;
+import links;
+import claims;
 
 // unit: count one result (cnt slot 0 pass, slot 1 fail) and start its line.
 fn main_tally(cnt: i64, ok: i64) -> i64 {
@@ -684,7 +688,7 @@ fn main_site(mindc: i64, outp: i64, resp: i64, write: i64) -> i64 {
 }
 
 fn main_usage() -> i64 {
-    print("usage: pr25gate <absolute mindc path> [unit | unit-res | selftest | export | artifact | g16 | site <out dir> [<results dir>] | site-write <out dir> [<results dir>] | tree <dir> | exec-table [<dir>] | evidence-write [<dir>] | results-write | gate-run]\n");
+    print("usage: pr25gate <absolute mindc path> [unit | unit-res | selftest | export | artifact | g16 | site <out dir> [<results dir>] | site-write <out dir> [<results dir>] | sums <root> | sums-write <root> | links <root> | claims <root> <word file> | tree <dir> | exec-table [<dir>] | evidence-write [<dir>] | results-write | gate-run]\n");
     return 2;
 }
 
@@ -772,6 +776,18 @@ fn main() -> i64 {
         if n == 4 {
             return main_exec_table(mindc, io_arg(3));
         }
+    }
+    // sums, sums-write, links, claims: modes of sums.mind, links.mind and claims.mind. Each
+    // answers -1 when argv[2] is not its own mode name.
+    let mut gm: i64 = sums_mode(n);
+    if gm < 0 {
+        gm = links_mode(n);
+    }
+    if gm < 0 {
+        gm = claims_mode(n);
+    }
+    if gm >= 0 {
+        return gm;
     }
     return main_usage();
 }

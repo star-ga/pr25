@@ -195,3 +195,28 @@ pub fn art_artifact_run(ctx: i64) -> i64
 pub fn g16_g16_run(ctx: i64) -> i64
 pub fn site_run(ctx: i64, outp: i64, resp: i64) -> i64
 pub fn site_write(ctx: i64, outp: i64, resp: i64) -> i64
+
+## Modes sums-write, sums, links, claims (src/sums.mind, links.mind, claims.mind)
+# They are modes, not gates: the gate table keeps its size. Each reads the names of
+# <root>/SHA256SUMS.txt ("<64 hex>  ./<path>" per line). Exit 0 holds, 1 a check failed,
+# 2 a bad argument or a folder or word file that cannot be opened. <root> is relative to
+# the working folder or absolute.
+# pr25gate <mindc> sums-write <root>   write the file: one line per name, byte order
+# pr25gate <mindc> sums <root>         0 only when the file equals what sums-write writes
+# pr25gate <mindc> links <root>        every relative link of the listed .md files names a listed file
+# pr25gate <mindc> claims <root> <word file>   "<path>:<line>: <word>" per hit; 0 with no hit
+pub fn sums_mode(n: i64) -> i64
+pub fn links_mode(n: i64) -> i64
+pub fn claims_mode(n: i64) -> i64
+# n: the argument count; the result is -1 when argv[2] is not the mode of that file.
+pub fn sums_list(rootfd: i64) -> i64
+# The names of <root>/SHA256SUMS.txt: table slot 0 the count, slots 1..n the path strings;
+# 0 when the file cannot be read, a line is refused, or no name is listed.
+pub fn sums_parse(b: i64) -> i64
+pub fn sums_text(rootfd: i64, t: i64) -> i64
+# The text of sums-write for the names t, as a blob; 0 when a listed file cannot be read or
+# a name is there twice.
+pub fn sums_cmp(a: i64, b: i64) -> i64
+pub fn sums_ext_is(p: i64, e0: i64, e1: i64, e2: i64, e3: i64) -> i64
+pub fn sums_starts(p: i64, q: i64) -> i64
+pub fn sums_file_name() -> i64
