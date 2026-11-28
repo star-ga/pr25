@@ -1,8 +1,10 @@
 # Pinned fixture list of `pr25gate <mindc> selftest` (see README.md, "Selftest").
 # Line form: <path> <gate> <expect> <mode> <pin>, one space between fields.
-# path: a folder below mind_reference/gate/fixtures/, relative to the repository root.
-# gate: all, G0 to G16, exec or table. expect: pass or fail. mode: - (path is a tree laid
-# out like the repository root) or one argument word (path is a project folder).
+# path: a folder (or a data file) below mind_reference/gate/fixtures/, relative to the
+# repository root. gate: all, G0 to G16, exec or table. expect: pass, fail or wait.
+# mode: - (path is a tree laid out like the repository root) or one argument word (path
+# is a project folder). wait: G1 to G16 NOT in the gate table, mode and pin -: the path
+# must be there, no gate runs, the line counts for no gate.
 # pin: - or a compiler SHA-256; under another digest on line 2 of
 # mind_reference/expected/compiler.txt, expect is the other result.
 mind_reference/gate/fixtures/runner/good all pass - -
@@ -22,3 +24,22 @@ mind_reference/gate/fixtures/model/start_accepts_consumed G2 fail selfcheck -
 mind_reference/gate/fixtures/model/fold_accepts_empty G2 fail selfcheck -
 mind_reference/gate/fixtures/model/fold_stale_as_pass G2 fail selfcheck -
 mind_reference/gate/fixtures/model/no_range_fold G11 fail range -
+# Token lint (G12) and token difference (G13): plain source pairs with an expected.txt,
+# read by the functions of src/lint.mind and src/tokendiff.mind. G12 and G13 are not in
+# the gate table, so these paths have wait lines. tokendiff/link1_changes.txt is the
+# declared change list of the link 1 pairs (a data file). The change that puts G12 or
+# G13 into the gate table must change its wait lines into lines that run the gate (a
+# wait line for a gate of the table is refused).
+mind_reference/gate/fixtures/lint/copy G12 wait - -
+mind_reference/gate/fixtures/lint/different G12 wait - -
+mind_reference/gate/fixtures/lint/nested G12 wait - -
+mind_reference/gate/fixtures/lint/renamed G12 wait - -
+mind_reference/gate/fixtures/tokendiff/count_differs G13 wait - -
+mind_reference/gate/fixtures/tokendiff/end_extra_a G13 wait - -
+mind_reference/gate/fixtures/tokendiff/end_extra_b G13 wait - -
+mind_reference/gate/fixtures/tokendiff/link1_changes.txt G13 wait - -
+mind_reference/gate/fixtures/tokendiff/link1_extra_token G13 wait - -
+mind_reference/gate/fixtures/tokendiff/link2_extra_token G13 wait - -
+mind_reference/gate/fixtures/tokendiff/list_one_sided_operand G13 wait - -
+mind_reference/gate/fixtures/tokendiff/list_short_rule G13 wait - -
+mind_reference/gate/fixtures/tokendiff/operand_differs G13 wait - -

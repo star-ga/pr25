@@ -17,6 +17,8 @@
 //   G<n>  m   (n 1..16) path is a project folder: `mindc build --backend native` exits 0, and
 //             its ELF with the one argument m exits 1..125 (fail) or 0 (pass). The ELF path
 //             is added to the exec table of the selftest.
+//   G<n>  -   with expect wait (n 1..16, NOT a gate of the table, pin -): the path (a
+//             folder or a file) is there; no gate runs, the line counts for no coverage.
 //   pin: - or a compiler SHA-256 (G<n> lines only): when line 2 of
 //        mind_reference/expected/compiler.txt holds another digest, expect is the other result.
 // The selftest runs G0 first. Exit 0 only when every line held, and G0, `all` and each gate
@@ -298,13 +300,17 @@ fn sel_word_byte(c: i64) -> i64 {
     return 0;
 }
 
-// A path: "mind_reference/gate/fixtures/", then words of [a-z0-9_] joined by single '/',
-// at most 160 bytes in all.
-fn sel_path_ok(s: i64) -> i64 {
+// "mind_reference/gate/fixtures/"
+fn sel_fix_dir() -> i64 {
     let p: i64 = run_add_mr(io_new(48));
-    // "gate/fixtures/"
     io_add8(p, 103, 97, 116, 101, 47, 102, 105, 120);
-    io_add8(p, 116, 117, 114, 101, 115, 47, 0, 0);
+    return io_add8(p, 116, 117, 114, 101, 115, 47, 0, 0);
+}
+
+// A path: "mind_reference/gate/fixtures/", then words of [a-z0-9_] joined by single '/',
+// at most 160 bytes in all; a '.' may stand between two bytes of a word (a file name).
+fn sel_path_ok(s: i64) -> i64 {
+    let p: i64 = sel_fix_dir();
     let n: i64 = io_len(s);
     let m: i64 = io_len(p);
     if n <= m || n > 160 || io_first_diff(s, m, p, m) >= 0 {
@@ -314,19 +320,16 @@ fn sel_path_ok(s: i64) -> i64 {
     let mut i: i64 = m;
     while i < n {
         let c: i64 = io_byte(s, i);
-        if c == 47 && prev == 47 {
+        if (c == 47 || c == 46) && sel_word_byte(prev) == 0 {
             return 0;
         }
-        if c != 47 && sel_word_byte(c) == 0 {
+        if c != 47 && c != 46 && sel_word_byte(c) == 0 {
             return 0;
         }
         prev = c;
         i = i + 1;
     }
-    if prev == 47 {
-        return 0;
-    }
-    return 1;
+    return sel_word_byte(prev);
 }
 
 // Gate word: G0..G16 as 0..16 (no leading zero), all 100, exec 101, table 102, else -1.
@@ -398,9 +401,15 @@ fn sel_mode_ok(s: i64) -> i64 {
     return 1;
 }
 
-// Kind of a line: 1 all, 2 G0, 3 exec, 4 table, 5 G<n> tree, 6 G<n> mode; -1 when refused.
-// x: 1 pass, 0 fail. dash: 1 when mode is "-"; nopin: 1 when pin is "-".
+// Kind of a line: 1 all, 2 G0, 3 exec, 4 table, 5 G<n> tree, 6 G<n> mode, 7 wait; -1 when
+// refused. x: 1 pass, 0 fail, 2 wait. dash: 1 when mode is "-"; nopin: 1 when pin is "-".
 fn sel_kind(st: i64, g: i64, x: i64, dash: i64, nopin: i64) -> i64 {
+    if x == 2 {
+        if dash == 1 && nopin == 1 && g >= 1 && g <= 16 && sel_has_id(st, g) == 0 {
+            return 7;
+        }
+        return 0 - 1;
+    }
     if dash == 0 {
         if g >= 1 && g <= 16 {
             return 6;
@@ -431,8 +440,11 @@ fn sel_kind(st: i64, g: i64, x: i64, dash: i64, nopin: i64) -> i64 {
     return 0 - 1;
 }
 
-// expect word: pass 1, fail 0, else -1.
+// expect word: pass 1, fail 0, wait 2, else -1.
 fn sel_expect(s: i64) -> i64 {
+    if io_eq(s, sel_w(119, 97, 105, 116, 0, 0, 0, 0)) == 1 {
+        return 2;
+    }
     if io_eq(s, sel_w(112, 97, 115, 115, 0, 0, 0, 0)) == 1 {
         return 1;
     }
@@ -457,6 +469,22 @@ fn sel_want(st: i64, x: i64, pin: i64) -> i64 {
     return 1 - x;
 }
 
+// wait: the path (a folder or a file) is there. Its gate is not in the gate table yet.
+fn sel_present(st: i64, path: i64) -> i64 {
+    let repo: i64 = run_ctx_repo(io_ld(st, 0));
+    let fd: i64 = io_open_dir(repo, path);
+    if fd >= 0 {
+        __mind_sys_close(fd)
+    } else {
+        if io_read(repo, path) == 0 {
+            print("  the path is not there\n");
+            return 0;
+        }
+    }
+    print("  wait: the gate is not in the gate table; the path is there, no gate ran\n");
+    return 1;
+}
+
 // Run one checked line; 1 when it gave the wanted result. Counts coverage.
 fn sel_run_kind(st: i64, kind: i64, f: i64, g: i64, want: i64) -> i64 {
     let path: i64 = io_ld(f, 1);
@@ -478,6 +506,9 @@ fn sel_run_kind(st: i64, kind: i64, f: i64, g: i64, want: i64) -> i64 {
     }
     if kind == 6 {
         held = sel_mode(st, path, io_ld(f, 4), want);
+    }
+    if kind == 7 {
+        held = sel_present(st, path);
     }
     let cov: i64 = io_ld(st, 4);
     if held == 1 && kind == 1 {
@@ -520,18 +551,23 @@ fn sel_line(st: i64, a: i64, n: i64) -> i64 {
     let f: i64 = sel_fields(a, n);
     let kind: i64 = sel_check(st, f);
     if kind < 0 {
-        print("  FAIL  the line breaks the line form, or its gate is not in the gate table\n");
+        print("  FAIL  the line breaks the line form, its gate is not in the gate table, or it waits for a gate of the table\n");
         return 0;
     }
     let g: i64 = sel_gate_num(io_ld(f, 2));
     let want: i64 = sel_want(st, sel_expect(io_ld(f, 3)), io_ld(f, 5));
     let held: i64 = sel_run_kind(st, kind, f, g, want);
     if held == 1 {
-        print("  PASS  expected result, log target/");
+        print("  PASS  expected result");
     } else {
-        print("  FAIL  not the expected result, log target/");
+        print("  FAIL  not the expected result");
     }
-    io_line(sel_out(st, 0));
+    if kind == 7 {
+        print("\n");
+    } else {
+        print(", log target/");
+        io_line(sel_out(st, 0))
+    }
     return held;
 }
 

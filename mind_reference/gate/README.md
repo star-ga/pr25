@@ -104,8 +104,8 @@ With `/bin/true` as the mindc path, G0 fails and every gate is FAIL.
 `pr25gate <mindc> selftest` runs G0, then each line of `FIXTURES.txt` (the pinned list:
 a fixture folder that is missing makes its line fail). A line is
 `<path> <gate> <expect> <mode> <pin>`, one space between fields; `#` starts a comment
-line. `path` is a folder below `mind_reference/gate/fixtures/`, relative to the
-repository root.
+line. `path` is a folder (or a data file) below `mind_reference/gate/fixtures/`,
+relative to the repository root; a `.` may stand between two bytes of a word.
 
 | gate | mode | The line holds when |
 |---|---|---|
@@ -114,6 +114,7 @@ repository root.
 | `exec` | `-` | `exec-table <path>` exits 1 and prints `  refused: PROJECTS.txt line ` |
 | `table` | `-` | the gate project of the tree builds, and run on its own root it exits 1 and prints `  FAIL  no result` |
 | `G<n>` | `-` | `tree <path>`: with `fail`, exit 1 and `FAIL G<n>`; with `pass`, `PASS G<n>`; for n > 1 also `PASS G1` (the tree was built). G<n> must be in the gate table |
+| `G<n>`, expect `wait` | `-` | G<n> (1 to 16) is not in the gate table and `pin` is `-`: the path (a folder or a file) is there. No gate runs, and the line counts for no gate. A `wait` line for a gate of the table is refused |
 | `G<n>` | a word | the folder is a project: `mindc build --backend native` exits 0, and its ELF with that one argument exits 1 to 125 (`fail`) or 0 (`pass`). The selftest adds this ELF path to its exec table |
 
 `pin` is `-` or a compiler SHA-256 (G<n> lines only): when line 2 of
