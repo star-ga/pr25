@@ -156,7 +156,14 @@ pub fn res_text(ctx: i64) -> i64
 pub fn res_value(ctx: i64, k: i64) -> i64
 pub fn res_first_key(a: i64, an: i64, b: i64, bn: i64) -> i64
 # The key of the first line that differs between two results texts, or 0 when equal.
+pub fn res_refused(ctx: i64) -> i64
+# The count of values refused by res_int, res_hex and res_word in this context (slot 13).
+pub fn res_g14_rcs(ctx: i64, mid: i64, det: i64, rc: i64, v1: i64, v2: i64) -> i64
+# G14's keys of one file, mid "<project>/<stem>": emit_rc; det 1: det_rc = v1; det 0:
+# verify_rc = v1, det_rc = v2. The count stored.
 pub fn res_merge_evidence(ctx: i64) -> i64
+# Adds the lines of TRACE_HASHES.txt once per context; 0 with a FAIL line when a value of
+# the context was refused (res_refused not 0) or a line is refused.
 pub fn res_write(ctx: i64) -> i64
 # results-write: the store and the evidence lines as results/results.txt of the root.
 pub fn res_artifact(ctx: i64, write: i64) -> i64
@@ -177,11 +184,13 @@ pub fn g15_g15_run(ctx: i64) -> i64
 # The controls of mind_reference/gate/fixtures/results/PAIRS.txt of the repository, part 1
 # (the store of this run equals results/results.txt of the root), parts 2 to 4 (markers,
 # banned list, required sentences) on the .md files of the root, the results artifact.
-# G15 is the last gate of the table: it reads the keys that the gates before it stored.
+# G15 is a waiting gate (main_wait_ids in main.mind): not in the gate table; mode gate-run
+# runs it after the table, so it reads the keys that the gates before it stored.
 
 ## Modes added with G15
 # unit-res: fixed-vector tests of res.mind; exit 0 when all pass.
 # results-write: G0 and every gate of the table but G15; when all pass, it writes
 #   results/results.txt and results/RESULTS_ARTIFACT_SHA256SUMS.txt (exit 0), else exit 1.
-# gate-run: the full run, then results/GATE_RUN.txt (exit as the full run; 1 also when the
+# gate-run: the full run and the waiting gates, then results/GATE_RUN.txt (exit 0 only when
+#   every gate that ran passed; 1 also when the
 #   file cannot be written).

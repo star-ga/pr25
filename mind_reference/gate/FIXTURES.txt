@@ -119,12 +119,14 @@ mind_reference/gate/fixtures/evidence/class_d_listed_n G14 fail - -
 mind_reference/gate/fixtures/evidence/class_n_listed_d G14 fail - -
 mind_reference/gate/fixtures/evidence/import_pair G14 fail - -
 # G15: the controls of results/PAIRS.txt, run in every run of G15 (one folder per line).
-mind_reference/gate/fixtures/results/PAIRS.txt G15 control - -
-mind_reference/gate/fixtures/results/good G15 control - -
-mind_reference/gate/fixtures/results/wrong_number G15 control - -
-mind_reference/gate/fixtures/results/marker_no_key G15 control - -
-mind_reference/gate/fixtures/results/banned_word G15 control - -
-mind_reference/gate/fixtures/results/independent_spec G15 control - -
-mind_reference/gate/fixtures/results/no_bound_sentence G15 control - -
-mind_reference/gate/fixtures/results/map_no_bound G15 control - -
-mind_reference/gate/fixtures/results/changed_number G15 control - -
+# G15 is a waiting gate (not in the gate table; mode gate-run runs it): expect wait. When
+# G15 joins the gate table, each of these lines takes expect control.
+mind_reference/gate/fixtures/results/PAIRS.txt G15 wait - -
+mind_reference/gate/fixtures/results/good G15 wait - -
+mind_reference/gate/fixtures/results/wrong_number G15 wait - -
+mind_reference/gate/fixtures/results/marker_no_key G15 wait - -
+mind_reference/gate/fixtures/results/banned_word G15 wait - -
+mind_reference/gate/fixtures/results/independent_spec G15 wait - -
+mind_reference/gate/fixtures/results/no_bound_sentence G15 wait - -
+mind_reference/gate/fixtures/results/map_no_bound G15 wait - -
+mind_reference/gate/fixtures/results/changed_number G15 wait - -

@@ -7,7 +7,8 @@
 //   target/debug/pr25gate <mindc> exec-table [<dir>]   print the exec table
 //   target/debug/pr25gate <mindc> unit-res    fixed-vector tests of res.mind
 //   target/debug/pr25gate <mindc> results-write   the gates but G15, then results/results.txt
-//   target/debug/pr25gate <mindc> gate-run    the gates, then results/GATE_RUN.txt
+//   target/debug/pr25gate <mindc> gate-run    the gates and the waiting gates (G15), then
+//                                             results/GATE_RUN.txt
 // <mindc> is an absolute path. <dir> is a tree laid out like the repository root,
 // relative to the repository root or absolute.
 // Exit status: 0 all pass, 1 a check failed, 2 a bad argument or a bad start folder.
@@ -297,7 +298,7 @@ fn main_unit(mindc: i64) -> i64 {
 // added by its id here, its title in main_gate_title and its call in main_gate_run.
 fn main_gate_ids() -> i64 {
     let t: i64 = io_zalloc(8 * 32);
-    io_st(t, 0, 12);
+    io_st(t, 0, 11);
     io_st(t, 1, 1);
     io_st(t, 2, 2);
     io_st(t, 3, 3);
@@ -309,8 +310,38 @@ fn main_gate_ids() -> i64 {
     io_st(t, 9, 12);
     io_st(t, 10, 13);
     io_st(t, 11, 14);
-    io_st(t, 12, 15);
     return t;
+}
+
+// The waiting gates: registered (title, call), not in the gate table, so the full run, a
+// tree run and the selftest do not run them; mode gate-run runs them after the table and
+// records them. G15 waits for the texts that it requires (README.md and the Note v0.5 with
+// the compiler and oracle sentences, the MAP sentence). When they are in the tree, its id
+// moves to main_gate_ids and its lines of FIXTURES.txt take expect `control` again.
+fn main_wait_ids() -> i64 {
+    let t: i64 = io_zalloc(8 * 4);
+    io_st(t, 0, 1);
+    io_st(t, 1, 15);
+    return t;
+}
+
+// The gates of one run: the gate table; for mode 2 (gate-run) the waiting gates after it.
+fn main_run_ids(mode: i64) -> i64 {
+    let ids: i64 = main_gate_ids();
+    let w: i64 = main_wait_ids();
+    if mode != 2 {
+        print("WAIT: ");
+        io_out(io_adddec(io_new(8), io_ld(w, 0)));
+        print(" registered gate(s) not in the gate table (G15); mode gate-run runs them\n");
+        return ids;
+    }
+    let mut k: i64 = 1;
+    while k <= io_ld(w, 0) {
+        io_st(ids, io_ld(ids, 0) + k, io_ld(w, k));
+        k = k + 1;
+    }
+    io_st(ids, 0, io_ld(ids, 0) + io_ld(w, 0));
+    return ids;
 }
 
 fn main_gate_title(id: i64) -> i64 {
@@ -533,7 +564,8 @@ fn main_receipt(ctx: i64) -> i64 {
 // G0, then every gate of the table on the repository (tree 0) or on a tree. Prints
 // "TOTALS: pass=N fail=M"; 0 only when every gate that ran passed. mode 1 (results-write):
 // G15 does not run; when every other gate passed, results/results.txt and the artifact pin
-// are written. mode 2 (gate-run): results/GATE_RUN.txt is written after the run.
+// are written. mode 2 (gate-run): the waiting gates run after the table, then
+// results/GATE_RUN.txt is written.
 fn main_gates(mindc: i64, tree: i64, mode: i64) -> i64 {
     let ctx: i64 = run_ctx_open(mindc, tree);
     if ctx == 0 {
@@ -543,7 +575,7 @@ fn main_gates(mindc: i64, tree: i64, mode: i64) -> i64 {
     if g00_g00_run(ctx) == 1 && run_ctx_projects_ok(ctx) == 1 {
         ready = 1;
     }
-    let ids: i64 = main_gate_ids();
+    let ids: i64 = main_run_ids(mode);
     let rs: i64 = io_zalloc(8 * 33);
     let mut pass: i64 = 0;
     let mut k: i64 = 1;
