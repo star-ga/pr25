@@ -41,7 +41,7 @@ pub fn implementation_normal(s: i64, mutant: i64) -> i64 {
 }
 
 pub fn specification_normal(s: i64) -> i64 {
-    // Independent arithmetic statement; no call to implementation_normal.
+    // Separately written arithmetic statement; no call to implementation_normal.
     return s % 512 == 511;
 }
 
