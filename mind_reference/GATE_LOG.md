@@ -458,3 +458,10 @@ claims fixtures/claims/bad words.txt   rc 1   hit.txt:3: zorblax
 ```
 
 On the repository root the committed SHA256SUMS.txt is not in byte order yet, so `sums` exits 1 at line 3 (`./mind_reference/docs/CHANGES_TO_SOURCE.md` against `./PR25_Public_Brief_v0.4.pdf`). On a copy of the committed tree, `sums-write` writes 842 lines, `sums` then exits 0, and `sha256sum -c SHA256SUMS.txt` exits 0. `links` on the root: 16 Markdown files read, 0 relative links, no dead link. The gate evidence of the three new source files (`EVIDENCE_FILES.txt`, `evidence-write`, `results-write`) is a join step: with it, the full gate gives `TOTALS: pass=15 fail=1` (G15 only) and `selftest` exits 0 with `SELFTEST: lines=149 held=149 failed=0`.
+
+## 2026-11-28 wave 4 join (modes sums-write, sums, links, claims; documents, Note v0.5, workflow, model comment)
+Joined tree, full gate on a clean copy of the committed tree: `TOTALS: pass=16 fail=0` (G1 to G16; G15 passes on the repository root now that the README files and the Note v0.5 are written).
+`selftest`: `SELFTEST: lines=148 held=148 failed=0`.
+`tree fixtures/runner/wrong_output`: rc 1, `FAIL  model selfcheck: exit 0, output (<) differs from mind_reference/EXPECTED_OUTPUT.txt (>)`.
+Older gates: run_native_export_gate.sh `TOTALS: pass=7 fail=0`, run_pack_gate.sh `TOTALS: pass=23 fail=0`, run_artifact_gate.sh `TOTALS: pass=21 fail=0`.
+All 8 projects of PROJECTS.txt: `mindc check` rc 0 and `mindc build --backend native` rc 0.
