@@ -14,10 +14,6 @@
 # data: a file that a gate of the table reads (or the description of an area) and that is
 # not a red control; the path is there, no gate runs, the line counts for no gate.
 # wait: G<n> NOT in the gate table, mode and pin -: the path is there, no gate runs.
-# G15 is expected to fail on the root: the documents are rewritten in wave 4 (the document rewrite deletes
-# the next line then, and the root run must pass every gate). G15 runs its own controls in the
-# same run, and the control lines of G15 below read them.
-. G15 fail - -
 . all pass - -
 mind_reference/gate/fixtures/runner/good G1 pass - -
 mind_reference/gate/fixtures/runner/good G2 pass - -

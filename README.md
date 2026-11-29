@@ -142,6 +142,8 @@ work.
 
 The oracle is stated apart from the model's helper. It shares the state encoding and the author.
 
+A GitHub workflow (`.github/workflows/verify.yml`) downloads the pinned mindc release, checks its SHA-256 against `mind_reference/expected/compiler.txt`, builds the gate runner, runs every gate, the gate selftest and the negative control; it needs only curl, sha256sum, tar, mindc and the gate runner.
+
 ---
 
 ## Results
