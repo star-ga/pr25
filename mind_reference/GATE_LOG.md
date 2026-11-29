@@ -439,3 +439,22 @@ gate/fixtures/model/e2e_swap: FAIL  end to end: lines model 271453, spec 271453,
 ```
 
 Older gates: run_native_export_gate.sh TOTALS: pass=7 fail=0; run_pack_gate.sh TOTALS: pass=23 fail=0; run_artifact_gate.sh TOTALS: pass=21 fail=0. Fixture tree runner/wrong_output: exit status 1.
+
+## 2026-11-28 modes sums-write, sums, links, claims (not gates: the gate table keeps 16 gates)
+
+Head before this entry: b236bd5 (base 8a32840d6828f31f833ba230f010a0b8ef04b3c0). Compiler mind 0.10.4, native backend. The four modes are in `mind_reference/gate/src/sums.mind`, `links.mind` and `claims.mind`; their red and good fixtures are in `mind_reference/gate/fixtures/sums`, `links` and `claims`. Results on the fixtures (each case from `mind_reference/gate`):
+
+```
+sums fixtures/sums/good        rc 0   PASS  sums: 4 lines, hashes and byte order equal
+sums fixtures/sums/bad_hash    rc 1   FAIL  sums: SHA256SUMS.txt line 3 differs from the text of sums-write
+sums fixtures/sums/bad_order   rc 1   FAIL  sums: SHA256SUMS.txt line 2 differs from the text of sums-write
+sums fixtures/sums/bad_missing rc 1     cannot read gone.txt
+sums fixtures/sums/bad_dotdot  rc 1     refused: SHA256SUMS.txt line 1: the path is not a name below the folder
+links fixtures/links/good      rc 0   PASS  links: every relative link names a listed file
+links fixtures/links/bad       rc 1   README.md:3: dead link docs/missing.md
+links fixtures/links/bad_up    rc 1   README.md:2: dead link ../outside.md
+claims fixtures/claims/good words.txt  rc 0   PASS  claims: no hit
+claims fixtures/claims/bad words.txt   rc 1   hit.txt:3: zorblax
+```
+
+On the repository root the committed SHA256SUMS.txt is not in byte order yet, so `sums` exits 1 at line 3 (`./mind_reference/docs/CHANGES_TO_SOURCE.md` against `./PR25_Public_Brief_v0.4.pdf`). On a copy of the committed tree, `sums-write` writes 842 lines, `sums` then exits 0, and `sha256sum -c SHA256SUMS.txt` exits 0. `links` on the root: 16 Markdown files read, 0 relative links, no dead link. The gate evidence of the three new source files (`EVIDENCE_FILES.txt`, `evidence-write`, `results-write`) is a join step: with it, the full gate gives `TOTALS: pass=15 fail=1` (G15 only) and `selftest` exits 0 with `SELFTEST: lines=149 held=149 failed=0`.
