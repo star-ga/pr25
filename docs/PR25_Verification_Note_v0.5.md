@@ -87,7 +87,7 @@ Further counts of this build:
 - G10: the model prints <!--r:g10.words-->271,453 words; the spec admits <!--r:g10.spec_admitted-->2,541 of them and the model admits <!--r:g10.e2e_admitted-->2,541, with <!--r:g10.e2e_mismatch-->0 mismatches. The second fold column is `-` on all <!--r:g10.r2_absent-->271,453 lines: the model has one fold. The positional comparison has <!--r:g10.positional_mismatch-->0 mismatches.
 - G11: <!--r:g11.part1.records-->7,000 descriptor records, <!--r:g11.boundary.corpus.cases-->60 corpus cases for the classifier, <!--r:g11.boundary_oracle.cases.cases-->51 hand cases for the oracle, and <!--r:g11.range.calls_refused-->104 refused range calls of the model.
 - G12: <!--r:g12.shared-->0 shared function bodies over <!--r:g12.file_pairs-->509 file pairs.
-- G14: evidence files for <!--r:g14.files-->70 source files.
+- G14: evidence files for <!--r:g14.files-->73 source files.
 - G16: the page data holds <!--r:g16.states.checked-->3,078 states, <!--r:g16.records.compared-->485 compared records and <!--r:g16.pack.files-->5 binary tables.
 
 The Note v0.4 reported 19 rejected malformed examples. G11 checks other inputs (descriptor records and list cases of the boundary programs). This Note makes no case-for-case claim between the two sets. The counts of different tests are not summed into a score.

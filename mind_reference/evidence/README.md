@@ -78,3 +78,5 @@ lines in `EVIDENCE_FILES.txt`. Then the changed files get their `SHA256SUMS.txt`
   folder.
 - G14 compares with one compiler on one machine: the compiler whose SHA-256 is on line 2
   of `../expected/compiler.txt` (gate G0).
+
+The trace hash covers the IR body only. The MAP records of an unsigned artifact are pinned by the SHA-256 of the file. The artifact is not signed.

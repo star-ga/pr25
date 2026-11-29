@@ -129,3 +129,5 @@ The `manifest` document names the source of each file (its `source` fields).
 These are results of a logical reference model only: not simulation, not hardware
 validation, not certification, and not a physical robot safety proof. The 25 families are
 candidate requirement families; 25 is not claimed to be complete or minimal.
+
+The trace hash covers the IR body only. The MAP records of an unsigned artifact are pinned by the SHA-256 of the file. The artifact is not signed.
