@@ -31,9 +31,10 @@ needs its own valid contract, operating envelope and response bound.
 
 | File | Pages | What it is |
 |---|---|---|
-| `PR25_Public_Technical_Paper_v0.4.pdf` | 18 | All 25 requirement families, admission rules, evidence requirements, physical-assurance boundaries, worked example, validation plan, open proof obligations, 16 references |
+| `PR25_Public_Technical_Paper_v0.4.pdf` | 18 | All 25 candidate requirement families, admission rules, evidence requirements, physical-assurance boundaries, worked example, validation plan, open proof obligations, 16 references |
 | `PR25_Verification_Note_v0.4.pdf` | 3 | What was executed, the verification weakness found and repaired, exact counts, source hashes, reproduction commands, limits |
 | `PR25_Public_Brief_v0.4.pdf` | 4 | Short introduction and the complete 25-family index |
+| `docs/PR25_Verification_Note_v0.5.md`, `docs/PR25_Verification_Note_v0.5.pdf` | 8 | The v0.5.0 verification note: what each gate executes, the counts, the evidence files, the limits |
 | `reference_model/` | — | Executable finite reference model (Python), the v0.4 record: runnable, standard library only, byte-frozen |
 | `mind_reference/` | — | The finite model in MIND, with the checks, the second code shape (`spec/`), the second view (`judge/`) and the gate runner `gate/` that runs them; see `mind_reference/README.md` |
 | `results/` | — | `results.txt`, the counts of one full gate run, written by the gate runner; `GATE_RUN.txt`, the receipts of that run |
@@ -50,8 +51,8 @@ transition relation has <!--r:g05.table00.records-->221,184 records (8,192 state
 encodings x 27 events).
 
 What each check holds is stated in the gate table below. The faulty variants:
-the 42 variants of v0.4 are all detected (<!--r:g08.detected_total-->42), 15
-graph variants and 27 fold variants. Eight more variants, added in v0.5, are
+the 42 variants of v0.4 are all detected (<!--r:g08.detected_total-->42):
+<!--r:g08.fold_variants_detected-->27 are fold variants and the others are graph variants. Eight more variants, added in v0.5, are
 reported apart and never summed with the 42.
 
 The audit of v0.4 found and repaired a real verification weakness: the original
@@ -117,11 +118,11 @@ when all gates pass. G0 is a precondition and is not counted.
 | G0 | the compiler file is the pinned release | that the compiler is correct |
 | G1 | each project passes `mindc check` and builds on the native backend | anything about behaviour |
 | G2 | the model's `selfcheck` output equals `mind_reference/EXPECTED_OUTPUT.txt` line by line | more than the five recorded counts |
-| G3 | 10 runs give one output hash | determinism on another machine |
+| G3 | <!--r:g03.runs-->10 runs give one output hash | determinism on another machine |
 | G4 | two clean builds give the same bytes | equal bytes across compiler versions |
 | G5 | the model and `spec/` give the same <!--r:g05.table00.records-->221,184 records for table 0, and the SHA-256 equals the digest pinned from the v0.4 Python baseline | more than a comparison with a second code shape: `spec/` is a transition table derived from the model and shares its state encoding |
 | G6 | the same equality for the variants 1 to <!--r:g06.variant_files-->23 (<!--r:g06.tables-->23 tables), model against `spec/` only | the same bounds as G5 |
-| G7 | `judge/` part A holds the 10 v0.4 properties by name on the full table: <!--r:g07.states-->3,078 states, <!--r:g07.transitions-->83,106 transitions; no hit on all 221,184 records for the safety properties; from each state a NORMAL and a PROTECTIVE output stay reachable | that part A is third-party work: it shares the state encoding with the model |
+| G7 | `judge/` part A holds the 10 v0.4 properties by name on the full table: <!--r:g07.states-->3,078 states, <!--r:g07.transitions-->83,106 transitions; no hit on all <!--r:g05.table00.records-->221,184 records for the safety properties; from each state a NORMAL and a PROTECTIVE output stay reachable | that part A is third-party work: it shares the state encoding with the model |
 | G8 | the 42 variants of v0.4 are executed and detected; the 15 graph variants with trace and property name; the 8 added variants 16 to 23 apart: <!--r:g08.g8b_observer-->7 are found by the history observer (part B), <!--r:g08.g8b_part_a-->0 by the 10 v0.4 properties | that the observer is complete: variant 22 is an over-restriction fault found only as a table difference; part B reads the event, the output and the nine condition bits, not the permit or the binding |
 | G9 | the coupled mode (old oracle with the model's own helper) passes the omitted-required-set variant with <!--r:g09.coupled_states-->3,088 states and <!--r:g09.coupled_transitions-->83,376 transitions, and the judge rejects it | more than this one weakness |
 | G10 | the fold has <!--r:g10.fold_states-->6 states and <!--r:g10.fold_transitions-->72 transitions; <!--r:g10.words-->271,453 words and <!--r:g10.positional-->302 positional cases equal `spec/`; the 27 fold variants are detected by printed text; end-to-end admission over the words | that the words cover every case: the lengths are bounded |
@@ -201,7 +202,7 @@ byte-unchanged from the audited source.
 ```sh
 cd reference_model
 python3 pr25_model_check.py                        # original checker, unchanged
-python3 pr25_verify.py --output /tmp/verified.json # strengthened verifier
+python3 pr25_verify.py --output verified.json # strengthened verifier
 ```
 
 Python 3.10 or later. Standard library only, no dependencies. Do not pass `-O`:

@@ -1,8 +1,8 @@
 # Every change made to the received `.mind` source
 
-`src/pr25_reference_AS_RECEIVED.mind` is the handoff original, byte-for-byte
+`src/pr25_reference_AS_RECEIVED.mind` is the original as received, byte-for-byte
 (sha256 `542532c9a03d5dc3006f33bea2fb1006bc4637eae270683d77b548186f93b265`,
-verified against the handoff `SHA256SUMS.txt`). It does **not** compile.
+verified against the `SHA256SUMS.txt` of the original as received). It does **not** compile.
 
 `src/pr25_reference.mind` is the compiling version
 (sha256 `18bf2915a81e73b3166593254fefcb3d34e03bdc574ea7e1cd5fbfd04e8fba47`).

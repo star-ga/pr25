@@ -69,6 +69,7 @@ a bad start folder or a folder that cannot be opened.
 | G7 | the judge on model table 0: BFS census, closed form, grant safety and progress; `pr25judge test` runs the red and green fixtures of `fixtures/judge/` and must print `test: pass=42 fail=0` (`src/g07.mind`) |
 | G8 | judge mode variants on model tables 0 to 23: the 15 graph variants found by part A with a trace, each equal to ../expected/v04_record.txt in property and trace length; G8b: variants 16 to 23 with both parts, apart from the 42; rule-row mutants; red controls fixtures/judge/v04_record_wrong.txt, fixtures/judge/observer_minus_h1.tbl (src/g08.mind) |
 | G9 | model coupled 9 prints PASS 3088 83376 and the judge rejects model table 9 with a property and a trace; red controls fixtures/judge/coupled_fail.txt, fixtures/judge/g09_nothing.patch (src/g09.mind) |
+| G10 | `src/g10.mind`: model `range` into judge `foldbfs` (6 states, 72 transitions); model `words` against spec `wordlist` over the 271,453 words; model `positional` against spec `poslist` (302 lines); the 27 fold variants: model `foldvar V` and `foldpos V` against `wordlist` and the P lines of `poslist`, printed text compared; model `e2e` gives NORMAL exactly when `wordlist` admits; red controls on `fixtures/judge/fold_hand3.txt`, `fold_hand3_out.txt`, `e2e_changed.patch` and `wordlist_flipped.patch` |
 | G11 | the malformed-input boundary: descriptor records of `pr25boundary` and `pr25boracle` (row d of `../expected/w0_digests.txt`), the list cases of both programs, the model range refusal (`src/g11.mind`) |
 | G12 | no shared function body, file or symlink across model, spec, judge, boundary and boundary_oracle; the io copies; first the lint core pairs of `fixtures/lint/PAIRS.txt` (`src/g12.mind`, `src/lint.mind`, `src/tok.mind`) |
 | G13 | the source chain AS_RECEIVED, v0.4 reference, port snapshot, v04port = model; first the red pairs of `fixtures/tokendiff/PAIRS.txt` (`src/g13.mind`, `src/tokendiff.mind`, `src/tok.mind`) |
@@ -76,7 +77,7 @@ a bad start folder or a folder that cannot be opened.
 | G15 | first the controls of `fixtures/results/PAIRS.txt`; then the results and the public text: the store of this run equals `results/results.txt`; each marker `<!--r:<key>-->` in `README.md`, `mind_reference/README.md` and `docs/PR25_Verification_Note_v0.5.md` stands right before a number (digits, with commas between digits) equal to the value of the key; no word of the banned list in a `.md` file; the compiler and oracle sentences in `README.md` and the Note; the MAP sentence in each `.md` file that names MAP; the results artifact (`src/g15.mind`, `src/res.mind`, `src/res_run.mind`) |
 | G14 | per-source-file evidence: for each file of `EVIDENCE_FILES.txt` a second emit gives the same bytes as the committed `.mic3` file, `mindc verify` gives the result of its class, and the trace hashes equal `../evidence/TRACE_HASHES.txt` (`src/g14.mind`) |
 
-The gate table (`main_gate_ids` in `src/main.mind`) runs G1 G2 G3 G4 G5 G6 G7 G8 G9 G11 G12
+The gate table (`main_gate_ids` in `src/main.mind`) runs G1 G2 G3 G4 G5 G6 G7 G8 G9 G10 G11 G12
 G13 G14 G16 G15 in this order. G15 runs last: it compares the keys that the gates before it
 stored in this run.
 
@@ -157,7 +158,7 @@ between two bytes of a word. `expect` is `pass`, `fail`, `wait`, `control` or `d
 | gate | mode | The line holds when |
 |---|---|---|
 | `all`, path `.` | `-` | the full gate table on the repository root (`pr25gate <mindc>`) prints `PASS G<n>` for each gate of the gate table, except `FAIL G<n>` for a gate that a line `. G<n> fail - -` expects to fail; the exit is 1 when such a line exists, else 0. It runs once (log `target/sel_root.txt`); the `control` lines read its output. Valid lines with path `.`: `. all pass - -` and `. G<n> fail - -` |
-| `G<n>`, path `.`, expect `fail` | `-` | G<n> is in the gate table: the full run on the root exits 1 and prints `FAIL G<n>`. G15 has this line until the documents are rewritten (wave 4); the `control` lines of G15 read the controls that it prints in that same run |
+| `G<n>`, path `.`, expect `fail` | `-` | G<n> is in the gate table: the full run on the root exits 1 and prints `FAIL G<n>`. |
 | `all` | `-` | `tree <path>` exits 0 and prints `PASS G<n>` for each gate of the gate table |
 | `G0` | `-` | `tree <path>` with a wrong mindc file (`/proc/self/exe`) exits 1, G0 prints `  FAIL  sha256 `, and each gate prints `FAIL G<n>` |
 | `exec` | `-` | `exec-table <path>` exits 1 and prints `  refused: PROJECTS.txt line ` |
@@ -224,7 +225,7 @@ hex digest or a word). G15 builds it twice, compares the two files byte by byte,
 `results/RESULTS_ARTIFACT_SHA256SUMS.txt`. The artifact is not committed. The trace hash
 covers the IR body only. The MAP records of an unsigned artifact are pinned by the
 SHA-256 of the file. The artifact is not signed. One call of mindc 0.10.4 accepted
-20,000 attributes (measured); the results file has 157 lines.
+20,000 attributes (measured).
 
 `results/GATE_RUN.txt` is the record of one full run (mode `gate-run`): `utc` (the time of
 the run), `mindc_sha256`, `sha256sums_sha256` (the SHA-256 of `SHA256SUMS.txt` when the run

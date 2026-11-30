@@ -44,7 +44,7 @@ Each gate prints its own PASS and FAIL lines. A gate that checks something carri
 | G2 | the model ELF in mode `selfcheck` prints exactly mind_reference/EXPECTED_OUTPUT.txt |
 | G3 | repeated runs of that mode give one output hash and one exit status |
 | G4 | for each project: two clean builds give the same ELF bytes |
-| G5 | model table 0 and spec table 0: the same 221,184 records; the rule rows of the spec equal the rows of mind_reference/INTERFACE.md |
+| G5 | model table 0 and spec table 0: the same <!--r:g05.table00.records-->221,184 records; the rule rows of the spec equal the rows of mind_reference/INTERFACE.md |
 | G6 | model and spec tables of the variants 1 to 23 are the same; the count of compared tables equals the count of variant files |
 | G7 | the judge on model table 0: breadth-first census, closed form, grant safety, progress; Part B product search; red and green fixtures |
 | G8 | the judge on the 15 graph variants (Part A, with a property name and a trace); the 27 fold variants; G8b, the variants 16 to 23 |
@@ -55,7 +55,7 @@ Each gate prints its own PASS and FAIL lines. A gate that checks something carri
 | G13 | the source chain from the file as received to the v0.4 reference, the port snapshot and v04port |
 | G14 | per-source-file evidence: a second emit equals the committed `.mic3` file; `mindc verify` gives the result of its class |
 | G15 | the results and the public text: markers, banned words, required sentences, the results artifact |
-| G16 | the page data: five binary tables, the records of the article, the 3,078 states |
+| G16 | the page data: five binary tables, the records of the article, the <!--r:g16.states.checked-->3,078 states |
 
 The file results/results.txt holds the keys of one run in which G1 to G14 and G16 passed. The file results/GATE_RUN.txt records one full run.
 
@@ -81,7 +81,7 @@ Each row pairs a number of the Note v0.4 (Python) with the number of this build 
 
 Further counts of this build:
 
-- G7 census of the 3,078 states by permit value: NONE <!--r:g07.census.none-->1,024, READY <!--r:g07.census.ready-->1,026, ACTIVE <!--r:g07.census.active-->2, CONSUMED <!--r:g07.census.consumed-->1,026. The product search of the model with the observer of Part B reaches <!--r:g07.product_states-->3,080 states and <!--r:g07.product_transitions-->83,160 transitions with <!--r:g07.observer_hits-->0 observer hits on the model. The judge holds <!--r:g07.fixtures-->42 red and green fixtures and <!--r:g07.observer_fixtures-->7 planted observer tables.
+- G7 census of the <!--r:g07.states-->3,078 states by permit value: NONE <!--r:g07.census.none-->1,024, READY <!--r:g07.census.ready-->1,026, ACTIVE <!--r:g07.census.active-->2, CONSUMED <!--r:g07.census.consumed-->1,026. The product search of the model with the observer of Part B reaches <!--r:g07.product_states-->3,080 states and <!--r:g07.product_transitions-->83,160 transitions with <!--r:g07.observer_hits-->0 observer hits on the model. The judge holds <!--r:g07.fixtures-->42 red and green fixtures and <!--r:g07.observer_fixtures-->7 planted observer tables.
 - G3: <!--r:g03.runs-->10 runs gave <!--r:g03.distinct-->1 distinct result.
 - G6: <!--r:g06.tables-->23 model tables equal the spec tables, and <!--r:g06.variant_files-->23 variant files exist.
 - G10: the model prints <!--r:g10.words-->271,453 words; the spec admits <!--r:g10.spec_admitted-->2,541 of them and the model admits <!--r:g10.e2e_admitted-->2,541, with <!--r:g10.e2e_mismatch-->0 mismatches. The second fold column is `-` on all <!--r:g10.r2_absent-->271,453 lines: the model has one fold. The positional comparison has <!--r:g10.positional_mismatch-->0 mismatches.
@@ -122,7 +122,7 @@ For each graph variant, the judge finds a Part A property with a trace on the va
 
 G8 and G10 compare the printed text of each of the 27 fold variants with the spec. A variant is detected when its printed words differ from the spec words, or its printed positional cases differ from the spec positional cases. The model has one fold, so the second fold column of G10 is `-` on every line. Result: <!--r:g08.fold_variants_detected-->27 of 27 fold variants are detected. <!--r:g08.fold_by_word-->7 differ on a word (the slot variants 1 to 5, the stale-as-pass variant and the vacuous empty set). <!--r:g08.fold_by_positional-->20 differ on no word and are found only on a positional case (the slot variants 6 to 25).
 
-The total of detected selected variants is <!--r:g08.detected_total-->42: 27 fold variants and 15 graph variants.
+The total of detected selected variants is <!--r:g08.detected_total-->42: <!--r:g08.fold_variants_detected-->27 fold variants and the other detected variants are graph variants.
 
 ### 4.3 Variants 16 to 23 (added in v0.5)
 
@@ -162,7 +162,7 @@ The gate G12 checks that no function body, file or symlink is shared across the 
 
 ## 6. Evidence files and the records artifact
 
-Evidence files. For each of the 70 source files of the list mind_reference/gate/EVIDENCE_FILES.txt, `mindc <file> --emit-evidence <file>.mic3` writes a per-source-file, hash-anchored record of the compiled IR body. It is not signed. Its provenance fields (schema, substrate, toolchain) are not authenticated. It does not bind the native ELF or the composed program. No evidence attribute is used, because the verifier does not protect an attribute value. G14 emits each file again, compares the bytes with the committed file, and runs `mindc verify` with the result that the class of the file gives.
+Evidence files. For each of the <!--r:g14.files-->73 source files of the list mind_reference/gate/EVIDENCE_FILES.txt, `mindc <file> --emit-evidence <file>.mic3` writes a per-source-file, hash-anchored record of the compiled IR body. It is not signed. Its provenance fields (schema, substrate, toolchain) are not authenticated. It does not bind the native ELF or the composed program. No evidence attribute is used, because the verifier does not protect an attribute value. G14 emits each file again, compares the bytes with the committed file, and runs `mindc verify` with the result that the class of the file gives.
 
 Records artifact. The page data and the results are also written as MAP records of a mic@3 artifact. The trace hash covers the IR body only. The MAP records of an unsigned artifact are pinned by the SHA-256 of the file. The artifact is not signed. The file results/results.txt holds the same values as plain `key value` lines in byte order.
 
@@ -210,7 +210,7 @@ Symmetry of the selection. The table shows how the 42 divide into groups of one 
 | Group | Variants | Result of the data |
 |---|---------|----------------|
 | rule variants 1 to 5 of the fold | omit_pr_01 to omit_pr_05 | each differs from the spec on many words |
-| rule variants 6 to 25 of the fold | omit_pr_06 to omit_pr_25 | no word differs; 7 positional cases differ for each |
+| rule variants 6 to 25 of the fold | omit_pr_06 to omit_pr_25 | no word differs; positional cases differ for each |
 | shared-helper variants | omit one of 9 conditions | each differs from table 0 on the same count of records (<!--r:g08.diff.v07-->92) |
 | supervisor variants | 6 original | 2 of the 6 are coupled: the checker shares the helper that the variant changes |
 | stale-as-pass, vacuous empty set | 2 | differ on many words |
