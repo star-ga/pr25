@@ -1,6 +1,6 @@
-utc 2026-11-28T16:11:33Z
+utc 2026-11-30T06:29:48Z
 mindc_sha256 eb0b96d6f0f52c65199df22824e31a93b27119bff60dc239f530a36c28bc0502
-sha256sums_sha256 9b7a9cb05865dd29de50fe5aa636d4f64b547d05bd743e761241160d4ce02034
+sha256sums_sha256 cb5533ae5254214e058336603a94efd8f56105db736a9e3e9e83f5772444f63c
 PASS G1
 PASS G2
 PASS G3
@@ -10,12 +10,14 @@ PASS G6
 PASS G7
 PASS G8
 PASS G9
+PASS G10
 PASS G11
 PASS G12
 PASS G13
 PASS G14
-FAIL G15
-TOTALS: pass=13 fail=1
+PASS G16
+PASS G15
+TOTALS: pass=16 fail=0
 receipt mind_reference/src/pr25_reference.mind G13 E,2551,2613|U,1,17,17|U,2,17,17|U,3,15,15|U,4,1,1|
 receipt mind_reference/src/pr25_parity_digest.mind G5 075d0205e91f03ea7ffa439c2f5d96f37f4469bd3bc058aa6b5e43a52502e417
 receipt mind_reference/src/pr25_reference_AS_RECEIVED.mind G13 formatting-only
