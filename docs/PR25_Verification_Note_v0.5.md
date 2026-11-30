@@ -20,7 +20,7 @@ The project sources are MIND. They are compiled by the public mindc 0.10.4 relea
 - The ELF SHA-256 of each project, from two clean builds that gave the same bytes (G4, results key `g04.<project>.elf_sha256`):
 
 | Project | ELF SHA-256 |
-|---|---------------------|
+|-----------------|------------------------------------------------------------------|
 | model | `6a70d9cbedbb455b635b8ba7e36cd68121b3d6927c070c496dfcb8c68a38ee1b` |
 | model/pack | `3fef2d54392dfc5876c270a3f179ef1b3573f1b8850321616823dbb3c4b689f4` |
 | gate | `7a0e5395ddbb949eac4cfd5a4ff1ae378de21667fced1653875e8eccb76dc133` |
@@ -101,7 +101,7 @@ The 42 selected variants of the Note v0.4 are 27 fold variants (25 omitted slots
 For each graph variant, the judge finds a Part A property with a trace on the variant's own graph, and each result equals the v0.4 record in status, property and trace length: <!--r:g08.graph_found-->15 of 15 found, <!--r:g08.graph_record_equal-->15 of 15 equal. The column D is the count of records of the variant table that differ from table 0 over all 8,192 encodings and 27 events (key `g08.diff.vNN`). No variant has a count of 0.
 
 | Variant | Name | First Part A property | D |
-|---|---------|---------------|----|
+|---------|-----------------------------------|------------------------------------------|----------|
 | 1 | omit_commit_recheck | normal_output_without_current_conditions | <!--r:g08.diff.v01-->2,046 |
 | 2 | omit_context_check | normal_output_without_current_conditions | <!--r:g08.diff.v02-->6 |
 | 3 | omit_continuation_recheck | active_authority_retained_after_invalidation | <!--r:g08.diff.v03-->42,926 |
