@@ -1,0 +1,315 @@
+// pr25judge: the Part A judge of a PR-25 model table. Native backend, i64 only.
+//   pr25judge read <table>                    read a table (fails closed on a bad one)
+//   pr25judge rules <rules>                   read a Part A rules file
+//   pr25judge observer <rows>                 syntax check of observer rows
+//   pr25judge nine                            the one-line test of the nine conditions
+//   pr25judge check <table> <rules>           the Part A judgement; one result line
+//   pr25judge test <table> <rules> <fixtures> the red and green fixtures on a base table
+//   pr25judge product <table> <observer>      Part B: the observer rows over the product search
+//   pr25judge ptest <table> <observer> <fixtures>  the Part B fixtures on a base table
+//   pr25judge graph <table> <base> <rules> <observer>  both parts on a variant table
+//   pr25judge variants <dir> <fixtures> <record>    tables 0 to 23 of <dir>, the variant set
+//   pr25judge gpatch <base> <fixtures> <patch>      graph on a patched base table
+//   pr25judge foldbfs <F lines>                     the fold search: one line B <states> <transitions>
+// The modes variants and gpatch read rules/part_a.tbl and rules/observer.tbl of the folder
+// they run in.
+// Exit status: 0 pass, 1 a refused input or a failed judgement or test, 2 a bad argument.
+import io;
+import rules;
+import rowread;
+import table;
+import closed;
+import judge;
+import observer;
+import test;
+import product;
+import ptest;
+import bfs;
+import variants;
+import vset;
+import patch;
+import foldbfs;
+
+fn main_w(c0: i64, c1: i64, c2: i64, c3: i64, c4: i64, c5: i64, c6: i64, c7: i64) -> i64 {
+    return io_add8(io_new(16), c0, c1, c2, c3, c4, c5, c6, c7);
+}
+
+fn main_usage() -> i64 {
+    print("usage: pr25judge read <table> | rules <rules> | observer <rows> | nine | check <table> <rules> | test <table> <rules> <fixtures> | product <table> <observer> | ptest <table> <observer> <fixtures> | graph <table> <base> <rules> <observer> | variants <dir> <fixtures> <record> | gpatch <base> <fixtures> <patch> | foldbfs <F lines>\n");
+    return 2;
+}
+
+fn main_dec(v: i64) -> i64 {
+    return io_out(io_adddec(io_new(24), v));
+}
+
+fn main_read(p: i64) -> i64 {
+    let st: i64 = io_zalloc(16);
+    if tb_read(0 - 100, p, st) == 0 {
+        tb_say(st);
+        return 1;
+    }
+    print("T 221184 records\n");
+    return 0;
+}
+
+fn main_rules(p: i64) -> i64 {
+    let st: i64 = io_zalloc(16);
+    let rt: i64 = rr_read(0 - 100, p, st);
+    if rt == 0 {
+        rr_say(st);
+        return 1;
+    }
+    print("R ");
+    main_dec(rl_rows(rt));
+    print(" rows\n");
+    return 0;
+}
+
+fn main_observer(p: i64) -> i64 {
+    let st: i64 = io_zalloc(16);
+    let ot: i64 = ob_read(0 - 100, p, st);
+    if ot == 0 {
+        ob_say(st);
+        return 1;
+    }
+    print("O ");
+    main_dec(ob_rows(ot));
+    print(" rows ");
+    main_dec(ob_sets(ot));
+    print(" sets\n");
+    return 0;
+}
+
+fn main_check(tp: i64, rp: i64) -> i64 {
+    let st: i64 = io_zalloc(16);
+    let t: i64 = tb_read(0 - 100, tp, st);
+    if t == 0 {
+        tb_say(st);
+        return 1;
+    }
+    let rt: i64 = rr_read(0 - 100, rp, st);
+    if rt == 0 {
+        rr_say(st);
+        return 1;
+    }
+    let j: i64 = jd_judge(t, rt, cf_table());
+    jd_print(j, rt);
+    if jd_pass(j) == 1 {
+        return 0;
+    }
+    return 1;
+}
+
+fn main_test(tp: i64, rp: i64, fp: i64) -> i64 {
+    let st: i64 = io_zalloc(16);
+    let base: i64 = io_read(0 - 100, tp);
+    let rb: i64 = io_read(0 - 100, rp);
+    let fx: i64 = io_open_dir(0 - 100, fp);
+    if base == 0 || rb == 0 || fx < 0 {
+        print("test: cannot read the table, the rules or the fixture folder\n");
+        return 1;
+    }
+    let t0: i64 = tb_parse(io_blob_addr(base), io_blob_len(base), st);
+    if t0 == 0 {
+        tb_say(st);
+        return 1;
+    }
+    let rt: i64 = rr_parse(io_blob_addr(rb), io_blob_len(rb), st);
+    if rt == 0 {
+        rr_say(st);
+        return 1;
+    }
+    return jt_suite(base, t0, rt, rb, fx);
+}
+
+// Part B on one table: the product line; exit 0 when no observer row hits.
+fn main_product(tp: i64, op: i64) -> i64 {
+    let st: i64 = io_zalloc(16);
+    let t: i64 = tb_read(0 - 100, tp, st);
+    if t == 0 {
+        tb_say(st);
+        return 1;
+    }
+    let ot: i64 = ob_read(0 - 100, op, st);
+    if ot == 0 {
+        ob_say(st);
+        return 1;
+    }
+    let b: i64 = pb_run(t, ot);
+    pb_print(b, t);
+    if pb_hits(b) == 0 {
+        return 0;
+    }
+    return 1;
+}
+
+fn main_ptest(tp: i64, op: i64, fp: i64) -> i64 {
+    let st: i64 = io_zalloc(16);
+    let base: i64 = io_read(0 - 100, tp);
+    let ob: i64 = io_read(0 - 100, op);
+    let fx: i64 = io_open_dir(0 - 100, fp);
+    if base == 0 || ob == 0 || fx < 0 {
+        print("ptest: cannot read the table, the observer rows or the fixture folder\n");
+        return 1;
+    }
+    let t0: i64 = tb_parse(io_blob_addr(base), io_blob_len(base), st);
+    if t0 == 0 {
+        tb_say(st);
+        return 1;
+    }
+    let ot: i64 = ob_parse(io_blob_addr(ob), io_blob_len(ob), st);
+    if ot == 0 {
+        ob_say(st);
+        return 1;
+    }
+    return jp_suite(base, t0, ob, ot, fx);
+}
+
+// Both parts on a variant table: the line of vr_print (variant number 0); exit 1 when a
+// part finds the variant (a Part A counterexample or an observer hit), 0 when neither does.
+fn main_graph(tp: i64, bp: i64, rp: i64, op: i64) -> i64 {
+    let st: i64 = io_zalloc(16);
+    let t: i64 = tb_read(0 - 100, tp, st);
+    if t == 0 {
+        tb_say(st);
+        return 1;
+    }
+    let base: i64 = tb_read(0 - 100, bp, st);
+    if base == 0 {
+        tb_say(st);
+        return 1;
+    }
+    let rt: i64 = rr_read(0 - 100, rp, st);
+    if rt == 0 {
+        rr_say(st);
+        return 1;
+    }
+    let ot: i64 = ob_read(0 - 100, op, st);
+    if ot == 0 {
+        ob_say(st);
+        return 1;
+    }
+    let v: i64 = vr_judge(t, base, bf_run(base, rt), rt, ot);
+    vr_print(0, v, rt);
+    if vr_a(v) == 1 || vr_b(v) == 1 {
+        return 1;
+    }
+    return 0;
+}
+
+// Both parts on the base table with a patch of the fixture folder applied (mode graph).
+// "rules/part_a.tbl"
+fn main_rules_a() -> i64 {
+    return io_add8(io_add8(io_new(32), 114, 117, 108, 101, 115, 47, 112, 97), 114, 116, 95, 97, 46, 116, 98, 108);
+}
+
+// "rules/observer.tbl"
+fn main_rules_b() -> i64 {
+    return io_add8(io_add8(io_add8(io_new(32), 114, 117, 108, 101, 115, 47, 111, 98), 115, 101, 114, 118, 101, 114, 46, 116), 98, 108, 0, 0, 0, 0, 0, 0);
+}
+
+fn main_gpatch(bp: i64, fp: i64, pn: i64) -> i64 {
+    let rp: i64 = main_rules_a();
+    let op: i64 = main_rules_b();
+    let st: i64 = io_zalloc(16);
+    let info: i64 = io_zalloc(16);
+    let bb: i64 = io_read(0 - 100, bp);
+    let fx: i64 = io_open_dir(0 - 100, fp);
+    if bb == 0 || fx < 0 {
+        print("gpatch: cannot read the base table or the fixture folder\n");
+        return 1;
+    }
+    let base: i64 = tb_parse(io_blob_addr(bb), io_blob_len(bb), st);
+    let pb: i64 = pt_apply(bb, fx, pn, info);
+    if base == 0 || pb == 0 {
+        print("gpatch: the base table or the patch is refused\n");
+        return 1;
+    }
+    let t: i64 = tb_parse(io_blob_addr(pb), io_blob_len(pb), st);
+    let rt: i64 = rr_read(0 - 100, rp, st);
+    let ot: i64 = ob_read(0 - 100, op, st);
+    if t == 0 || rt == 0 || ot == 0 {
+        print("gpatch: the patched table, the rules or the observer rows are refused\n");
+        return 1;
+    }
+    let v: i64 = vr_judge(t, base, bf_run(base, rt), rt, ot);
+    vr_print(0, v, rt);
+    if vr_a(v) == 1 || vr_b(v) == 1 {
+        return 1;
+    }
+    return 0;
+}
+
+fn main_variants(dp: i64, fp: i64, cp: i64) -> i64 {
+    let rp: i64 = main_rules_a();
+    let op: i64 = main_rules_b();
+    let st: i64 = io_zalloc(16);
+    let fd: i64 = io_open_dir(0 - 100, dp);
+    let fx: i64 = io_open_dir(0 - 100, fp);
+    let ob: i64 = io_read(0 - 100, op);
+    let rec: i64 = io_read(0 - 100, cp);
+    if fd < 0 || fx < 0 || ob == 0 || rec == 0 {
+        print("variants: cannot read the table folder, the fixture folder, the observer rows or the record\n");
+        return 1;
+    }
+    let rt: i64 = rr_read(0 - 100, rp, st);
+    if rt == 0 {
+        rr_say(st);
+        return 1;
+    }
+    let ot: i64 = ob_parse(io_blob_addr(ob), io_blob_len(ob), st);
+    if ot == 0 {
+        ob_say(st);
+        return 1;
+    }
+    return vs_run(fd, rt, ot, ob, fx, rec);
+}
+
+fn main() -> i64 {
+    let n: i64 = io_argc();
+    if n < 2 {
+        return main_usage();
+    }
+    let m: i64 = io_arg(1);
+    if n == 3 && io_eq(m, main_w(114, 101, 97, 100, 0, 0, 0, 0)) == 1 {
+        return main_read(io_arg(2));
+    }
+    if n == 3 && io_eq(m, main_w(114, 117, 108, 101, 115, 0, 0, 0)) == 1 {
+        return main_rules(io_arg(2));
+    }
+    if n == 3 && io_eq(m, main_w(111, 98, 115, 101, 114, 118, 101, 114)) == 1 {
+        return main_observer(io_arg(2));
+    }
+    if n == 2 && io_eq(m, main_w(110, 105, 110, 101, 0, 0, 0, 0)) == 1 {
+        if jt_nine() == 1 {
+            return 0;
+        }
+        return 1;
+    }
+    if n == 4 && io_eq(m, main_w(99, 104, 101, 99, 107, 0, 0, 0)) == 1 {
+        return main_check(io_arg(2), io_arg(3));
+    }
+    if n == 5 && io_eq(m, main_w(116, 101, 115, 116, 0, 0, 0, 0)) == 1 {
+        return main_test(io_arg(2), io_arg(3), io_arg(4));
+    }
+    if n == 4 && io_eq(m, main_w(112, 114, 111, 100, 117, 99, 116, 0)) == 1 {
+        return main_product(io_arg(2), io_arg(3));
+    }
+    if n == 5 && io_eq(m, main_w(112, 116, 101, 115, 116, 0, 0, 0)) == 1 {
+        return main_ptest(io_arg(2), io_arg(3), io_arg(4));
+    }
+    if n == 6 && io_eq(m, main_w(103, 114, 97, 112, 104, 0, 0, 0)) == 1 {
+        return main_graph(io_arg(2), io_arg(3), io_arg(4), io_arg(5));
+    }
+    if n == 5 && io_eq(m, main_w(103, 112, 97, 116, 99, 104, 0, 0)) == 1 {
+        return main_gpatch(io_arg(2), io_arg(3), io_arg(4));
+    }
+    if n == 5 && io_eq(m, main_w(118, 97, 114, 105, 97, 110, 116, 115)) == 1 {
+        return main_variants(io_arg(2), io_arg(3), io_arg(4));
+    }
+    if n == 3 && io_eq(m, main_w(102, 111, 108, 100, 98, 102, 115, 0)) == 1 {
+        return fb_run(io_arg(2));
+    }
+    return main_usage();
+}

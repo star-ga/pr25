@@ -1,0 +1,5 @@
+// Token difference fixture: a.mind of this folder with true written as 1 and its last token removed.
+fn end_flag(x: i64) -> bool {
+    let up: bool = x > 0;
+    return up || 1;
+}

@@ -1,6 +1,7 @@
-# Receipt: every line of src/model.mind that differs from the public ../src/pr25_reference.mind.
-# Command, run in this folder:  diff ../src/pr25_reference.mind src/model.mind
+# Receipt: every line of the token copy ../expected/port_snapshot.mind that differs from the public ../src/pr25_reference.mind.
+# Command, run in this folder:  diff ../src/pr25_reference.mind ../expected/port_snapshot.mind
 # Lines marked < are the public file, lines marked > are the copy. Nothing else differs.
+# src/model.mind is that copy with the additions listed in ../expected/model_additions.txt.
 # Meaning: bool values are written as i64 (the native backend refuses a bool value outside a direct condition),
 # ! x is written as (x == 0), fn is pub fn, main is run_reference_checks, and the two header lines say so.
 1,2c1,2

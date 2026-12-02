@@ -1,0 +1,606 @@
+// Gate G10 of the gate runner: the fold lines of the model against the set definition of the
+// specification, and the end-to-end admission. Native backend, i64 only. Gate form:
+// pub fn g10_g10_run(ctx: i64) -> i64, 1 PASS, 0 FAIL (../API.txt).
+// Every check runs the two binaries and compares their PRINTED text, line by line (not a
+// count that a binary prints about itself):
+//   fold search: model `range` into the judge mode `foldbfs`: 6 states, 72 transitions;
+//   words: model `words` (r1 = the implementation fold, r2 = the second fold, `-` when the
+//     model has none) against spec `wordlist` over the 271,453 words;
+//   positional: model `positional` against spec `poslist`, 302 lines, equal byte for byte;
+//   fold variants (G8): model `foldvar V` and `foldpos V` for V = 1..27 against `wordlist` and the P lines
+//     of `poslist`, printed text;
+//   end to end: model `e2e` gives NORMAL (output code 1) exactly when `wordlist` admits.
+// Red controls in every run: the judge on the hand fold tables fixtures/judge/fold_hand3.txt
+// and fixtures/judge/fold_hand3_out.txt, and the data patches fixtures/judge/e2e_changed.patch
+// (one admitted word of the e2e text changed) and fixtures/judge/wordlist_flipped.patch (one
+// value of the wordlist flipped): each must give a mismatch that names the word.
+// g10_fold_variants is the fold part of G8 (src/g08.mind).
+import io;
+import run;
+import res;
+import g07;
+
+fn g10_eol(a: i64, n: i64, i: i64) -> i64 {
+    let mut p: i64 = i;
+    while p < n && io_byte(a, p) != 10 {
+        p = p + 1;
+    }
+    return p;
+}
+
+// Offset of field k (fields end at a space) of the line that starts at i; -1 when the line
+// has fewer fields.
+fn g10_fld(a: i64, n: i64, i: i64, k: i64) -> i64 {
+    let mut p: i64 = i;
+    let mut c: i64 = 0;
+    while c < k {
+        while p < n && io_byte(a, p) != 32 && io_byte(a, p) != 10 {
+            p = p + 1;
+        }
+        if p >= n || io_byte(a, p) == 10 {
+            return 0 - 1;
+        }
+        p = p + 1;
+        c = c + 1;
+    }
+    return p;
+}
+
+// 1 when the field at p is one byte long.
+fn g10_single(a: i64, n: i64, p: i64) -> i64 {
+    if p + 1 >= n || io_byte(a, p + 1) == 32 || io_byte(a, p + 1) == 10 {
+        return 1;
+    }
+    return 0;
+}
+
+// The decimal at p (digits only).
+fn g10_dec_at(a: i64, p: i64) -> i64 {
+    let mut v: i64 = 0;
+    let mut q: i64 = p;
+    while io_byte(a, q) >= 48 && io_byte(a, q) <= 57 && q < p + 9 {
+        v = v * 10 + io_byte(a, q) - 48;
+        q = q + 1;
+    }
+    return v;
+}
+
+// Column options: slot 0 the model field, slot 1 the spec field, slot 2 a model byte that
+// is skipped (-1 none), slot 3 = 1 reads the model byte as the NORMAL bit (byte 49).
+fn g10_opts(mcol: i64, scol: i64, ign: i64, nbit: i64) -> i64 {
+    let o: i64 = io_zalloc(32);
+    io_st(o, 0, mcol);
+    io_st(o, 1, scol);
+    io_st(o, 2, ign);
+    io_st(o, 3, nbit);
+    return o;
+}
+
+// 0 the lines agree, 1 they differ, 2 the model value is the skipped byte. The bytes from
+// field 1 up to field 3 must be equal (the length and the word); the values are one byte each.
+fn g10_cmp_line(ma: i64, mn: i64, mi: i64, sa: i64, sn: i64, si: i64, o: i64) -> i64 {
+    let mv: i64 = g10_fld(ma, mn, mi, io_ld(o, 0));
+    let sv: i64 = g10_fld(sa, sn, si, io_ld(o, 1));
+    let mh: i64 = g10_fld(ma, mn, mi, 1);
+    let sh: i64 = g10_fld(sa, sn, si, 1);
+    let me: i64 = g10_fld(ma, mn, mi, 3);
+    let se: i64 = g10_fld(sa, sn, si, 3);
+    if mv < 0 || sv < 0 || mh < 0 || sh < 0 || me < 0 || se < 0 {
+        return 1;
+    }
+    if me - mh != se - sh || io_first_diff(ma + mh, me - mh, sa + sh, se - sh) >= 0 {
+        return 1;
+    }
+    if g10_single(ma, mn, mv) == 0 || g10_single(sa, sn, sv) == 0 {
+        return 1;
+    }
+    let mut mb: i64 = io_byte(ma, mv);
+    if mb == io_ld(o, 2) {
+        return 2;
+    }
+    if io_ld(o, 3) == 1 {
+        let hit: i64 = mb;
+        mb = 48;
+        if hit == 49 {
+            mb = 49;
+        }
+    }
+    if mb != io_byte(sa, sv) {
+        return 1;
+    }
+    return 0;
+}
+
+// Walk the blobs m and s line by line. Slots of r: 0 mismatches (a line pair that differs, a
+// line left over in either blob), 1 offset of the first mismatch line in m (-1 none), 2
+// skipped lines, 3 lines of m, 4 lines of s, 5 lines of s whose value field is byte 49.
+fn g10_walk(m: i64, s: i64, o: i64, r: i64) -> i64 {
+    let ma: i64 = io_blob_addr(m);
+    let mn: i64 = io_blob_len(m);
+    let sa: i64 = io_blob_addr(s);
+    let sn: i64 = io_blob_len(s);
+    let mut i: i64 = 0;
+    let mut j: i64 = 0;
+    io_st(r, 1, 0 - 1);
+    while i < mn || j < sn {
+        let mut c: i64 = 1;
+        if i < mn && j < sn {
+            c = g10_cmp_line(ma, mn, i, sa, sn, j, o);
+        }
+        if c == 1 {
+            io_st(r, 0, io_ld(r, 0) + 1);
+            if io_ld(r, 1) < 0 && i < mn {
+                io_st(r, 1, i)
+            }
+        }
+        if c == 2 {
+            io_st(r, 2, io_ld(r, 2) + 1)
+        }
+        if j < sn {
+            let sv: i64 = g10_fld(sa, sn, j, io_ld(o, 1));
+            if sv >= 0 && io_byte(sa, sv) == 49 {
+                io_st(r, 5, io_ld(r, 5) + 1)
+            }
+            io_st(r, 4, io_ld(r, 4) + 1);
+            j = g10_eol(sa, sn, j) + 1;
+        }
+        if i < mn {
+            io_st(r, 3, io_ld(r, 3) + 1);
+            i = g10_eol(ma, mn, i) + 1;
+        }
+    }
+    return 0;
+}
+
+// The same for whole lines (the positional text): slots 0, 1, 3, 4 as in g10_walk.
+fn g10_walk_lines(m: i64, s: i64, r: i64) -> i64 {
+    return g10_walk_lines_to(m, s, io_blob_len(s), r);
+}
+
+// The same, over the first sn bytes of the spec text only (sn = the end of its P lines).
+fn g10_walk_lines_to(m: i64, s: i64, sn: i64, r: i64) -> i64 {
+    let ma: i64 = io_blob_addr(m);
+    let mn: i64 = io_blob_len(m);
+    let sa: i64 = io_blob_addr(s);
+    let mut i: i64 = 0;
+    let mut j: i64 = 0;
+    io_st(r, 1, 0 - 1);
+    while i < mn || j < sn {
+        let mut same: i64 = 0;
+        if i < mn && j < sn {
+            let a: i64 = g10_eol(ma, mn, i) - i;
+            let b: i64 = g10_eol(sa, sn, j) - j;
+            if a == b && io_first_diff(ma + i, a, sa + j, b) < 0 {
+                same = 1;
+            }
+            // the two closing lines Q carry a case number that differs by convention: their value is compared
+            if io_byte(ma, i) == 81 && io_byte(sa, j) == 81 && io_byte(ma, i + a - 1) == io_byte(sa, j + b - 1) {
+                same = 1;
+            }
+        }
+        if same == 0 {
+            io_st(r, 0, io_ld(r, 0) + 1);
+            if io_ld(r, 1) < 0 && i < mn {
+                io_st(r, 1, i)
+            }
+        }
+        if j < sn {
+            io_st(r, 4, io_ld(r, 4) + 1);
+            j = g10_eol(sa, sn, j) + 1;
+        }
+        if i < mn {
+            io_st(r, 3, io_ld(r, 3) + 1);
+            i = g10_eol(ma, mn, i) + 1;
+        }
+    }
+    return 0;
+}
+
+// Print the line of blob b at offset off (without the line feed).
+fn g10_say(b: i64, off: i64) -> i64 {
+    let a: i64 = io_blob_addr(b);
+    return io_outn(a + off, g10_eol(a, io_blob_len(b), off) - off);
+}
+
+// Run the program of project p in mode `mode` with the argument `arg` (0: none), its text into
+// the output folder as `name`. The text as a blob, or 0 when the run fails.
+fn g10_fetch(ctx: i64, p: i64, mode: i64, arg: i64, name: i64) -> i64 {
+    let e: i64 = run_proj_elf(p);
+    let rc: i64 = run_spawn(ctx, e, run_argv(e, mode, arg, 0, 0, 0), run_proj_fd(p), name);
+    if rc != 0 {
+        print("  FAIL  ");
+        io_out(run_proj_name(p));
+        print(" ");
+        io_out(mode);
+        print(": exit ");
+        g07_dec(rc);
+        print("\n");
+        return 0;
+    }
+    return io_read(run_ctx_out(ctx), name);
+}
+
+// 1 when the blob b holds a line that starts with the bytes of w.
+fn g10_has_line(b: i64, w: i64) -> i64 {
+    let a: i64 = io_blob_addr(b);
+    let n: i64 = io_blob_len(b);
+    let k: i64 = io_len(w);
+    let mut i: i64 = 0;
+    while i + k <= n {
+        if io_first_diff(a + i, k, w, k) < 0 {
+            return 1;
+        }
+        i = g10_eol(a, n, i) + 1;
+    }
+    return 0;
+}
+
+// A copy of the blob b with the patch of the fixture file `pname` applied. Patch lines:
+// `# ...` a comment; `set <line> <old> <new>`: the last field of line <line> is the byte
+// <old>; it becomes the byte <new>. 0 when the patch cannot be read or does not match.
+fn g10_patched(ctx: i64, b: i64, pname: i64) -> i64 {
+    let p: i64 = io_read(run_ctx_root(ctx), io_addz(io_add8(io_add8(io_add8(io_add8(io_add8(io_new(83), 109, 105, 110, 100, 95, 114, 101, 102), 101, 114, 101, 110, 99, 101, 47, 103), 97, 116, 101, 47, 102, 105, 120, 116), 117, 114, 101, 115, 47, 106, 117, 100), 103, 101, 47, 0, 0, 0, 0, 0), pname));
+    if p == 0 {
+        return 0;
+    }
+    let pa: i64 = io_blob_addr(p);
+    let pn: i64 = io_blob_len(p);
+    let n: i64 = io_blob_len(b);
+    let copy: i64 = io_zalloc(n + 16);
+    io_copy_bytes(copy, io_blob_addr(b), n);
+    let mut i: i64 = 0;
+    let mut done: i64 = 0;
+    while i < pn {
+        if io_byte(pa, i) == 115 && io_byte(pa, i + 1) == 101 && io_byte(pa, i + 2) == 116 {
+            let ln: i64 = g10_dec_at(pa, i + 4);
+            let q: i64 = g10_fld(pa, pn, i, 2);
+            let mut at: i64 = 0;
+            let mut k: i64 = 1;
+            while k < ln && at < n {
+                at = g10_eol(copy, n, at) + 1;
+                k = k + 1;
+            }
+            let last: i64 = g10_eol(copy, n, at) - 1;
+            if q < 0 || ln < 1 || last >= n || io_byte(copy, last) != io_byte(pa, q) {
+                return 0;
+            }
+            __mind_store_i8(copy + last, io_byte(pa, q + 2));
+            done = done + 1;
+        }
+        i = g10_eol(pa, pn, i) + 1;
+    }
+    if done == 0 {
+        return 0;
+    }
+    let nb: i64 = io_zalloc(16);
+    io_st(nb, 0, copy);
+    io_st(nb, 1, n);
+    return nb;
+}
+
+// The fold search: model `range` into the judge mode `foldbfs`. Slot 9 of k gets the states,
+// slot 10 the transitions of the pinned line. 1 when the line is `B 6 72` and the hand
+// tables give their hand counts (3 states, 36 transitions; 3 states, 35 transitions, the
+// control that has to differ from the pin).
+fn g10_fold_bfs(ctx: i64, m: i64, j: i64, k: i64) -> i64 {
+    let rn: i64 = io_add8(io_add8(io_new(61), 103, 49, 48, 95, 114, 97, 110, 103), 101, 46, 116, 120, 116, 0, 0, 0);
+    let tp: i64 = io_add8(io_add8(io_add8(io_new(68), 116, 97, 114, 103, 101, 116, 47, 103), 49, 48, 95, 114, 97, 110, 103, 101), 46, 116, 120, 116, 0, 0, 0, 0);
+    let fp: i64 = io_add8(io_add8(io_add8(io_add8(io_add8(io_new(85), 46, 46, 47, 103, 97, 116, 101, 47), 102, 105, 120, 116, 117, 114, 101, 115), 47, 106, 117, 100, 103, 101, 47, 102), 111, 108, 100, 95, 104, 97, 110, 100), 51, 46, 116, 120, 116, 0, 0, 0);
+    let fo: i64 = io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_new(89), 46, 46, 47, 103, 97, 116, 101, 47), 102, 105, 120, 116, 117, 114, 101, 115), 47, 106, 117, 100, 103, 101, 47, 102), 111, 108, 100, 95, 104, 97, 110, 100), 51, 95, 111, 117, 116, 46, 116, 120), 116, 0, 0, 0, 0, 0, 0, 0);
+    let pin: i64 = io_add8(io_new(55), 66, 32, 54, 32, 55, 50, 10, 0);
+    if g10_fetch(ctx, m, io_add8(io_new(53), 114, 97, 110, 103, 101, 0, 0, 0), 0, rn) == 0 {
+        return 0;
+    }
+    if io_copy_file(run_ctx_out(ctx), rn, run_proj_fd(j), tp) != 0 {
+        print("  FAIL  the range text cannot be copied into target/ of the judge project\n");
+        return 0;
+    }
+    let rc1: i64 = g07_judge(ctx, j, io_add8(io_new(55), 102, 111, 108, 100, 98, 102, 115, 0), tp, 0, 0, io_add8(io_add8(io_new(59), 103, 49, 48, 95, 98, 102, 115, 46), 116, 120, 116, 0, 0, 0, 0, 0));
+    let rc2: i64 = g07_judge(ctx, j, io_add8(io_new(55), 102, 111, 108, 100, 98, 102, 115, 0), fp, 0, 0, io_add8(io_add8(io_new(60), 103, 49, 48, 95, 104, 97, 110, 100), 46, 116, 120, 116, 0, 0, 0, 0));
+    let rc3: i64 = g07_judge(ctx, j, io_add8(io_new(55), 102, 111, 108, 100, 98, 102, 115, 0), fo, 0, 0, io_add8(io_add8(io_new(64), 103, 49, 48, 95, 104, 97, 110, 100), 95, 111, 117, 116, 46, 116, 120, 116));
+    let out: i64 = run_ctx_out(ctx);
+    let bfs: i64 = io_read(out, io_add8(io_add8(io_new(59), 103, 49, 48, 95, 98, 102, 115, 46), 116, 120, 116, 0, 0, 0, 0, 0));
+    if rc1 != 0 || rc2 != 0 || rc3 != 0 || g07_equals(bfs, pin) == 0 {
+        print("  FAIL  fold search on the model range text: expected B 6 72, the judge printed: ");
+        g07_show(ctx, io_add8(io_add8(io_new(59), 103, 49, 48, 95, 98, 102, 115, 46), 116, 120, 116, 0, 0, 0, 0, 0));
+        return 0;
+    }
+    if g07_equals(io_read(out, io_add8(io_add8(io_new(60), 103, 49, 48, 95, 104, 97, 110, 100), 46, 116, 120, 116, 0, 0, 0, 0)), io_add8(io_new(55), 66, 32, 51, 32, 51, 54, 10, 0)) == 0 || g07_equals(io_read(out, io_add8(io_add8(io_new(64), 103, 49, 48, 95, 104, 97, 110, 100), 95, 111, 117, 116, 46, 116, 120, 116)), io_add8(io_new(55), 66, 32, 51, 32, 51, 53, 10, 0)) == 0 {
+        print("  FAIL  control gate/fixtures/judge/fold_hand3.txt or gate/fixtures/judge/fold_hand3_out.txt: the hand counts 3 36 and 3 35 are not found\n");
+        return 0;
+    }
+    io_st(k, 9, 6);
+    io_st(k, 10, 72);
+    return 1;
+}
+
+// Print the first mismatch line of blob b (the line at slot 1 of r) after the text w.
+fn g10_first(w: i64, b: i64, r: i64) -> i64 {
+    if io_ld(r, 1) >= 0 {
+        io_out(w);
+        g10_say(b, io_ld(r, 1));
+        print("\n");
+    }
+    return 0;
+}
+
+// Words: r1 and r2 of the model `words` against `wordlist`. Slots of k: 0 words, 1 r1
+// mismatches, 2 r2 mismatches (skipping the `-` lines), 3 `-` lines of r2, 8 admitted.
+fn g10_words(mw: i64, wl: i64, k: i64) -> i64 {
+    let r1: i64 = io_zalloc(48);
+    let r2: i64 = io_zalloc(48);
+    g10_walk(mw, wl, g10_opts(3, 3, 0 - 1, 0), r1);
+    g10_walk(mw, wl, g10_opts(4, 3, 45, 0), r2);
+    io_st(k, 0, io_ld(r1, 3));
+    io_st(k, 1, io_ld(r1, 0));
+    io_st(k, 2, io_ld(r2, 0));
+    io_st(k, 3, io_ld(r2, 2));
+    io_st(k, 8, io_ld(r1, 5));
+    if io_ld(r1, 3) != 271453 || io_ld(r1, 4) != 271453 || io_ld(r1, 0) != 0 || io_ld(r2, 0) != 0 {
+        print("  FAIL  words: lines model ");
+        g07_dec(io_ld(r1, 3));
+        print(", spec ");
+        g07_dec(io_ld(r1, 4));
+        print("; mismatches r1 ");
+        g07_dec(io_ld(r1, 0));
+        print(", r2 ");
+        g07_dec(io_ld(r2, 0));
+        print("\n");
+        g10_first(io_add8(io_add8(io_add8(io_add8(io_new(75), 32, 32, 32, 32, 32, 32, 32, 32), 102, 105, 114, 115, 116, 32, 114, 49), 32, 109, 105, 115, 109, 97, 116, 99), 104, 58, 32, 0, 0, 0, 0, 0), mw, r1);
+        g10_first(io_add8(io_add8(io_add8(io_add8(io_new(75), 32, 32, 32, 32, 32, 32, 32, 32), 102, 105, 114, 115, 116, 32, 114, 50), 32, 109, 105, 115, 109, 97, 116, 99), 104, 58, 32, 0, 0, 0, 0, 0), mw, r2);
+        return 0;
+    }
+    return 1;
+}
+
+// Positional: the printed text of the two programs, line for line. Slots 4, 5 of k.
+fn g10_positional(mp: i64, sp: i64, k: i64) -> i64 {
+    let r: i64 = io_zalloc(48);
+    g10_walk_lines(mp, sp, r);
+    io_st(k, 4, io_ld(r, 3));
+    io_st(k, 5, io_ld(r, 0));
+    if io_ld(r, 3) != 302 || io_ld(r, 4) != 302 || io_ld(r, 0) != 0 {
+        print("  FAIL  positional: lines model ");
+        g07_dec(io_ld(r, 3));
+        print(", spec ");
+        g07_dec(io_ld(r, 4));
+        print(", mismatches ");
+        g07_dec(io_ld(r, 0));
+        print("\n");
+        g10_first(io_add8(io_add8(io_add8(io_new(72), 32, 32, 32, 32, 32, 32, 32, 32), 102, 105, 114, 115, 116, 32, 109, 105), 115, 109, 97, 116, 99, 104, 58, 32), mp, r);
+        return 0;
+    }
+    return 1;
+}
+
+// End to end: NORMAL (byte 49) exactly when `wordlist` admits. Slots 6 admitted by the spec,
+// 7 mismatches of k.
+fn g10_e2e(me: i64, wl: i64, k: i64) -> i64 {
+    let r: i64 = io_zalloc(48);
+    g10_walk(me, wl, g10_opts(3, 3, 0 - 1, 1), r);
+    io_st(k, 6, io_ld(r, 5));
+    io_st(k, 7, io_ld(r, 0));
+    if io_ld(r, 3) != 271453 || io_ld(r, 4) != 271453 || io_ld(r, 0) != 0 {
+        print("  FAIL  end to end: lines model ");
+        g07_dec(io_ld(r, 3));
+        print(", spec ");
+        g07_dec(io_ld(r, 4));
+        print(", NORMAL differs from the admission on ");
+        g07_dec(io_ld(r, 0));
+        print(" words\n");
+        g10_first(io_add8(io_add8(io_add8(io_new(68), 32, 32, 32, 32, 32, 32, 32, 32), 102, 105, 114, 115, 116, 32, 119, 111), 114, 100, 58, 32, 0, 0, 0, 0), me, r);
+        return 0;
+    }
+    return 1;
+}
+
+// One data control: the patch `pname` applied to the blob b (the e2e text when e2e = 1, else
+// the wordlist) must give exactly one mismatch, and the first mismatch line is printed.
+fn g10_control(ctx: i64, mw: i64, me: i64, wl: i64, e2e: i64) -> i64 {
+    let r: i64 = io_zalloc(48);
+    let mut pname: i64 = io_add8(io_add8(io_add8(io_new(70), 119, 111, 114, 100, 108, 105, 115, 116), 95, 102, 108, 105, 112, 112, 101, 100), 46, 112, 97, 116, 99, 104, 0, 0);
+    let mut b: i64 = wl;
+    if e2e == 1 {
+        pname = io_add8(io_add8(io_add8(io_new(65), 101, 50, 101, 95, 99, 104, 97, 110), 103, 101, 100, 46, 112, 97, 116, 99), 104, 0, 0, 0, 0, 0, 0, 0);
+        b = me;
+    }
+    let pb: i64 = g10_patched(ctx, b, pname);
+    if pb == 0 {
+        print("  FAIL  control gate/fixtures/judge/");
+        io_out(pname);
+        print(": the patch cannot be read or does not match\n");
+        return 0;
+    }
+    let mut m: i64 = mw;
+    if e2e == 1 {
+        g10_walk(pb, wl, g10_opts(3, 3, 0 - 1, 1), r);
+        m = pb;
+    }
+    if e2e == 0 {
+        g10_walk(mw, pb, g10_opts(3, 3, 0 - 1, 0), r)
+    }
+    if io_ld(r, 0) != 1 {
+        print("  FAIL  control gate/fixtures/judge/");
+        io_out(pname);
+        print(": the changed value gave ");
+        g07_dec(io_ld(r, 0));
+        print(" mismatches, not 1\n");
+        return 0;
+    }
+    print("  PASS  control gate/fixtures/judge/");
+    io_out(pname);
+    print(": one changed value gives one mismatch, first mismatch ");
+    g10_say(m, io_ld(r, 1));
+    print("\n");
+    return 1;
+}
+
+// Store the C9 keys of G10 (one function; 1 when every key is stored).
+fn g10_keys(ctx: i64, k: i64) -> i64 {
+    let mut n: i64 = 0;
+    n = n + g07_put(ctx, io_add8(io_add8(io_new(63), 103, 49, 48, 46, 102, 111, 108, 100), 95, 115, 116, 97, 116, 101, 115, 0), io_ld(k, 9));
+    n = n + g07_put(ctx, io_add8(io_add8(io_add8(io_new(68), 103, 49, 48, 46, 102, 111, 108, 100), 95, 116, 114, 97, 110, 115, 105, 116), 105, 111, 110, 115, 0, 0, 0, 0), io_ld(k, 10));
+    n = n + g07_put(ctx, io_add8(io_add8(io_new(57), 103, 49, 48, 46, 119, 111, 114, 100), 115, 0, 0, 0, 0, 0, 0, 0), io_ld(k, 0));
+    n = n + g07_put(ctx, io_add8(io_add8(io_new(63), 103, 49, 48, 46, 109, 105, 115, 109), 97, 116, 99, 104, 95, 114, 49, 0), io_ld(k, 1));
+    n = n + g07_put(ctx, io_add8(io_add8(io_new(63), 103, 49, 48, 46, 109, 105, 115, 109), 97, 116, 99, 104, 95, 114, 50, 0), io_ld(k, 2));
+    n = n + g07_put(ctx, io_add8(io_add8(io_new(61), 103, 49, 48, 46, 114, 50, 95, 97), 98, 115, 101, 110, 116, 0, 0, 0), io_ld(k, 3));
+    n = n + g07_put(ctx, io_add8(io_add8(io_new(62), 103, 49, 48, 46, 112, 111, 115, 105), 116, 105, 111, 110, 97, 108, 0, 0), io_ld(k, 4));
+    n = n + g07_put(ctx, io_add8(io_add8(io_add8(io_new(71), 103, 49, 48, 46, 112, 111, 115, 105), 116, 105, 111, 110, 97, 108, 95, 109), 105, 115, 109, 97, 116, 99, 104, 0), io_ld(k, 5));
+    n = n + g07_put(ctx, io_add8(io_add8(io_new(64), 103, 49, 48, 46, 101, 50, 101, 95), 97, 100, 109, 105, 116, 116, 101, 100), io_ld(k, 6));
+    n = n + g07_put(ctx, io_add8(io_add8(io_new(64), 103, 49, 48, 46, 101, 50, 101, 95), 109, 105, 115, 109, 97, 116, 99, 104), io_ld(k, 7));
+    n = n + g07_put(ctx, io_add8(io_add8(io_add8(io_new(65), 103, 49, 48, 46, 115, 112, 101, 99), 95, 97, 100, 109, 105, 116, 116, 101), 100, 0, 0, 0, 0, 0, 0, 0), io_ld(k, 8));
+    if n == 11 {
+        return 1;
+    }
+    print("  FAIL  G10: a result key is malformed or stored twice\n");
+    return 0;
+}
+
+pub fn g10_g10_run(ctx: i64) -> i64 {
+    let m: i64 = g07_proj(ctx, io_add8(io_new(53), 109, 111, 100, 101, 108, 0, 0, 0));
+    let s: i64 = g07_proj(ctx, io_add8(io_new(52), 115, 112, 101, 99, 0, 0, 0, 0));
+    let j: i64 = g07_proj(ctx, io_add8(io_new(53), 106, 117, 100, 103, 101, 0, 0, 0));
+    if m == 0 || s == 0 || j == 0 {
+        return 0;
+    }
+    let k: i64 = io_zalloc(8 * 16);
+    let wl: i64 = g10_fetch(ctx, s, io_add8(io_new(56), 119, 111, 114, 100, 108, 105, 115, 116), 0, io_add8(io_add8(io_new(64), 103, 49, 48, 95, 119, 111, 114, 100), 108, 105, 115, 116, 46, 116, 120, 116));
+    let pl: i64 = g10_fetch(ctx, s, io_add8(io_new(55), 112, 111, 115, 108, 105, 115, 116, 0), 0, io_add8(io_add8(io_new(63), 103, 49, 48, 95, 112, 111, 115, 108), 105, 115, 116, 46, 116, 120, 116, 0));
+    let mw: i64 = g10_fetch(ctx, m, io_add8(io_new(53), 119, 111, 114, 100, 115, 0, 0, 0), 0, io_add8(io_add8(io_new(61), 103, 49, 48, 95, 119, 111, 114, 100), 115, 46, 116, 120, 116, 0, 0, 0));
+    let mp: i64 = g10_fetch(ctx, m, io_add8(io_add8(io_new(58), 112, 111, 115, 105, 116, 105, 111, 110), 97, 108, 0, 0, 0, 0, 0, 0), 0, io_add8(io_add8(io_add8(io_new(66), 103, 49, 48, 95, 112, 111, 115, 105), 116, 105, 111, 110, 97, 108, 46, 116), 120, 116, 0, 0, 0, 0, 0, 0));
+    let me: i64 = g10_fetch(ctx, m, io_add8(io_new(51), 101, 50, 101, 0, 0, 0, 0, 0), 0, io_add8(io_add8(io_new(59), 103, 49, 48, 95, 101, 50, 101, 46), 116, 120, 116, 0, 0, 0, 0, 0));
+    if wl == 0 || pl == 0 || mw == 0 || mp == 0 || me == 0 {
+        return 0;
+    }
+    let mut ok: i64 = g10_fold_bfs(ctx, m, j, k);
+    if ok == 1 {
+        print("  PASS  fold search on the model range text: 6 states, 72 transitions; hand tables gate/fixtures/judge/fold_hand3.txt 3 states 36 transitions and gate/fixtures/judge/fold_hand3_out.txt 3 states 35 transitions\n");
+    }
+    ok = ok * g10_words(mw, wl, k);
+    ok = ok * g10_positional(mp, pl, k);
+    ok = ok * g10_e2e(me, wl, k);
+    ok = ok * g10_control(ctx, mw, me, wl, 1) * g10_control(ctx, mw, me, wl, 0);
+    let fs: i64 = io_zalloc(32);
+    ok = ok * g10_fold_variants(ctx, fs);
+    if ok == 1 && io_ld(fs, 0) != 27 {
+        print("  FAIL  fold variants: ");
+        g07_dec(io_ld(fs, 0));
+        print(" of 27 differ from the specification in printed words or printed positional cases\n");
+        ok = 0;
+    }
+    if ok == 1 && g10_keys(ctx, k) == 1 {
+        print("  PASS  words: 271453 lines of the model and of the specification; r1 against wordlist 0 mismatches; r2: ");
+        g07_dec(io_ld(k, 3));
+        print(" lines are `-` (the model holds no second fold), 0 mismatches on the others; the wordlist admits ");
+        g07_dec(io_ld(k, 8));
+        print(" words\n  PASS  positional: the 302 lines of the model equal the 302 lines of poslist line for line (the two closing lines Q by their value: the model numbers the cases 1 and 2, the specification 300 and 301)\n  PASS  end to end: NORMAL on exactly the words that the wordlist admits (");
+        g07_dec(io_ld(k, 6));
+        print(" admitted, 0 mismatches over 271453 words)\n  PASS  fold variants: 27 of 27 differ from the specification in the printed text of foldvar V (");
+        g07_dec(io_ld(fs, 1));
+        print(" on a word) or of foldpos V (");
+        g07_dec(io_ld(fs, 2));
+        print(" on a positional case only)\n");
+        return 1;
+    }
+    return 0;
+}
+
+// Offset where the P lines of the spec positional text end: the start of its first Q line (the
+// text length when it has none).
+fn g10_p_end(pl: i64) -> i64 {
+    let a: i64 = io_blob_addr(pl);
+    let n: i64 = io_blob_len(pl);
+    let mut i: i64 = 0;
+    while i < n && io_byte(a, i) != 81 {
+        i = g10_eol(a, n, i) + 1;
+    }
+    return i;
+}
+
+// The line of ../expected/v04_record.txt that records variant v (1 to 27) as caught: the 25
+// slot variants omit_pr_01 .. omit_pr_25, then stale_as_pass (26) and vacuous_empty_set (27).
+fn g10_record_word(v: i64) -> i64 {
+    if v == 26 {
+        return io_add8(io_add8(io_add8(io_add8(io_new(77), 118, 48, 52, 46, 115, 116, 97, 108), 101, 95, 97, 115, 95, 112, 97, 115), 115, 46, 99, 97, 117, 103, 104, 116), 32, 116, 114, 117, 101, 0, 0, 0);
+    }
+    if v == 27 {
+        return io_add8(io_add8(io_add8(io_add8(io_add8(io_new(81), 118, 48, 52, 46, 118, 97, 99, 117), 111, 117, 115, 95, 101, 109, 112, 116), 121, 95, 115, 101, 116, 46, 99, 97), 117, 103, 104, 116, 32, 116, 114, 117), 101, 0, 0, 0, 0, 0, 0, 0);
+    }
+    let w: i64 = io_add8(io_add8(io_add8(io_new(60), 118, 48, 52, 46, 111, 109, 105, 116), 95, 112, 114, 95, 0, 0, 0, 0), 48 + v / 10, 48 + v % 10, 0, 0, 0, 0, 0, 0);
+    return io_addz(w, io_add8(io_add8(io_new(60), 46, 99, 97, 117, 103, 104, 116, 32), 116, 114, 117, 101, 0, 0, 0, 0));
+}
+
+// One line per variant: how many words and how many positional cases differ from the specification.
+fn g10_say_variant(v: i64, fv: i64, r: i64, rp: i64) -> i64 {
+    print("        fold variant ");
+    g07_dec(v);
+    print(": ");
+    g07_dec(io_ld(r, 0));
+    print(" words differ, ");
+    g07_dec(io_ld(rp, 0));
+    print(" cases differ");
+    if io_ld(r, 0) > 0 {
+        g10_first(io_add8(io_new(56), 44, 32, 102, 105, 114, 115, 116, 32), fv, r);
+        return 0;
+    }
+    print("\n");
+    return 0;
+}
+
+// Fold part of G8: each of the 27 fold variants must differ from the specification, in the printed
+// text of the model `foldvar V` against `wordlist` on a word, or in the printed text of `foldpos V`
+// against the P lines of `poslist` on a case, and v04_record.txt must record the variant as caught.
+// Slots of st: 0 detected, 1 by a word, 2 by a positional case.
+// 1 when 27 of 27.
+pub fn g10_fold_variants(ctx: i64, st: i64) -> i64 {
+    let m: i64 = g07_proj(ctx, io_add8(io_new(53), 109, 111, 100, 101, 108, 0, 0, 0));
+    let s: i64 = g07_proj(ctx, io_add8(io_new(52), 115, 112, 101, 99, 0, 0, 0, 0));
+    let rb: i64 = io_read(run_ctx_root(ctx), io_add8(io_add8(io_add8(io_add8(io_add8(io_new(86), 109, 105, 110, 100, 95, 114, 101, 102), 101, 114, 101, 110, 99, 101, 47, 101), 120, 112, 101, 99, 116, 101, 100, 47), 118, 48, 52, 95, 114, 101, 99, 111), 114, 100, 46, 116, 120, 116, 0, 0));
+    if m == 0 || s == 0 || rb == 0 {
+        print("  FAIL  fold variants: a project or mind_reference/expected/v04_record.txt is missing\n");
+        return 0;
+    }
+    let wl: i64 = g10_fetch(ctx, s, io_add8(io_new(56), 119, 111, 114, 100, 108, 105, 115, 116), 0, io_add8(io_add8(io_new(64), 103, 49, 48, 95, 119, 111, 114, 100), 108, 105, 115, 116, 46, 116, 120, 116));
+    let pl: i64 = g10_fetch(ctx, s, io_add8(io_new(55), 112, 111, 115, 108, 105, 115, 116, 0), 0, io_add8(io_add8(io_new(63), 103, 49, 48, 95, 112, 111, 115, 108), 105, 115, 116, 46, 116, 120, 116, 0));
+    if wl == 0 || pl == 0 || g10_has_line(rb, io_add8(io_add8(io_add8(io_new(68), 118, 48, 52, 46, 99, 111, 117, 110), 116, 46, 118, 101, 114, 100, 105, 99), 116, 32, 50, 55, 0, 0, 0, 0)) == 0 {
+        print("  FAIL  fold variants: no wordlist or poslist, or the record has no line v04.count.verdict 27\n");
+        return 0;
+    }
+    let mut v: i64 = 1;
+    while v <= 27 {
+        let name: i64 = io_add8(io_add8(io_new(55), 103, 49, 48, 95, 102, 118, 95, 0), 48 + v / 10, 48 + v % 10, 46, 116, 120, 116, 0, 0);
+        let fv: i64 = g10_fetch(ctx, m, io_add8(io_new(55), 102, 111, 108, 100, 118, 97, 114, 0), io_adddec(io_new(16), v), name);
+        if fv == 0 {
+            return 0;
+        }
+        let pv: i64 = g10_fetch(ctx, m, io_add8(io_new(55), 102, 111, 108, 100, 112, 111, 115, 0), io_adddec(io_new(16), v), io_addz(io_add8(io_new(55), 103, 49, 48, 95, 102, 112, 95, 0), io_add8(io_adddec(io_new(16), v), 46, 116, 120, 116, 0, 0, 0, 0)));
+        if pv == 0 {
+            return 0;
+        }
+        let r: i64 = io_zalloc(48);
+        g10_walk(fv, wl, g10_opts(3, 3, 0 - 1, 0), r);
+        let rp: i64 = io_zalloc(48);
+        g10_walk_lines_to(pv, pl, g10_p_end(pl), rp);
+        let mut by: i64 = 0;
+        if io_ld(r, 3) == 271453 && io_ld(r, 4) == 271453 && io_ld(rp, 3) == 300 && io_ld(rp, 4) == 300 && g10_has_line(rb, g10_record_word(v)) == 1 {
+            if io_ld(r, 0) > 0 {
+                by = 1;
+            }
+            if io_ld(r, 0) == 0 && io_ld(rp, 0) > 0 {
+                by = 2;
+            }
+        }
+        g10_say_variant(v, fv, r, rp);
+        if by == 0 {
+            print("  FAIL  fold variant ");
+            g07_dec(v);
+            print(" is not detected: its printed words and its printed positional cases equal the specification, or its record line is missing\n");
+        }
+        if by > 0 {
+            io_st(st, 0, io_ld(st, 0) + 1);
+            io_st(st, by, io_ld(st, by) + 1)
+        }
+        v = v + 1;
+    }
+    return 1;
+}

@@ -1,0 +1,12 @@
+// Lint fixture: a.mind of this folder with one number of fix_tail changed (7 as 8).
+fn fix_early(x: i64) -> i64 {
+    if x > 0 { return 1; }
+    let mut t: i64 = 0;
+    t = t + x * 3;
+    return t;
+}
+
+fn fix_tail(x: i64) -> i64 {
+    if x > 0 { let y: i64 = x * 2; return y; }
+    return x + 8;
+}

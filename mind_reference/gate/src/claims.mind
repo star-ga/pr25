@@ -1,0 +1,229 @@
+// Mode `claims <root> <word file>` of the gate runner (prefix claims_). Native backend, i64 only.
+// The word file is read from the path given on the command line (relative to the working
+// folder or absolute); it is kept out of the tree on purpose. One word or phrase per line;
+// a line feed ends it, a carriage return before it is dropped, an empty line is skipped. A
+// word file with no word is refused (exit 2).
+// Every file of the names listed in <root>/SHA256SUMS.txt is read as text, except the files
+// that end in .pdf, .bin or .mic3 (binary data; the run says how many it skipped). A hit is
+// a place where the bytes of a word equal the bytes of the text, with A to Z and a to z
+// treated as equal (no other byte is folded). Each hit prints "<path>:<line>: <word>" (the
+// word as written in the word file); hits of different words, and of one word at positions
+// that overlap, are separate hits. The run FAILs when it has a hit, and when it reads no file.
+// Exit status: 0 no hit, 1 a hit or a file that cannot be read, 2 a bad argument or an
+// unreadable word file or folder.
+import io;
+import sums;
+
+fn claims_fold(b: i64) -> i64 {
+    if b >= 65 && b <= 90 {
+        return b + 32;
+    }
+    return b;
+}
+
+// The words of a blob as a table (slot 0 the count, slots 1..n the strings); fold 1 writes
+// each word with A to Z turned into a to z. 0 when the blob holds no word.
+fn claims_words(b: i64, fold: i64) -> i64 {
+    let a: i64 = io_blob_addr(b);
+    let n: i64 = io_blob_len(b);
+    let t: i64 = io_zalloc(8 * (n + 2));
+    let mut s: i64 = 0;
+    let mut k: i64 = 0;
+    while s < n {
+        let mut e: i64 = s;
+        while e < n && io_byte(a, e) != 10 {
+            e = e + 1;
+        }
+        let mut we: i64 = e;
+        if we > s && io_byte(a, we - 1) == 13 {
+            we = we - 1;
+        }
+        if we > s {
+            let w: i64 = io_zalloc(we - s + 1);
+            io_copy_bytes(w, a + s, we - s);
+            if fold == 1 {
+                claims_fold_in_place(w)
+            }
+            k = k + 1;
+            io_st(t, k, w)
+        }
+        s = e + 1;
+    }
+    if k == 0 {
+        return 0;
+    }
+    io_st(t, 0, k);
+    return t;
+}
+
+fn claims_fold_in_place(w: i64) -> i64 {
+    let mut i: i64 = 0;
+    while io_byte(w, i) != 0 {
+        __mind_store_i8(w + i, claims_fold(io_byte(w, i)));
+        i = i + 1;
+    }
+    return 0;
+}
+
+// 1 when the folded word w (length wl) equals the text at offset i of a, folded.
+fn claims_match(a: i64, i: i64, w: i64, wl: i64) -> i64 {
+    let mut k: i64 = 0;
+    while k < wl {
+        if claims_fold(io_byte(a, i + k)) != io_byte(w, k) {
+            return 0;
+        }
+        k = k + 1;
+    }
+    return 1;
+}
+
+// The table of the first bytes of the folded words: byte b of the result is 1 when a word
+// starts with b.
+fn claims_first(fw: i64) -> i64 {
+    let first: i64 = io_zalloc(256);
+    let mut k: i64 = 1;
+    while k <= io_ld(fw, 0) {
+        __mind_store_i8(first + io_byte(io_ld(fw, k), 0), 1);
+        k = k + 1;
+    }
+    return first;
+}
+
+fn claims_hit(c: i64, p: i64, ln: i64, k: i64) -> i64 {
+    io_st(c, 4, io_ld(c, 4) + 1);
+    io_out(p);
+    print(":");
+    io_out(io_adddec(io_new(24), ln));
+    print(": ");
+    io_line(io_ld(io_ld(c, 1), k));
+    return 0;
+}
+
+// Every hit in line [s, e) of a. Context slots: 0 folder, 1 words, 2 folded words, 3 first
+// bytes, 4 hits, 5 files read, 6 files skipped.
+fn claims_line(c: i64, p: i64, a: i64, s: i64, e: i64, ln: i64) -> i64 {
+    let fw: i64 = io_ld(c, 2);
+    let first: i64 = io_ld(c, 3);
+    let mut i: i64 = s;
+    while i < e {
+        if io_byte(first, claims_fold(io_byte(a, i))) == 1 {
+            let mut k: i64 = 1;
+            while k <= io_ld(fw, 0) {
+                let w: i64 = io_ld(fw, k);
+                let wl: i64 = io_len(w);
+                if i + wl <= e && claims_match(a, i, w, wl) == 1 {
+                    claims_hit(c, p, ln, k)
+                }
+                k = k + 1;
+            }
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+fn claims_file(c: i64, p: i64) -> i64 {
+    let b: i64 = io_read(io_ld(c, 0), p);
+    if b == 0 {
+        print("  cannot read ");
+        io_line(p);
+        io_st(c, 4, io_ld(c, 4) + 1);
+        return 0;
+    }
+    io_st(c, 5, io_ld(c, 5) + 1);
+    let a: i64 = io_blob_addr(b);
+    let n: i64 = io_blob_len(b);
+    let mut s: i64 = 0;
+    let mut ln: i64 = 0;
+    while s < n {
+        let mut e: i64 = s;
+        while e < n && io_byte(a, e) != 10 {
+            e = e + 1;
+        }
+        ln = ln + 1;
+        claims_line(c, p, a, s, e, ln);
+        s = e + 1;
+    }
+    return 0;
+}
+
+// 1 when the file is binary data that the run does not read: .pdf, .bin or .mic3.
+fn claims_binary(p: i64) -> i64 {
+    if sums_ext_is(p, 112, 100, 102, 0) == 1 || sums_ext_is(p, 98, 105, 110, 0) == 1 {
+        return 1;
+    }
+    return sums_ext_is(p, 109, 105, 99, 51);
+}
+
+fn claims_report(c: i64, nwords: i64) -> i64 {
+    print("  claims: ");
+    io_out(io_adddec(io_new(24), nwords));
+    print(" words, ");
+    io_out(io_adddec(io_new(24), io_ld(c, 5)));
+    print(" files read, ");
+    io_out(io_adddec(io_new(24), io_ld(c, 6)));
+    print(" skipped (.pdf .bin .mic3)\n");
+    if io_ld(c, 4) > 0 {
+        print("  FAIL  claims: ");
+        io_out(io_adddec(io_new(24), io_ld(c, 4)));
+        print(" hits or unreadable files\n");
+        return 1;
+    }
+    if io_ld(c, 5) == 0 {
+        print("  FAIL  claims: no file was read\n");
+        return 1;
+    }
+    print("  PASS  claims: no hit\n");
+    return 0;
+}
+
+fn claims_run(path: i64, wordfile: i64) -> i64 {
+    let rootfd: i64 = io_open_dir(0 - 100, path);
+    if rootfd < 0 {
+        print("  cannot open the folder\n");
+        return 2;
+    }
+    let wb: i64 = io_read(0 - 100, wordfile);
+    if wb == 0 {
+        print("  cannot read the word file\n");
+        return 2;
+    }
+    let words: i64 = claims_words(wb, 0);
+    if words == 0 {
+        print("  refused: the word file holds no word\n");
+        return 2;
+    }
+    let list: i64 = sums_list(rootfd);
+    if list == 0 {
+        return 1;
+    }
+    let c: i64 = io_zalloc(8 * 8);
+    io_st(c, 0, rootfd);
+    io_st(c, 1, words);
+    io_st(c, 2, claims_words(wb, 1));
+    io_st(c, 3, claims_first(io_ld(c, 2)));
+    let mut k: i64 = 1;
+    while k <= io_ld(list, 0) {
+        let p: i64 = io_ld(list, k);
+        let skipped: i64 = claims_binary(p);
+        io_st(c, 6, io_ld(c, 6) + skipped);
+        if skipped == 0 {
+            claims_file(c, p)
+        }
+        k = k + 1;
+    }
+    return claims_report(c, io_ld(words, 0));
+}
+
+// The mode of this file. -1 when argv[2] is not `claims`; else the exit status.
+pub fn claims_mode(n: i64) -> i64 {
+    let m: i64 = io_add8(io_new(8), 99, 108, 97, 105, 109, 115, 0, 0);
+    if io_eq(io_arg(2), m) == 0 {
+        return 0 - 1;
+    }
+    if n != 5 {
+        print("usage: pr25gate <mindc> claims <root> <word file>\n");
+        return 2;
+    }
+    return claims_run(io_arg(3), io_arg(4));
+}

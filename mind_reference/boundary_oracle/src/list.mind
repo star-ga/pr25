@@ -1,0 +1,198 @@
+// List oracle: strict admission of a list in text form, one entry "A,V" per line, each
+// line ending with one line feed (byte 10). A field is "0", or an optional "-", then a
+// digit 1-9, then at most 8 more digits. Result codes, the first that applies:
+//   14 TOO_LONG          the file is over 4,096 bytes
+//   10 BAD_BYTE          a byte that is not 0-9, ",", "-" or line feed
+//   13 BAD_LINE_END      no line feed at the end, or an empty line
+//   then line by line:   11 BAD_FIELD_COUNT (not exactly one comma), 12 BAD_NUMBER
+//   then line by line:   20 BAD_APPLICABILITY (A out of 0..2), 21 BAD_VERDICT (V out of
+//                        0..3), 22 UNRESOLVED (A = 2), 23 REQUIRED_NOT_PASS (A = 0, V != 0)
+//   24 NO_REQUIRED       no line with A = 0 (the empty file too)
+//   1  ADMITTED
+import text;
+
+fn lst_at(buf: i64, k: i64) -> i64 {
+    return __mind_load_i8(buf + k);
+}
+
+// Field automaton. A field state is mag * 32 + s: mag is the magnitude read so far,
+// and s is 0 (nothing read), 1 (a "-" read), 2 (the field "0"), 3 to 11 (a positive
+// number of 1 to 9 digits), 12 to 20 (a negative one) or 21 (refused). The scan of
+// lst_classify gives the class cls of the byte and d = byte - 48; only class 0 (a digit)
+// and class 1 ("-") reach the automaton.
+fn lst_field_next(f: i64, cls: i64, d: i64) -> i64 {
+    let s: i64 = f % 32;
+    if s == 0 && cls == 1 {
+        return 1;
+    }
+    if cls != 0 || s == 2 || s == 11 || s >= 20 {
+        return 21;
+    }
+    if s == 0 && d == 0 {
+        return 2;
+    }
+    if s == 0 {
+        return d * 32 + 3;
+    }
+    if s == 1 && d == 0 {
+        return 21;
+    }
+    if s == 1 {
+        return d * 32 + 12;
+    }
+    return ((f / 32) * 10 + d) * 32 + s + 1;
+}
+
+// 1 when the field state f ends in the decimal field form, else 0.
+fn lst_field_ok(f: i64) -> i64 {
+    let s: i64 = f % 32;
+    if s >= 2 && s <= 20 {
+        return 1;
+    }
+    return 0;
+}
+
+// Signed value of a field state that ends in the decimal field form.
+fn lst_field_num(f: i64) -> i64 {
+    if f % 32 >= 12 {
+        return 0 - f / 32;
+    }
+    return f / 32;
+}
+
+// Code of one closed line from its comma count and the states of its first and last
+// field: 11 or 12 (shape), 20 to 23 (value), 1 (a good line with A = 0) or 0 (a good
+// line with A = 1).
+fn lst_line_code(commas: i64, first: i64, last: i64) -> i64 {
+    if commas != 1 {
+        return 11;
+    }
+    if lst_field_ok(first) == 0 || lst_field_ok(last) == 0 {
+        return 12;
+    }
+    let a: i64 = lst_field_num(first);
+    let v: i64 = lst_field_num(last);
+    if a < 0 || a > 2 {
+        return 20;
+    }
+    if v < 0 || v > 3 {
+        return 21;
+    }
+    if a == 2 {
+        return 22;
+    }
+    if a == 0 && v != 0 {
+        return 23;
+    }
+    if a == 0 {
+        return 1;
+    }
+    return 0;
+}
+
+// Rank of a line code in the order of the rule passes: a shape code (3) wins over a
+// value code (2), which wins over a good line with A = 0 (1) and a good line (0).
+fn lst_rank(code: i64) -> i64 {
+    if code == 0 || code == 1 {
+        return code;
+    }
+    if code >= 20 {
+        return 2;
+    }
+    return 3;
+}
+
+// The code kept after one more line: the higher rank wins; on the same rank the
+// earlier line stays.
+fn lst_fold(kept: i64, code: i64) -> i64 {
+    if lst_rank(code) > lst_rank(kept) {
+        return code;
+    }
+    return kept;
+}
+
+// Result code of the list text buf[0..len): code 14 for a text over 4,096 bytes, else one
+// scan over its bytes. Each byte gets one class, once: 0 a digit, 1 "-", 2 a comma, 3 a
+// line feed, 4 any other byte. Class 0 and 1 move the state of the open field; a comma
+// closes a field; a line feed closes the line and folds its code. After the scan, the
+// first code that applies: 10 (a byte of class 4), 13 (an empty line, or no line feed at
+// the end), the kept line code, or 24 (no line has A = 0; the empty text too).
+pub fn lst_classify(buf: i64, len: i64) -> i64 {
+    if len > 4096 {
+        return 14;
+    }
+    let mut kept: i64 = 0;
+    let mut commas: i64 = 0;
+    let mut first: i64 = 0;
+    let mut cur: i64 = 0;
+    let mut stray: i64 = 0;
+    let mut blank: i64 = 0;
+    let mut prev: i64 = 3;
+    let mut k: i64 = 0;
+    while k < len {
+        let c: i64 = lst_at(buf, k);
+        let d: i64 = c - 48;
+        let mut cls: i64 = 4;
+        if d >= 0 && d <= 9 {
+            cls = 0;
+        }
+        if c == 45 {
+            cls = 1;
+        }
+        if c == 44 {
+            cls = 2;
+        }
+        if c == 10 {
+            cls = 3;
+        }
+        if cls <= 1 {
+            cur = lst_field_next(cur, cls, d);
+        }
+        if cls == 2 {
+            if commas == 0 {
+                first = cur;
+            }
+            commas = commas + 1;
+            cur = 0;
+        }
+        if cls == 3 {
+            if prev == 3 {
+                blank = 1;
+            }
+            kept = lst_fold(kept, lst_line_code(commas, first, cur));
+            commas = 0;
+            cur = 0;
+        }
+        if cls == 4 {
+            stray = 1;
+        }
+        prev = cls;
+        k = k + 1;
+    }
+    if stray == 1 {
+        return 10;
+    }
+    if prev != 3 || blank == 1 {
+        return 13;
+    }
+    if kept == 0 {
+        return 24;
+    }
+    return kept;
+}
+
+// Mode list: one line "L <code>", exit 0; exit 2 with no output when the file at the
+// NUL-terminated path p cannot be read.
+pub fn lst_run(p: i64) -> i64 {
+    let buf: i64 = __mind_alloc(4097 + 64);
+    let len: i64 = tx_read_file(p, buf, 4097);
+    if len < 0 {
+        return 2;
+    }
+    let out: i64 = __mind_alloc(64);
+    let mut pos: i64 = tx_byte(out, 0, 76);
+    pos = tx_byte(out, pos, 32);
+    pos = tx_decimal(out, pos, lst_classify(buf, len));
+    pos = tx_byte(out, pos, 10);
+    return tx_emit(1, out, pos);
+}

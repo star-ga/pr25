@@ -1,0 +1,240 @@
+// modes: table, why, fires and claims over the rule set of a rules folder. Native
+// backend, i64 only. Record form of INTERFACE.md A11: line 27 * s + e + 1 holds the
+// step result of (s, e), s 0..8191, e 0..26, each line ends with one line feed.
+import io;
+import rules;
+import step;
+
+// Mode table: the 221,184 records of the rule set rs.
+pub fn md_table(rs: i64) -> i64 {
+    let buf: i64 = io_zalloc(221184 * 7 + 64);
+    let mut p: i64 = 0;
+    let mut s: i64 = 0;
+    while s < 8192 {
+        let mut e: i64 = 0;
+        while e < 27 {
+            p = io_dec(buf, p, st_step(rs, s, e));
+            __mind_store_i8(buf + p, 10);
+            p = p + 1;
+            e = e + 1;
+        }
+        s = s + 1;
+    }
+    return io_outn(buf, p);
+}
+
+// Mode why: the id of the first row that matches (s, e), or "none" (step 4 of FORMAT.txt).
+pub fn md_why(rs: i64, s: i64, e: i64) -> i64 {
+    let i: i64 = st_first(rs, s, e);
+    if i == 0 {
+        print("none\n");
+        return 0;
+    }
+    return io_line(io_ld(io_ld(rs, i), 0));
+}
+
+// Breadth-first search from the initial state 1023 (INTERFACE.md A7) over all 27
+// events; seen[s] = 1 for each reachable state. The count of reachable states.
+pub fn md_reach(rs: i64, seen: i64) -> i64 {
+    let q: i64 = io_zalloc(8 * 8192);
+    io_st(q, 0, 1023);
+    __mind_store_i8(seen + 1023, 1);
+    let mut head: i64 = 0;
+    let mut tail: i64 = 1;
+    while head < tail {
+        let s: i64 = io_ld(q, head);
+        let mut e: i64 = 0;
+        while e < 27 {
+            let nx: i64 = st_step(rs, s, e) / 4;
+            if io_byte(seen, nx) == 0 {
+                __mind_store_i8(seen + nx, 1);
+                io_st(q, tail, nx);
+                tail = tail + 1;
+            }
+            e = e + 1;
+        }
+        head = head + 1;
+    }
+    return tail;
+}
+
+// "<c> <v>" then a line feed; c is one byte.
+fn md_kv(c: i64, v: i64) -> i64 {
+    let s: i64 = io_new(32);
+    io_add8(s, c, 32, 0, 0, 0, 0, 0, 0);
+    return io_line(io_adddec(s, v));
+}
+
+// "<c> <id>" and, when v >= 0, " <v>", then a line feed.
+fn md_row_line(c: i64, id: i64, v: i64) -> i64 {
+    let s: i64 = io_new(64);
+    io_add8(s, c, 32, 0, 0, 0, 0, 0, 0);
+    io_addz(s, id);
+    if v >= 0 {
+        io_add8(s, 32, 0, 0, 0, 0, 0, 0, 0);
+        io_adddec(s, v)
+    }
+    return io_line(s);
+}
+
+// Mode fires (variant 0): "S <states> <transitions>" for the states reachable from 1023,
+// "R <id> <count>" for each base row in file order (the reachable transitions that the
+// row fires), "N <count>" for the reachable transitions that no row matches, then
+// "Z <id>" for each row with count 0.
+pub fn md_fires(rs: i64) -> i64 {
+    let seen: i64 = io_zalloc(8192);
+    let states: i64 = md_reach(rs, seen);
+    let cnt: i64 = io_zalloc(8 * 65);
+    let mut s: i64 = 0;
+    while s < 8192 {
+        if io_byte(seen, s) == 1 {
+            let mut e: i64 = 0;
+            while e < 27 {
+                let i: i64 = st_first(rs, s, e);
+                io_st(cnt, i, io_ld(cnt, i) + 1);
+                e = e + 1;
+            }
+        }
+        s = s + 1;
+    }
+    let h: i64 = io_new(48);
+    io_add8(h, 83, 32, 0, 0, 0, 0, 0, 0);
+    io_adddec(h, states);
+    io_add8(h, 32, 0, 0, 0, 0, 0, 0, 0);
+    io_line(io_adddec(h, 27 * states));
+    let mut i: i64 = 1;
+    while i <= io_ld(rs, 0) {
+        md_row_line(82, io_ld(io_ld(rs, i), 0), io_ld(cnt, i));
+        i = i + 1;
+    }
+    md_kv(78, io_ld(cnt, 0));
+    i = 1;
+    while i <= io_ld(rs, 0) {
+        if io_ld(cnt, i) == 0 {
+            md_row_line(90, io_ld(io_ld(rs, i), 0), 0 - 1)
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+// The closed form of INTERFACE.md A8: 1 when s is reachable in variant 0. Permit 0:
+// binding 0; permits 1 and 3: binding 0 or the nine conditions; permit 2: binding 1 and
+// the nine conditions.
+fn md_closed(s: i64) -> i64 {
+    let pm: i64 = (s / 1024) % 4;
+    let b: i64 = s / 4096;
+    let nine: i64 = md_is(s % 512, 511);
+    if pm == 0 {
+        return 1 - b;
+    }
+    if pm == 2 {
+        return b * nine;
+    }
+    if b == 0 {
+        return 1;
+    }
+    return nine;
+}
+
+fn md_is(a: i64, b: i64) -> i64 {
+    if a == b {
+        return 1;
+    }
+    return 0;
+}
+
+// Print "  PASS  <text>" or "  FAIL  <text>"; give ok.
+fn md_say(ok: i64, text: i64) -> i64 {
+    if ok == 1 {
+        print("  PASS  ");
+    } else {
+        print("  FAIL  ");
+    }
+    io_line(text);
+    return ok;
+}
+
+// claims 1: the BFS of the variant 0 rows from 1023 gives 3,078 states and 83,106
+// transitions (Note p2), and its set equals the closed form of INTERFACE.md A8.
+fn md_claim_reach(dir: i64) -> i64 {
+    let rs: i64 = rl_load(dir, 0);
+    if rs == 0 {
+        return 0;
+    }
+    let seen: i64 = io_zalloc(8192);
+    let states: i64 = md_reach(rs, seen);
+    let mut off: i64 = 0;
+    let mut s: i64 = 0;
+    while s < 8192 {
+        if io_byte(seen, s) != md_closed(s) {
+            off = off + 1;
+        }
+        s = s + 1;
+    }
+    let t: i64 = io_adddec(io_new(160), states);
+    // " states, 27 per state; states off the A8 closed form: "
+    io_add8(t, 32, 115, 116, 97, 116, 101, 115, 44);
+    io_add8(t, 32, 50, 55, 32, 112, 101, 114, 32);
+    io_add8(t, 115, 116, 97, 116, 101, 59, 32, 115);
+    io_add8(t, 116, 97, 116, 101, 115, 32, 111, 102);
+    io_add8(t, 102, 32, 116, 104, 101, 32, 65, 56);
+    io_add8(t, 32, 99, 108, 111, 115, 101, 100, 32);
+    io_add8(t, 102, 111, 114, 109, 58, 32, 0, 0);
+    io_adddec(t, off);
+    return md_say(md_is(states, 3078) * md_is(off, 0), t);
+}
+
+// claims 2: in the rule set of variant k no pair (s, e) matches two rows (FORMAT.txt).
+fn md_claim_one(dir: i64, k: i64) -> i64 {
+    let rs: i64 = rl_load(dir, k);
+    if rs == 0 {
+        return 0;
+    }
+    let mut two: i64 = 0;
+    let mut s: i64 = 0;
+    while s < 8192 {
+        let mut e: i64 = 0;
+        while e < 27 {
+            if st_nmatch(rs, s, e) > 1 {
+                two = two + 1;
+            }
+            e = e + 1;
+        }
+        s = s + 1;
+    }
+    let t: i64 = io_new(96);
+    // "variant "
+    io_add8(t, 118, 97, 114, 105, 97, 110, 116, 32);
+    io_adddec(t, k);
+    // ": pairs that match two or more rows: "
+    io_add8(t, 58, 32, 112, 97, 105, 114, 115, 32);
+    io_add8(t, 116, 104, 97, 116, 32, 109, 97, 116);
+    io_add8(t, 99, 104, 32, 116, 119, 111, 32, 111);
+    io_add8(t, 114, 32, 109, 111, 114, 101, 32, 114);
+    io_add8(t, 111, 119, 115, 58, 32, 0, 0, 0);
+    io_adddec(t, two);
+    return md_say(md_is(two, 0), t);
+}
+
+// Mode claims: the two claims above for variants 0..23; 0 when all hold, else 1.
+// 3 when a rule set of variant 0..23 is refused (the reason is printed once).
+pub fn md_claims(dir: i64) -> i64 {
+    let mut k: i64 = 0;
+    while k <= 23 {
+        if rl_load(dir, k) == 0 {
+            return 3;
+        }
+        k = k + 1;
+    }
+    let mut ok: i64 = md_claim_reach(dir);
+    k = 0;
+    while k <= 23 {
+        ok = ok * md_claim_one(dir, k);
+        k = k + 1;
+    }
+    if ok == 1 {
+        return 0;
+    }
+    return 1;
+}

@@ -1,0 +1,608 @@
+// Result keys of a gate run (prefix res_). Native backend, i64 only.
+// Each gate stores every number that it prints under a key "<gate id>.<name>" (gate id
+// g00 to g16). A key is 1 to 96 bytes of a-z, 0-9, '_', '.', '-'. A value is a decimal
+// integer, 64 lower-case hex digits, or a word (printable ASCII, no space). Mode
+// results-write writes the store and the lines of mind_reference/evidence/TRACE_HASHES.txt
+// as results/results.txt: one "key value" line per key, keys in byte order, a final line
+// feed. The store of a context is slot 15 of the context table (run.mind uses 0 to 11).
+import io;
+import run;
+
+// The largest count of lines in one store.
+fn res_cap() -> i64 {
+    return 4096;
+}
+
+// The store of ctx: slot 0 the count, slots 1.. the lines "key value" (no line feed).
+fn res_store(ctx: i64) -> i64 {
+    if io_ld(ctx, 15) == 0 {
+        io_st(ctx, 15, io_zalloc(8 * (res_cap() + 1)))
+    }
+    return io_ld(ctx, 15);
+}
+
+// 1 when byte c may stand in a key.
+fn res_key_byte(c: i64) -> i64 {
+    if (c >= 97 && c <= 122) || (c >= 48 && c <= 57) {
+        return 1;
+    }
+    if c == 95 || c == 46 || c == 45 {
+        return 1;
+    }
+    return 0;
+}
+
+// 1 when the n bytes at key are a key: 1 to 96 bytes, each one a key byte.
+pub fn res_key_ok(key: i64, n: i64) -> i64 {
+    if n < 1 || n > 96 {
+        return 0;
+    }
+    let mut i: i64 = 0;
+    while i < n {
+        if res_key_byte(io_byte(key, i)) == 0 {
+            return 0;
+        }
+        i = i + 1;
+    }
+    return 1;
+}
+
+// The index of the line of store st whose key is the n bytes at key, or 0.
+fn res_find(st: i64, key: i64, n: i64) -> i64 {
+    let mut k: i64 = 1;
+    while k <= io_ld(st, 0) {
+        let l: i64 = io_ld(st, k);
+        if io_first_diff(l, n, key, n) < 0 && io_byte(l, n) == 32 {
+            return k;
+        }
+        k = k + 1;
+    }
+    return 0;
+}
+
+// Store the line "key value": 1 stored; 0 refused (a malformed key, a key stored before
+// in this context, an empty value, a full store).
+fn res_put(ctx: i64, key: i64, n: i64, val: i64, vn: i64) -> i64 {
+    if res_key_ok(key, n) == 0 || vn < 1 {
+        return 0;
+    }
+    let st: i64 = res_store(ctx);
+    let c: i64 = io_ld(st, 0);
+    if c >= res_cap() || res_find(st, key, n) != 0 {
+        return 0;
+    }
+    let l: i64 = io_add8(io_addn(io_new(n + 1 + vn), key, n), 32, 0, 0, 0, 0, 0, 0, 0);
+    io_st(st, c + 1, io_addn(l, val, vn));
+    io_st(st, 0, c + 1);
+    return 1;
+}
+
+// The count of values refused by res_int, res_hex and res_word in this context (slot 13
+// of the context table). Mode results-write and G15 part 1 fail when it is not 0.
+pub fn res_refused(ctx: i64) -> i64 {
+    return io_ld(ctx, 13);
+}
+
+// r (1 stored, 0 refused); a refusal adds 1 to slot 13 of ctx.
+fn res_seen(ctx: i64, r: i64) -> i64 {
+    if r == 0 {
+        io_st(ctx, 13, io_ld(ctx, 13) + 1)
+    }
+    return r;
+}
+
+pub fn res_int(ctx: i64, key: i64, key_len: i64, v: i64) -> i64 {
+    let t: i64 = io_zalloc(24);
+    let p: i64 = io_dec(t, 0, v);
+    if p < 0 {
+        return res_seen(ctx, 0);
+    }
+    return res_seen(ctx, res_put(ctx, key, key_len, t, p));
+}
+
+// hex: the address of 64 lower-case hex digits.
+pub fn res_hex(ctx: i64, key: i64, key_len: i64, hex: i64) -> i64 {
+    let mut i: i64 = 0;
+    while i < 64 {
+        let c: i64 = io_byte(hex, i);
+        if (c < 48 || c > 57) && (c < 97 || c > 102) {
+            return res_seen(ctx, 0);
+        }
+        i = i + 1;
+    }
+    return res_seen(ctx, res_put(ctx, key, key_len, hex, 64));
+}
+
+// w: 1 to 256 printable ASCII bytes other than the space (33 to 126).
+pub fn res_word(ctx: i64, key: i64, key_len: i64, w: i64, w_len: i64) -> i64 {
+    if w_len < 1 || w_len > 256 {
+        return res_seen(ctx, 0);
+    }
+    let mut i: i64 = 0;
+    while i < w_len {
+        let c: i64 = io_byte(w, i);
+        if c < 33 || c > 126 {
+            return res_seen(ctx, 0);
+        }
+        i = i + 1;
+    }
+    return res_seen(ctx, res_put(ctx, key, key_len, w, w_len));
+}
+
+// The forms with a zero-ended key (and word): the length is the string length.
+pub fn res_ki(ctx: i64, k: i64, v: i64) -> i64 {
+    return res_int(ctx, k, io_len(k), v);
+}
+
+pub fn res_kh(ctx: i64, k: i64, hex: i64) -> i64 {
+    return res_hex(ctx, k, io_len(k), hex);
+}
+
+pub fn res_kw(ctx: i64, k: i64, w: i64) -> i64 {
+    return res_word(ctx, k, io_len(k), w, io_len(w));
+}
+
+// The key "g<NN>." + mid (each '/' written '.') + "." + name; mid 0: "g<NN>." + name.
+pub fn res_key(gate: i64, mid: i64, name: i64) -> i64 {
+    let mut ml: i64 = 0;
+    if mid != 0 {
+        ml = io_len(mid);
+    }
+    let k: i64 = io_new(ml + io_len(name) + 8);
+    io_add8(k, 103, 48 + gate / 10, 48 + gate % 10, 46, 0, 0, 0, 0);
+    let mut i: i64 = 0;
+    while i < ml {
+        let mut c: i64 = io_byte(mid, i);
+        if c == 47 {
+            c = 46;
+        }
+        io_add8(k, c, 0, 0, 0, 0, 0, 0, 0);
+        i = i + 1;
+    }
+    if ml > 0 {
+        io_add8(k, 46, 0, 0, 0, 0, 0, 0, 0)
+    }
+    return io_addz(k, name);
+}
+
+// G14's numbers of one listed file, as its result line prints them: "g14.<mid>.emit_rc",
+// then for a deterministic file (det 1) "det_rc" = v1 (verify --require-deterministic);
+// else "verify_rc" = v1 and "det_rc" = v2. mid: "<project>/<stem>". The count stored.
+pub fn res_g14_rcs(ctx: i64, mid: i64, det: i64, rc: i64, v1: i64, v2: i64) -> i64 {
+    // "emit_rc", "det_rc", "verify_rc"
+    let er: i64 = io_add8(io_new(16), 101, 109, 105, 116, 95, 114, 99, 0);
+    let dr: i64 = io_add8(io_new(16), 100, 101, 116, 95, 114, 99, 0, 0);
+    let vr: i64 = io_add8(io_add8(io_new(16), 118, 101, 114, 105, 102, 121, 95, 114), 99, 0, 0, 0, 0, 0, 0, 0);
+    let n: i64 = res_ki(ctx, res_key(14, mid, er), rc);
+    if det == 1 {
+        return n + res_ki(ctx, res_key(14, mid, dr), v1);
+    }
+    return n + res_ki(ctx, res_key(14, mid, vr), v1) + res_ki(ctx, res_key(14, mid, dr), v2);
+}
+
+// Store each line "key value" of the n bytes at a (each line ends with a line feed).
+// The count stored, or -1 at the first line that is refused.
+pub fn res_add_lines(ctx: i64, a: i64, n: i64) -> i64 {
+    let mut stored: i64 = 0;
+    let mut i: i64 = 0;
+    while i < n {
+        let mut e: i64 = i;
+        while e < n && io_byte(a, e) != 10 {
+            e = e + 1;
+        }
+        let mut sp: i64 = i;
+        while sp < e && io_byte(a, sp) != 32 {
+            sp = sp + 1;
+        }
+        if e >= n || sp + 1 >= e || res_word(ctx, a + i, sp - i, a + sp + 1, e - sp - 1) == 0 {
+            return 0 - 1;
+        }
+        stored = stored + 1;
+        i = e + 1;
+    }
+    return stored;
+}
+
+// 1 when string a comes before string b in byte order.
+pub fn res_before(a: i64, b: i64) -> i64 {
+    let mut i: i64 = 0;
+    while io_byte(a, i) == io_byte(b, i) && io_byte(a, i) != 0 {
+        i = i + 1;
+    }
+    if io_byte(a, i) < io_byte(b, i) {
+        return 1;
+    }
+    return 0;
+}
+
+// The lines of the store in byte order, each with a line feed, as a new string. The keys
+// differ and a space sorts before every key byte, so the line order is the key order.
+pub fn res_text(ctx: i64) -> i64 {
+    let st: i64 = res_store(ctx);
+    let n: i64 = io_ld(st, 0);
+    let ord: i64 = io_zalloc(8 * (n + 1));
+    let mut size: i64 = 8;
+    let mut i: i64 = 1;
+    while i <= n {
+        let l: i64 = io_ld(st, i);
+        size = size + io_len(l) + 1;
+        let mut j: i64 = i;
+        while j > 1 && res_before(l, io_ld(ord, j - 1)) == 1 {
+            io_st(ord, j, io_ld(ord, j - 1));
+            j = j - 1;
+        }
+        io_st(ord, j, l);
+        i = i + 1;
+    }
+    let s: i64 = io_new(size);
+    i = 1;
+    while i <= n {
+        io_add8(io_addz(s, io_ld(ord, i)), 10, 0, 0, 0, 0, 0, 0, 0);
+        i = i + 1;
+    }
+    return s;
+}
+
+// The value of key k (zero-ended) in the store, as a new string, or 0.
+pub fn res_value(ctx: i64, k: i64) -> i64 {
+    let st: i64 = res_store(ctx);
+    let i: i64 = res_find(st, k, io_len(k));
+    if i == 0 {
+        return 0;
+    }
+    let l: i64 = io_ld(st, i);
+    return io_addz(io_new(io_len(l)), l + io_len(k) + 1);
+}
+
+// "evidence/TRACE_HASHES.txt" below mind_reference/.
+fn res_trace_path() -> i64 {
+    let p: i64 = run_add_mr(io_new(64));
+    io_add8(p, 101, 118, 105, 100, 101, 110, 99, 101);
+    io_add8(p, 47, 84, 82, 65, 67, 69, 95, 72);
+    io_add8(p, 65, 83, 72, 69, 83, 46, 116, 120);
+    return io_add8(p, 116, 0, 0, 0, 0, 0, 0, 0);
+}
+
+// "results/<name>" for the file name t (zero-ended).
+pub fn res_path(t: i64) -> i64 {
+    let p: i64 = io_new(io_len(t) + 16);
+    io_add8(p, 114, 101, 115, 117, 108, 116, 115, 47);
+    return io_addz(p, t);
+}
+
+// "results.txt"
+pub fn res_results_name() -> i64 {
+    let s: i64 = io_new(16);
+    io_add8(s, 114, 101, 115, 117, 108, 116, 115, 46);
+    return io_add8(s, 116, 120, 116, 0, 0, 0, 0, 0);
+}
+
+// Add the lines of mind_reference/evidence/TRACE_HASHES.txt of the root to the store
+// (once per context: slot 14 of the context marks it). 1, or 0 with a FAIL line (also
+// when a value of this context was refused, so that no refused key is missed).
+pub fn res_merge_evidence(ctx: i64) -> i64 {
+    if res_refused(ctx) != 0 {
+        print("  FAIL  ");
+        io_out(io_adddec(io_new(24), res_refused(ctx)));
+        print(" result value(s) refused in this run (a malformed or repeated key, or a malformed value)\n");
+        return 0;
+    }
+    if io_ld(ctx, 14) == 1 {
+        return 1;
+    }
+    let b: i64 = io_read(run_ctx_root(ctx), res_trace_path());
+    if b == 0 {
+        print("  FAIL  cannot read mind_reference/evidence/TRACE_HASHES.txt\n");
+        return 0;
+    }
+    if res_add_lines(ctx, io_blob_addr(b), io_blob_len(b)) < 0 {
+        print("  FAIL  a line of mind_reference/evidence/TRACE_HASHES.txt is not a new key and a word\n");
+        return 0;
+    }
+    io_st(ctx, 14, 1);
+    return 1;
+}
+
+// results-write: the store with the evidence lines, written to results/results.txt of the
+// root. 0 written, 1 not written (a FAIL line says why).
+pub fn res_write(ctx: i64) -> i64 {
+    if res_merge_evidence(ctx) == 0 {
+        return 1;
+    }
+    let t: i64 = res_text(ctx);
+    if io_write(run_ctx_root(ctx), res_path(res_results_name()), t, io_len(t)) != 0 {
+        print("  FAIL  cannot write results/results.txt (the folder results/ must exist)\n");
+        return 1;
+    }
+    print("  PASS  wrote results/results.txt: ");
+    io_out(io_adddec(io_new(24), io_ld(res_store(ctx), 0)));
+    print(" keys\n");
+    return 0;
+}
+
+// The item i (from 0) of the block v, whose items each end with '|', as a new string.
+pub fn res_item(v: i64, i: i64) -> i64 {
+    let mut p: i64 = 0;
+    let mut k: i64 = 0;
+    while k < i {
+        while io_byte(v, p) != 124 {
+            p = p + 1;
+        }
+        p = p + 1;
+        k = k + 1;
+    }
+    let mut e: i64 = p;
+    while io_byte(v, e) != 124 {
+        e = e + 1;
+    }
+    return io_addn(io_new(e - p + 1), v + p, e - p);
+}
+
+// Two decimal digits of v (0 to 99) appended to s.
+fn res_d2(s: i64, v: i64) -> i64 {
+    return io_add8(s, 48 + v / 10, 48 + v % 10, 0, 0, 0, 0, 0, 0);
+}
+
+// "YYYY-MM-DDTHH:MM:SSZ" of t seconds after 1970-01-01T00:00:00Z (t >= 0), by the days to
+// civil date steps of the proleptic Gregorian calendar (eras of 146097 days).
+pub fn res_utc(t: i64) -> i64 {
+    let z: i64 = t / 86400 + 719468;
+    let sec: i64 = t % 86400;
+    let era: i64 = z / 146097;
+    let doe: i64 = z - era * 146097;
+    let yoe: i64 = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let doy: i64 = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp: i64 = (5 * doy + 2) / 153;
+    let mut m: i64 = mp + 3;
+    if mp >= 10 {
+        m = mp - 9;
+    }
+    let mut y: i64 = yoe + era * 400;
+    if m <= 2 {
+        y = y + 1;
+    }
+    let s: i64 = io_adddec(io_new(32), y);
+    res_d2(io_add8(s, 45, 0, 0, 0, 0, 0, 0, 0), m);
+    res_d2(io_add8(s, 45, 0, 0, 0, 0, 0, 0, 0), doy - (153 * mp + 2) / 5 + 1);
+    res_d2(io_add8(s, 84, 0, 0, 0, 0, 0, 0, 0), sec / 3600);
+    res_d2(io_add8(s, 58, 0, 0, 0, 0, 0, 0, 0), sec / 60 % 60);
+    res_d2(io_add8(s, 58, 0, 0, 0, 0, 0, 0, 0), sec % 60);
+    return io_add8(s, 90, 0, 0, 0, 0, 0, 0, 0);
+}
+
+// The fixed vectors of unit-res, items 0 to 21.
+fn res_t_vec() -> i64 {
+    let v: i64 = io_new(368);
+    io_add8(v, 103, 48, 55, 46, 115, 116, 97, 116);
+    io_add8(v, 101, 115, 124, 103, 49, 51, 46, 108);
+    io_add8(v, 105, 110, 107, 49, 124, 102, 111, 114);
+    io_add8(v, 109, 97, 116, 116, 105, 110, 103, 45);
+    io_add8(v, 111, 110, 108, 121, 124, 103, 48, 55);
+    io_add8(v, 46, 115, 116, 97, 116, 101, 95, 120);
+    io_add8(v, 124, 97, 45, 98, 95, 99, 46, 57);
+    io_add8(v, 124, 71, 48, 55, 46, 120, 124, 103);
+    io_add8(v, 48, 55, 32, 120, 124, 103, 48, 55);
+    io_add8(v, 47, 120, 124, 97, 32, 98, 124, 101);
+    io_add8(v, 118, 105, 100, 101, 110, 99, 101, 46);
+    io_add8(v, 109, 46, 109, 97, 105, 110, 46, 116);
+    io_add8(v, 114, 97, 99, 101, 95, 104, 97, 115);
+    io_add8(v, 104, 32, 124, 66, 97, 100, 32, 120);
+    io_add8(v, 10, 124, 103, 48, 52, 46, 109, 111);
+    io_add8(v, 100, 101, 108, 46, 112, 97, 99, 107);
+    io_add8(v, 46, 101, 108, 102, 95, 115, 104, 97);
+    io_add8(v, 50, 53, 54, 124, 109, 111, 100, 101);
+    io_add8(v, 108, 47, 112, 97, 99, 107, 124, 101);
+    io_add8(v, 108, 102, 95, 115, 104, 97, 50, 53);
+    io_add8(v, 54, 124, 51, 48, 55, 56, 124, 49);
+    io_add8(v, 57, 55, 48, 45, 48, 49, 45, 48);
+    io_add8(v, 49, 84, 48, 48, 58, 48, 48, 58);
+    io_add8(v, 48, 48, 90, 124, 50, 48, 48, 48);
+    io_add8(v, 45, 48, 50, 45, 50, 57, 84, 48);
+    io_add8(v, 48, 58, 48, 48, 58, 48, 48, 90);
+    io_add8(v, 124, 50, 48, 50, 54, 45, 49, 49);
+    io_add8(v, 45, 49, 56, 84, 49, 49, 58, 48);
+    io_add8(v, 54, 58, 52, 48, 90, 124, 97, 45);
+    io_add8(v, 98, 95, 99, 46, 57, 32, 55, 10);
+    io_add8(v, 101, 118, 105, 100, 101, 110, 99, 101);
+    io_add8(v, 46, 109, 46, 109, 97, 105, 110, 46);
+    io_add8(v, 116, 114, 97, 99, 101, 95, 104, 97);
+    io_add8(v, 115, 104, 32, 124, 10, 103, 48, 52);
+    io_add8(v, 46, 109, 111, 100, 101, 108, 46, 112);
+    io_add8(v, 97, 99, 107, 46, 101, 108, 102, 95);
+    io_add8(v, 115, 104, 97, 50, 53, 54, 32, 124);
+    io_add8(v, 10, 103, 48, 55, 46, 115, 116, 97);
+    io_add8(v, 116, 101, 95, 120, 32, 45, 53, 10);
+    io_add8(v, 103, 48, 55, 46, 115, 116, 97, 116);
+    io_add8(v, 101, 115, 32, 51, 48, 55, 56, 10);
+    io_add8(v, 103, 49, 51, 46, 108, 105, 110, 107);
+    io_add8(v, 49, 32, 102, 111, 114, 109, 97, 116);
+    io_add8(v, 116, 105, 110, 103, 45, 111, 110, 108);
+    io_add8(v, 121, 10, 124, 120, 32, 49, 124, 0);
+    return v;
+}
+
+// unit-res: count one result (cnt slot 0 pass, slot 1 fail) and start its line.
+fn res_t_say(cnt: i64, ok: i64) -> i64 {
+    if ok == 1 {
+        io_st(cnt, 0, io_ld(cnt, 0) + 1);
+        print("  PASS  unit-res ");
+        return 1;
+    }
+    io_st(cnt, 1, io_ld(cnt, 1) + 1);
+    print("  FAIL  unit-res ");
+    return 0;
+}
+
+fn res_t_is(a: i64, b: i64) -> i64 {
+    if a == b {
+        return 1;
+    }
+    return 0;
+}
+
+// 64 hex digits: "0123456789abcdef" four times; upper 1: the letters in upper case.
+fn res_t_hex(upper: i64) -> i64 {
+    let h: i64 = io_new(64);
+    let mut i: i64 = 0;
+    while i < 64 {
+        let d: i64 = i % 16;
+        let mut c: i64 = 48 + d;
+        if d > 9 {
+            c = 87 + d - 32 * upper;
+        }
+        io_add8(h, c, 0, 0, 0, 0, 0, 0, 0);
+        i = i + 1;
+    }
+    return h;
+}
+
+// A key of n bytes 'z'.
+fn res_t_z(n: i64) -> i64 {
+    let k: i64 = io_new(n);
+    let mut i: i64 = 0;
+    while i < n {
+        io_add8(k, 122, 0, 0, 0, 0, 0, 0, 0);
+        i = i + 1;
+    }
+    return k;
+}
+
+// unit-res: six keys stored out of byte order, then the refusals; the count stays 6.
+fn res_t_store(cnt: i64, ctx: i64, v: i64) -> i64 {
+    let h: i64 = res_t_hex(0);
+    let mut ok: i64 = res_ki(ctx, res_item(v, 0), 3078);
+    ok = ok + res_kw(ctx, res_item(v, 1), res_item(v, 2));
+    ok = ok + res_kh(ctx, res_key(4, res_item(v, 12), res_item(v, 13)), h);
+    ok = ok + res_ki(ctx, res_item(v, 3), 0 - 5) + res_ki(ctx, res_item(v, 4), 7);
+    let ev: i64 = io_addz(io_addz(io_new(128), res_item(v, 9)), h);
+    io_add8(ev, 10, 0, 0, 0, 0, 0, 0, 0);
+    ok = ok + res_add_lines(ctx, ev, io_len(ev));
+    res_t_say(cnt, res_t_is(ok, 6));
+    print("six keys stored: integer, word, hex, negative integer, all key byte kinds, one evidence line\n");
+    let mut bad: i64 = res_ki(ctx, res_item(v, 5), 1) + res_ki(ctx, res_item(v, 6), 1);
+    bad = bad + res_ki(ctx, res_item(v, 7), 1) + res_int(ctx, res_item(v, 0), 0, 1);
+    res_t_say(cnt, res_t_is(bad + res_ki(ctx, res_t_z(97), 1), 0));
+    print("malformed keys refused: upper case, a space, a slash, length 0, length 97\n");
+    res_t_say(cnt, res_t_is(res_ki(ctx, res_item(v, 0), 1), 0));
+    print("a key stored twice is refused\n");
+    let k9: i64 = res_key(9, 0, res_item(v, 13));
+    let mut badv: i64 = res_kh(ctx, k9, res_t_hex(1)) + res_kw(ctx, k9, res_item(v, 8));
+    badv = badv + res_kw(ctx, k9, io_add8(io_new(8), 97, 200, 98, 0, 0, 0, 0, 0));
+    badv = badv + res_ki(ctx, k9, 0 - 9223372036854775807 - 1);
+    badv = badv + res_add_lines(ctx, res_item(v, 10), 6) + res_add_lines(ctx, res_item(v, 21), 3);
+    res_t_say(cnt, res_t_is(badv * 10 + io_ld(res_store(ctx), 0), 0 - 14));
+    print("values refused: upper-case hex, a word with a space or a byte over 126, the i64 minimum, two bad lines; 6 keys\n");
+    let c2: i64 = io_zalloc(8 * 16);
+    res_t_say(cnt, res_t_is(res_ki(c2, res_t_z(96), 0), 1));
+    print("a key of 96 bytes is stored\n");
+    return 0;
+}
+
+// unit-res: the sorted text, the key form, a value, the UTC form.
+fn res_t_text(cnt: i64, ctx: i64, v: i64) -> i64 {
+    let h: i64 = res_t_hex(0);
+    let w: i64 = io_addz(io_addz(io_addz(io_addz(io_new(400), res_item(v, 18)), h), res_item(v, 19)), h);
+    io_addz(w, res_item(v, 20));
+    res_t_say(cnt, io_eq(res_text(ctx), w));
+    print("the text of the store is the six lines in byte order, each with a line feed\n");
+    res_t_say(cnt, io_eq(res_key(4, res_item(v, 12), res_item(v, 13)), res_item(v, 11)));
+    print("key of gate 4, model/pack, elf_sha256 is g04.model.pack.elf_sha256\n");
+    res_t_say(cnt, io_eq(res_value(ctx, res_item(v, 0)), res_item(v, 14)));
+    print("value of g07.states is 3078\n");
+    let mut u: i64 = io_eq(res_utc(0), res_item(v, 15)) + io_eq(res_utc(951782400), res_item(v, 16));
+    u = u + io_eq(res_utc(1795000000), res_item(v, 17));
+    res_t_say(cnt, res_t_is(u, 3));
+    print("UTC form of 0, 951782400 (a 29 February) and 1795000000\n");
+    return 0;
+}
+
+// unit-res: G14's keys of a nondeterministic file and of a deterministic file.
+fn res_t_g14(cnt: i64) -> i64 {
+    let c: i64 = io_zalloc(8 * 16);
+    let a: i64 = io_new(16);
+    // "model/pack/main"
+    io_add8(a, 109, 111, 100, 101, 108, 47, 112, 97);
+    io_add8(a, 99, 107, 47, 109, 97, 105, 110, 0);
+    let b: i64 = io_new(16);
+    // "gate/res"
+    io_add8(b, 103, 97, 116, 101, 47, 114, 101, 115);
+    let n: i64 = res_g14_rcs(c, a, 0, 0 - 1, 0, 1) + res_g14_rcs(c, b, 1, 0, 0, 7);
+    let e: i64 = io_new(144);
+    // "g14.gate.res.det_rc 0\n...emit_rc 0\n...main.det_rc 1\n...main.emit_rc -1\n...main.verify_rc 0\n"
+    io_add8(e, 103, 49, 52, 46, 103, 97, 116, 101);
+    io_add8(e, 46, 114, 101, 115, 46, 100, 101, 116);
+    io_add8(e, 95, 114, 99, 32, 48, 10, 103, 49);
+    io_add8(e, 52, 46, 103, 97, 116, 101, 46, 114);
+    io_add8(e, 101, 115, 46, 101, 109, 105, 116, 95);
+    io_add8(e, 114, 99, 32, 48, 10, 103, 49, 52);
+    io_add8(e, 46, 109, 111, 100, 101, 108, 46, 112);
+    io_add8(e, 97, 99, 107, 46, 109, 97, 105, 110);
+    io_add8(e, 46, 100, 101, 116, 95, 114, 99, 32);
+    io_add8(e, 49, 10, 103, 49, 52, 46, 109, 111);
+    io_add8(e, 100, 101, 108, 46, 112, 97, 99, 107);
+    io_add8(e, 46, 109, 97, 105, 110, 46, 101, 109);
+    io_add8(e, 105, 116, 95, 114, 99, 32, 45, 49);
+    io_add8(e, 10, 103, 49, 52, 46, 109, 111, 100);
+    io_add8(e, 101, 108, 46, 112, 97, 99, 107, 46);
+    io_add8(e, 109, 97, 105, 110, 46, 118, 101, 114);
+    io_add8(e, 105, 102, 121, 95, 114, 99, 32, 48);
+    io_add8(e, 10, 0, 0, 0, 0, 0, 0, 0);
+    res_t_say(cnt, res_t_is(n * 2 + io_eq(res_text(c), e), 11));
+    print("G14 keys: emit, verify and det rc of a nondeterministic file; emit and det rc of a deterministic file\n");
+    return 0;
+}
+
+// unit-res: the refusals of a context are counted, the stored keys are not.
+fn res_t_refused(cnt: i64, v: i64) -> i64 {
+    let c: i64 = io_zalloc(8 * 16);
+    let mut n: i64 = res_ki(c, res_item(v, 5), 1) + res_kh(c, res_item(v, 0), res_t_hex(1));
+    n = n + res_ki(c, res_item(v, 0), 1) + res_ki(c, res_item(v, 0), 2);
+    let c2: i64 = io_zalloc(8 * 16);
+    res_ki(c2, res_item(v, 0), 1);
+    res_t_say(cnt, res_t_is(n * 100 + res_refused(c) * 10 + res_refused(c2), 130));
+    print("refusals counted: a malformed key, an upper-case hex, a key stored twice; 0 in a context with none\n");
+    return 0;
+}
+
+// Mode unit-res: fixed-vector tests of this file. 0 when every test passed.
+pub fn res_unit() -> i64 {
+    let cnt: i64 = io_zalloc(16);
+    let ctx: i64 = io_zalloc(8 * 16);
+    let v: i64 = res_t_vec();
+    res_t_store(cnt, ctx, v);
+    res_t_text(cnt, ctx, v);
+    res_t_g14(cnt);
+    res_t_refused(cnt, v);
+    print("unit-res: pass=");
+    io_out(io_adddec(io_new(24), io_ld(cnt, 0)));
+    print(" fail=");
+    io_line(io_adddec(io_new(24), io_ld(cnt, 1)));
+    if io_ld(cnt, 1) != 0 || io_ld(cnt, 0) != 11 {
+        return 1;
+    }
+    return 0;
+}
+
+// The key of the first line that differs between the bytes at a (an) and at b (bn), as a
+// new string, or 0 when both are equal.
+pub fn res_first_key(a: i64, an: i64, b: i64, bn: i64) -> i64 {
+    let off: i64 = io_first_diff(a, an, b, bn);
+    if off < 0 {
+        return 0;
+    }
+    let mut s: i64 = off;
+    while s > 0 && io_byte(a, s - 1) != 10 {
+        s = s - 1;
+    }
+    let mut src: i64 = a;
+    let mut n: i64 = an;
+    if s >= an {
+        src = b;
+        n = bn;
+    }
+    let mut e: i64 = s;
+    while e < n && io_byte(src, e) != 32 && io_byte(src, e) != 10 {
+        e = e + 1;
+    }
+    return io_addn(io_new(e - s + 1), src + s, e - s);
+}

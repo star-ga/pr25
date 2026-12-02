@@ -1,0 +1,791 @@
+// G14: per-source-file evidence. Native backend, i64 only. Prefix g14_.
+// mind_reference/gate/EVIDENCE_FILES.txt of the context root lists every .mind file in
+// src/ of every project of PROJECTS.txt, one line "<project> <file> <class>": class is
+// "deterministic" or "nondeterministic", the class that `mindc verify` derives from the
+// IR body. For each listed file G14 emits the evidence again in the project folder
+// (`mindc src/<file> --emit-evidence target/g14_<k>_<stem>.mic3`, plus
+// --allow-nondeterministic for a nondeterministic file; target/ is the folder that
+// `mindc build` makes), compares the bytes with the committed
+// mind_reference/evidence/<project>/<stem>.mic3,
+// runs `mindc verify` on the committed file (deterministic: --require-deterministic rc 0;
+// nondeterministic: rc 0, and rc 1 with --require-deterministic), and compares the trace
+// hashes of the run with mind_reference/evidence/TRACE_HASHES.txt: one line
+// "evidence.<project>.<stem>.trace_hash <hex>" per file ('/' of the project written as
+// '.'), keys in byte order. Mode evidence-write writes the .mic3 files and
+// TRACE_HASHES.txt again, only into folders that exist and only when every file passed.
+// Entry slots: 0 project, 1 file, 2 class (1 deterministic), 3 project record, 4 stem,
+// 5 key, 6 trace hash (64 hex) or 0. Entry table: slot 0 the count, slots 1..255.
+import io;
+import run;
+import g00_04;
+import res;
+
+fn g14_w(c0: i64, c1: i64, c2: i64, c3: i64, c4: i64, c5: i64, c6: i64, c7: i64) -> i64 {
+    return io_add8(io_new(32), c0, c1, c2, c3, c4, c5, c6, c7);
+}
+
+// Print the decimal of v.
+fn g14_dec(v: i64) -> i64 {
+    return io_out(io_adddec(io_new(24), v));
+}
+
+// 1 for a byte of [a-z0-9_].
+fn g14_word_byte(c: i64) -> i64 {
+    if c >= 97 && c <= 122 {
+        return 1;
+    }
+    if c >= 48 && c <= 57 {
+        return 1;
+    }
+    if c == 95 {
+        return 1;
+    }
+    return 0;
+}
+
+// 1 when the string ends with the string t.
+fn g14_ends(s: i64, t: i64) -> i64 {
+    let n: i64 = io_len(s);
+    let m: i64 = io_len(t);
+    if n < m {
+        return 0;
+    }
+    return io_eq(s + n - m, t);
+}
+
+// 1 when f is "<stem>.mind" with a stem of 1 to 59 bytes of [a-z0-9_].
+fn g14_file_ok(f: i64) -> i64 {
+    let n: i64 = io_len(f);
+    if n < 6 || n > 64 || g14_ends(f, g14_dot_mind()) == 0 {
+        return 0;
+    }
+    let mut i: i64 = 0;
+    while i < n - 5 {
+        if g14_word_byte(io_byte(f, i)) == 0 {
+            return 0;
+        }
+        i = i + 1;
+    }
+    return 1;
+}
+
+// 1 when the string a sorts before the string b (byte order).
+fn g14_less(a: i64, b: i64) -> i64 {
+    let mut i: i64 = 0;
+    while io_byte(a, i) == io_byte(b, i) {
+        if io_byte(a, i) == 0 {
+            return 0;
+        }
+        i = i + 1;
+    }
+    if io_byte(a, i) < io_byte(b, i) {
+        return 1;
+    }
+    return 0;
+}
+
+// Index of the first byte c in a[s, e), or e.
+fn g14_find(a: i64, s: i64, e: i64, c: i64) -> i64 {
+    let mut i: i64 = s;
+    while i < e && io_byte(a, i) != c {
+        i = i + 1;
+    }
+    return i;
+}
+
+// The bytes a[s, e) as a new string; 0 when empty, over 64 bytes or holding a zero byte.
+fn g14_field(a: i64, s: i64, e: i64) -> i64 {
+    if e <= s || e - s > 64 {
+        return 0;
+    }
+    let f: i64 = io_new(64);
+    io_addn(f, a + s, e - s);
+    if io_len(f) != e - s {
+        return 0;
+    }
+    return f;
+}
+
+// "evidence.<project with '.' for '/'>.<stem>.trace_hash"
+fn g14_key(proj: i64, stem: i64) -> i64 {
+    let s: i64 = io_addz(io_new(160), g14_key_head());
+    let mut i: i64 = 0;
+    while i < io_len(proj) {
+        if io_byte(proj, i) == 47 {
+            io_add8(s, 46, 0, 0, 0, 0, 0, 0, 0)
+        } else {
+            io_addn(s, proj + i, 1)
+        }
+        i = i + 1;
+    }
+    io_add8(s, 46, 0, 0, 0, 0, 0, 0, 0);
+    io_addz(s, stem);
+    return io_addz(s, g14_key_tail());
+}
+
+// "  FAIL  EVIDENCE_FILES.txt line <ln>: "
+fn g14_fail_line(ln: i64) -> i64 {
+    print("  FAIL  EVIDENCE_FILES.txt line ");
+    g14_dec(ln);
+    print(": ");
+    return 0;
+}
+
+// "<project>/src/<file>"
+fn g14_out_src(proj: i64, file: i64) -> i64 {
+    io_out(proj);
+    print("/src/");
+    return io_out(file);
+}
+
+// "deterministic"
+fn g14_det_word() -> i64 {
+    return io_add8(g14_w(100, 101, 116, 101, 114, 109, 105, 110), 105, 115, 116, 105, 99, 0, 0, 0);
+}
+// "nondeterministic"
+fn g14_nondet_word() -> i64 {
+    return io_add8(g14_w(110, 111, 110, 100, 101, 116, 101, 114), 109, 105, 110, 105, 115, 116, 105, 99);
+}
+// "--emit-evidence"
+fn g14_emit_flag() -> i64 {
+    return io_add8(g14_w(45, 45, 101, 109, 105, 116, 45, 101), 118, 105, 100, 101, 110, 99, 101, 0);
+}
+// "--allow-nondeterministic"
+fn g14_allow_flag() -> i64 {
+    return io_add8(io_add8(g14_w(45, 45, 97, 108, 108, 111, 119, 45), 110, 111, 110, 100, 101, 116, 101, 114), 109, 105, 110, 105, 115, 116, 105, 99);
+}
+// "verify"
+fn g14_verify_word() -> i64 {
+    return g14_w(118, 101, 114, 105, 102, 121, 0, 0);
+}
+// "--require-deterministic"
+fn g14_req_flag() -> i64 {
+    return io_add8(io_add8(g14_w(45, 45, 114, 101, 113, 117, 105, 114), 101, 45, 100, 101, 116, 101, 114, 109), 105, 110, 105, 115, 116, 105, 99, 0);
+}
+// "gate/EVIDENCE_FILES.txt"
+fn g14_list_rel() -> i64 {
+    return io_add8(io_add8(g14_w(103, 97, 116, 101, 47, 69, 86, 73), 68, 69, 78, 67, 69, 95, 70, 73), 76, 69, 83, 46, 116, 120, 116, 0);
+}
+// "evidence/"
+fn g14_ev_dir() -> i64 {
+    return io_add8(g14_w(101, 118, 105, 100, 101, 110, 99, 101), 47, 0, 0, 0, 0, 0, 0, 0);
+}
+// "TRACE_HASHES.txt"
+fn g14_trace_name() -> i64 {
+    return io_add8(g14_w(84, 82, 65, 67, 69, 95, 72, 65), 83, 72, 69, 83, 46, 116, 120, 116);
+}
+// "g14_trace_hashes.txt"
+fn g14_trace_run() -> i64 {
+    return io_add8(io_add8(g14_w(103, 49, 52, 95, 116, 114, 97, 99), 101, 95, 104, 97, 115, 104, 101, 115), 46, 116, 120, 116, 0, 0, 0, 0);
+}
+// "evidence."
+fn g14_key_head() -> i64 {
+    return io_add8(g14_w(101, 118, 105, 100, 101, 110, 99, 101), 46, 0, 0, 0, 0, 0, 0, 0);
+}
+// ".trace_hash"
+fn g14_key_tail() -> i64 {
+    return io_add8(g14_w(46, 116, 114, 97, 99, 101, 95, 104), 97, 115, 104, 0, 0, 0, 0, 0);
+}
+// "trace_hash:"
+fn g14_hash_tag() -> i64 {
+    return io_add8(g14_w(116, 114, 97, 99, 101, 95, 104, 97), 115, 104, 58, 0, 0, 0, 0, 0);
+}
+// ".mind"
+fn g14_dot_mind() -> i64 {
+    return g14_w(46, 109, 105, 110, 100, 0, 0, 0);
+}
+// ".mic3"
+fn g14_dot_mic3() -> i64 {
+    return g14_w(46, 109, 105, 99, 51, 0, 0, 0);
+}
+// "src"
+fn g14_src() -> i64 {
+    return g14_w(115, 114, 99, 0, 0, 0, 0, 0);
+}
+// "emit.txt"
+fn g14_emit_log() -> i64 {
+    return g14_w(101, 109, 105, 116, 46, 116, 120, 116);
+}
+// "verify.txt"
+fn g14_verify_log() -> i64 {
+    return io_add8(g14_w(118, 101, 114, 105, 102, 121, 46, 116), 120, 116, 0, 0, 0, 0, 0, 0);
+}
+// "verify_det.txt"
+fn g14_det_log() -> i64 {
+    return io_add8(g14_w(118, 101, 114, 105, 102, 121, 95, 100), 101, 116, 46, 116, 120, 116, 0, 0);
+}
+
+// "evidence-write"
+pub fn g14_mode_name() -> i64 {
+    return io_add8(g14_w(101, 118, 105, 100, 101, 110, 99, 101), 45, 119, 114, 105, 116, 101, 0, 0);
+}
+
+// "src/<file>"
+fn g14_src_file(file: i64) -> i64 {
+    return io_addz(io_add8(io_new(80), 115, 114, 99, 47, 0, 0, 0, 0), file);
+}
+
+// The class word: 1 deterministic, 0 nondeterministic, -1 another word.
+fn g14_class(c: i64) -> i64 {
+    if io_eq(c, g14_det_word()) == 1 {
+        return 1;
+    }
+    if io_eq(c, g14_nondet_word()) == 1 {
+        return 0;
+    }
+    return 0 - 1;
+}
+
+// A new entry for the fields of one list line; 0 when the form is wrong (printed).
+fn g14_new_entry(a: i64, s: i64, e: i64, ln: i64) -> i64 {
+    let p1: i64 = g14_find(a, s, e, 32);
+    let p2: i64 = g14_find(a, p1 + 1, e, 32);
+    let mut ok: i64 = 0;
+    if p1 < e && p2 < e && g14_find(a, p2 + 1, e, 32) == e {
+        ok = 1;
+    }
+    let proj: i64 = g14_field(a, s, p1);
+    let file: i64 = g14_field(a, p1 + 1, p2);
+    let cls: i64 = g14_field(a, p2 + 1, e);
+    if ok == 0 || proj == 0 || file == 0 || cls == 0 {
+        g14_fail_line(ln);
+        print("not three fields \"<project> <file> <class>\" of at most 64 bytes\n");
+        return 0;
+    }
+    if run_project_ok(proj) == 0 || g14_file_ok(file) == 0 || g14_class(cls) < 0 {
+        g14_fail_line(ln);
+        print("a project, a <stem>.mind file of [a-z0-9_] and deterministic or nondeterministic are needed\n");
+        return 0;
+    }
+    let en: i64 = io_zalloc(8 * 8);
+    io_st(en, 0, proj);
+    io_st(en, 1, file);
+    io_st(en, 2, g14_class(cls));
+    let stem: i64 = io_addn(io_new(64), file, io_len(file) - 5);
+    io_st(en, 4, stem);
+    io_st(en, 5, g14_key(proj, stem));
+    return en;
+}
+
+// The entry of the table for a project line and a file name, or 0.
+fn g14_lookup(tab: i64, proj: i64, file: i64) -> i64 {
+    let mut i: i64 = 1;
+    while i <= io_ld(tab, 0) {
+        let en: i64 = io_ld(tab, i);
+        if io_eq(io_ld(en, 0), proj) == 1 && io_eq(io_ld(en, 1), file) == 1 {
+            return en;
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+// Check one parsed line against the context and add it to the table; 1 when added.
+fn g14_add_entry(ctx: i64, tab: i64, en: i64, ln: i64) -> i64 {
+    let rec: i64 = run_ctx_find(ctx, io_ld(en, 0));
+    if rec == 0 {
+        g14_fail_line(ln);
+        print("project ");
+        io_out(io_ld(en, 0));
+        print(" is not in PROJECTS.txt\n");
+        return 0;
+    }
+    io_st(en, 3, rec);
+    let rel: i64 = g14_src_file(io_ld(en, 1));
+    let mut why: i64 = 0;
+    if __mind_sys_newfstatat(run_proj_fd(rec), rel, io_zalloc(256), 0) != 0 {
+        why = 1;
+    }
+    if g14_lookup(tab, io_ld(en, 0), io_ld(en, 1)) != 0 {
+        why = 2;
+    }
+    if io_len(io_ld(en, 5)) > 96 || io_ld(tab, 0) >= 255 {
+        why = 3;
+    }
+    if why != 0 {
+        g14_fail_line(ln);
+        g14_out_src(io_ld(en, 0), io_ld(en, 1));
+        if why == 1 {
+            print(" does not exist\n");
+        }
+        if why == 2 {
+            print(" is listed twice\n");
+        }
+        if why == 3 {
+            print(": its key is longer than 96 bytes, or the list holds over 255 files\n");
+        }
+        return 0;
+    }
+    io_st(tab, 0, io_ld(tab, 0) + 1);
+    io_st(tab, io_ld(tab, 0), en);
+    return 1;
+}
+
+// Read mind_reference/gate/EVIDENCE_FILES.txt of the root into the table; 1 when every
+// line is good and the file ends with a line feed.
+fn g14_load(ctx: i64, tab: i64) -> i64 {
+    let path: i64 = io_addz(run_add_mr(io_new(48)), g14_list_rel());
+    let blob: i64 = io_read(run_ctx_root(ctx), path);
+    if blob == 0 {
+        print("  FAIL  cannot read mind_reference/gate/EVIDENCE_FILES.txt\n");
+        return 0;
+    }
+    let a: i64 = io_blob_addr(blob);
+    let n: i64 = io_blob_len(blob);
+    if n == 0 || io_byte(a, n - 1) != 10 {
+        print("  FAIL  mind_reference/gate/EVIDENCE_FILES.txt is empty or does not end with a line feed\n");
+        return 0;
+    }
+    let mut ok: i64 = 1;
+    let mut s: i64 = 0;
+    let mut ln: i64 = 1;
+    while s < n {
+        let e: i64 = g14_find(a, s, n, 10);
+        let en: i64 = g14_new_entry(a, s, e, ln);
+        if en == 0 {
+            ok = 0;
+        } else {
+            if g14_add_entry(ctx, tab, en, ln) == 0 {
+                ok = 0;
+            }
+        }
+        s = e + 1;
+        ln = ln + 1;
+    }
+    return ok;
+}
+
+// One folder entry of <project>/src/: "." and "..", files that do not end in .mind, and
+// listed .mind files pass; an unlisted .mind file or an entry that is not a regular
+// file (a folder, a link) fails.
+fn g14_dent(tab: i64, p: i64, ty: i64, name: i64) -> i64 {
+    if io_byte(name, 0) == 46 {
+        if io_byte(name, 1) == 0 || (io_byte(name, 1) == 46 && io_byte(name, 2) == 0) {
+            return 1;
+        }
+    }
+    if ty != 8 {
+        print("  FAIL  ");
+        g14_out_src(run_proj_dir(p), name);
+        print(" is not a regular file: G14 covers only files directly in src/\n");
+        return 0;
+    }
+    if g14_ends(name, g14_dot_mind()) == 0 || g14_lookup(tab, run_proj_dir(p), name) != 0 {
+        return 1;
+    }
+    print("  FAIL  ");
+    g14_out_src(run_proj_dir(p), name);
+    print(" is not in mind_reference/gate/EVIDENCE_FILES.txt\n");
+    return 0;
+}
+
+// The records of one getdents64 buffer of n bytes.
+fn g14_dents(tab: i64, p: i64, buf: i64, n: i64) -> i64 {
+    let mut ok: i64 = 1;
+    let mut off: i64 = 0;
+    while off < n {
+        let rl: i64 = io_byte(buf, off + 16) + 256 * io_byte(buf, off + 17);
+        if rl < 20 {
+            return 0;
+        }
+        if g14_dent(tab, p, io_byte(buf, off + 18), buf + off + 19) == 0 {
+            ok = 0;
+        }
+        off = off + rl;
+    }
+    return ok;
+}
+
+// 1 when every .mind file in src/ of project p is listed and src/ holds no other kind
+// of entry than regular files.
+fn g14_src_listed(tab: i64, p: i64) -> i64 {
+    let fd: i64 = io_open_dir(run_proj_fd(p), g14_src());
+    if fd < 0 {
+        print("  FAIL  cannot open ");
+        io_out(run_proj_dir(p));
+        print("/src\n");
+        return 0;
+    }
+    let buf: i64 = io_zalloc(8192);
+    let mut ok: i64 = 1;
+    let mut got: i64 = __mind_sys_getdents64(fd, buf, 8192);
+    while got > 0 {
+        if g14_dents(tab, p, buf, got) == 0 {
+            ok = 0;
+        }
+        got = __mind_sys_getdents64(fd, buf, 8192);
+    }
+    __mind_sys_close(fd);
+    if got < 0 {
+        print("  FAIL  cannot list a src/ folder\n");
+        return 0;
+    }
+    return ok;
+}
+
+// The list and the src/ folders of every project agree.
+fn g14_all_listed(ctx: i64, tab: i64) -> i64 {
+    let mut ok: i64 = 1;
+    let mut i: i64 = 0;
+    while i < run_ctx_nproj(ctx) {
+        if g14_src_listed(tab, run_ctx_proj(ctx, i)) == 0 {
+            ok = 0;
+        }
+        i = i + 1;
+    }
+    return ok;
+}
+
+// "g14_<k>_<what>": a file name in the output folder.
+fn g14_out_name(k: i64, what: i64) -> i64 {
+    let s: i64 = io_add8(io_new(96), 103, 49, 52, 95, 0, 0, 0, 0);
+    io_adddec(s, k);
+    io_add8(s, 95, 0, 0, 0, 0, 0, 0, 0);
+    return io_addz(s, what);
+}
+
+// "target/g14_<k>_<stem>.mic3": the emit of entry k, relative to its project folder.
+fn g14_emit_name(en: i64, k: i64) -> i64 {
+    let w: i64 = io_addz(io_addz(io_new(80), io_ld(en, 4)), g14_dot_mic3());
+    return io_addz(io_add8(io_new(112), 116, 97, 114, 103, 101, 116, 47, 0), g14_out_name(k, w));
+}
+
+// "mind_reference/evidence/<project>" and, with the file, "/<stem>.mic3"; relative to
+// the root, or with up 1 seen from the project folder ("../" per part of the project).
+fn g14_ev_path(en: i64, up: i64, with_file: i64) -> i64 {
+    let mut s: i64 = run_add_mr(io_new(400));
+    if up == 1 {
+        s = io_add8(io_new(400), 46, 46, 47, 0, 0, 0, 0, 0);
+        let mut i: i64 = 0;
+        while i < io_len(io_ld(en, 0)) {
+            if io_byte(io_ld(en, 0), i) == 47 {
+                io_add8(s, 46, 46, 47, 0, 0, 0, 0, 0)
+            }
+            i = i + 1;
+        }
+    }
+    io_addz(io_addz(s, g14_ev_dir()), io_ld(en, 0));
+    if with_file == 1 {
+        io_add8(s, 47, 0, 0, 0, 0, 0, 0, 0);
+        io_addz(io_addz(s, io_ld(en, 4)), g14_dot_mic3())
+    }
+    return s;
+}
+
+// Emit the evidence of entry k in its project folder (mindc finds the project of a
+// file from the working folder, or from a git work tree only); the exit status.
+fn g14_emit(ctx: i64, en: i64, k: i64) -> i64 {
+    let m: i64 = run_ctx_mindc(ctx);
+    let mut nd: i64 = 0;
+    if io_ld(en, 2) == 0 {
+        nd = g14_allow_flag();
+    }
+    let av: i64 = run_argv(m, g14_src_file(io_ld(en, 1)), g14_emit_flag(), g14_emit_name(en, k), nd, 0);
+    return run_spawn(ctx, m, av, run_proj_fd(io_ld(en, 3)), g14_out_name(k, g14_emit_log()));
+}
+
+// `mindc verify [--require-deterministic] <path>` in the folder dirfd; its exit status.
+fn g14_verify(ctx: i64, dirfd: i64, path: i64, req: i64, log: i64) -> i64 {
+    let m: i64 = run_ctx_mindc(ctx);
+    let mut av: i64 = run_argv(m, g14_verify_word(), path, 0, 0, 0);
+    if req == 1 {
+        av = run_argv(m, g14_verify_word(), g14_req_flag(), path, 0, 0);
+    }
+    return run_spawn(ctx, m, av, dirfd, log);
+}
+
+// The 64 hex digits of the line "trace_hash: <spaces><hex>" of a verify log, or 0.
+fn g14_hash(dirfd: i64, log: i64) -> i64 {
+    let b: i64 = io_read(dirfd, log);
+    if b == 0 {
+        return 0;
+    }
+    let a: i64 = io_blob_addr(b);
+    let n: i64 = io_blob_len(b);
+    let tag: i64 = g14_hash_tag();
+    let mut s: i64 = 0;
+    while s + 11 < n {
+        if io_first_diff(a + s, 11, tag, 11) < 0 {
+            let mut i: i64 = s + 11;
+            while i < n && io_byte(a, i) == 32 {
+                i = i + 1;
+            }
+            let h: i64 = io_addn(io_new(64), a + i, 64);
+            if i + 64 < n && io_byte(a, i + 64) == 10 && g14_is_hex(h) == 1 {
+                return h;
+            }
+            return 0;
+        }
+        s = g14_find(a, s, n, 10) + 1;
+    }
+    return 0;
+}
+
+// 1 when s is 64 bytes of [0-9a-f].
+fn g14_is_hex(s: i64) -> i64 {
+    if io_len(s) != 64 {
+        return 0;
+    }
+    let mut i: i64 = 0;
+    while i < 64 {
+        let c: i64 = io_byte(s, i);
+        if (c < 48 || c > 57) && (c < 97 || c > 102) {
+            return 0;
+        }
+        i = i + 1;
+    }
+    return 1;
+}
+
+// One result line: "  PASS  " or "  FAIL  ", the file, the class, then the results.
+// cmp: 0 equal, > 0 differ, -1 committed file not read, -2 emit failed, -3 write mode.
+fn g14_report(en: i64, ok: i64, rc: i64, cmp: i64, v1: i64, v2: i64) -> i64 {
+    if ok == 1 {
+        print("  PASS  ");
+    } else {
+        print("  FAIL  ");
+    }
+    g14_out_src(io_ld(en, 0), io_ld(en, 1));
+    print(" (");
+    if io_ld(en, 2) == 1 {
+        io_out(g14_det_word())
+    } else {
+        io_out(g14_nondet_word())
+    }
+    print("): emit rc ");
+    g14_dec(rc);
+    if cmp == 0 {
+        print(", bytes equal");
+    }
+    if cmp > 0 {
+        print(", bytes differ");
+    }
+    if cmp == 0 - 1 {
+        print(", committed file not read");
+    }
+    if cmp == 0 - 2 {
+        print(", bytes not compared");
+    }
+    if io_ld(en, 2) == 1 {
+        print(", verify --require-deterministic rc ");
+        g14_dec(v1)
+    } else {
+        print(", verify rc ");
+        g14_dec(v1);
+        print(", verify --require-deterministic rc ");
+        g14_dec(v2)
+    }
+    if io_ld(en, 6) != 0 {
+        print(", trace_hash ");
+        io_out(io_ld(en, 6))
+    }
+    print("\n");
+    return ok;
+}
+
+// Entry k: emit, compare with the committed file (write 0) or keep the emit (write 1),
+// verify, read the trace hash into slot 6. 1 when every step gave its expected result.
+fn g14_file(ctx: i64, en: i64, k: i64, write: i64) -> i64 {
+    let det: i64 = io_ld(en, 2);
+    let pfd: i64 = run_proj_fd(io_ld(en, 3));
+    let rc: i64 = g14_emit(ctx, en, k);
+    let mut cmp: i64 = 0 - 2;
+    let mut path: i64 = g14_emit_name(en, k);
+    if write == 1 {
+        cmp = 0 - 3;
+    } else {
+        path = g14_ev_path(en, 1, 1);
+        if rc == 0 {
+            cmp = io_cmp_bin(pfd, g14_emit_name(en, k), run_ctx_root(ctx), g14_ev_path(en, 0, 1));
+        }
+    }
+    let vlog: i64 = g14_out_name(k, g14_verify_log());
+    let v1: i64 = g14_verify(ctx, pfd, path, det, vlog);
+    let mut v2: i64 = 1;
+    if det == 0 {
+        v2 = g14_verify(ctx, pfd, path, 1, g14_out_name(k, g14_det_log()));
+    }
+    io_st(en, 6, g14_hash(run_ctx_out(ctx), vlog));
+    let mut ok: i64 = 0;
+    if rc == 0 && (cmp == 0 || cmp == 0 - 3) && v1 == 0 && v2 == 1 && io_ld(en, 6) != 0 {
+        ok = 1;
+    }
+    if write == 0 {
+        // the keys g14.<project>.<stem>.emit_rc, verify_rc, det_rc ("<project>/<stem>")
+        res_g14_rcs(ctx, io_addz(io_add8(io_addz(io_new(140), io_ld(en, 0)), 47, 0, 0, 0, 0, 0, 0, 0), io_ld(en, 4)), det, rc, v1, v2)
+    }
+    return g14_report(en, ok, rc, cmp, v1, v2);
+}
+
+// Every entry of the table; 1 when each passed.
+fn g14_files(ctx: i64, tab: i64, write: i64) -> i64 {
+    let mut ok: i64 = 1;
+    let mut k: i64 = 1;
+    while k <= io_ld(tab, 0) {
+        if g14_file(ctx, io_ld(tab, k), k, write) == 0 {
+            ok = 0;
+        }
+        k = k + 1;
+    }
+    return ok;
+}
+
+// The TRACE_HASHES.txt text of the run: one "<key> <hex>" line per entry with a trace
+// hash, keys in byte order (insertion sort of the entry numbers).
+fn g14_trace_text(tab: i64) -> i64 {
+    let n: i64 = io_ld(tab, 0);
+    let idx: i64 = io_zalloc(8 * (n + 1));
+    let mut i: i64 = 1;
+    while i <= n {
+        let mut j: i64 = i;
+        while j > 1 && g14_less(io_ld(io_ld(tab, i), 5), io_ld(io_ld(tab, io_ld(idx, j - 1)), 5)) == 1 {
+            io_st(idx, j, io_ld(idx, j - 1));
+            j = j - 1;
+        }
+        io_st(idx, j, i);
+        i = i + 1;
+    }
+    let s: i64 = io_new(n * 176 + 8);
+    i = 1;
+    while i <= n {
+        let en: i64 = io_ld(tab, io_ld(idx, i));
+        if io_ld(en, 6) != 0 {
+            io_addz(io_add8(io_addz(s, io_ld(en, 5)), 32, 0, 0, 0, 0, 0, 0, 0), io_ld(en, 6));
+            io_add8(s, 10, 0, 0, 0, 0, 0, 0, 0)
+        }
+        i = i + 1;
+    }
+    return s;
+}
+
+// The trace hashes of the run equal mind_reference/evidence/TRACE_HASHES.txt.
+fn g14_trace_check(ctx: i64, tab: i64) -> i64 {
+    let t: i64 = g14_trace_text(tab);
+    if io_write(run_ctx_out(ctx), g14_trace_run(), t, io_len(t)) != 0 {
+        print("  FAIL  cannot write target/g14_trace_hashes.txt\n");
+        return 0;
+    }
+    let p: i64 = io_addz(io_addz(run_add_mr(io_new(64)), g14_ev_dir()), g14_trace_name());
+    if io_cmp_text(run_ctx_out(ctx), g14_trace_run(), run_ctx_root(ctx), p) == 0 {
+        print("  PASS  mind_reference/evidence/TRACE_HASHES.txt equals the trace hashes of this run\n");
+        return 1;
+    }
+    print("  FAIL  mind_reference/evidence/TRACE_HASHES.txt differs from this run (target/g14_trace_hashes.txt)\n");
+    return 0;
+}
+
+// G14: the list covers every .mind file of every project; each file emits byte-equal
+// evidence that verifies in its class; the trace hashes equal TRACE_HASHES.txt.
+pub fn g14_g14_run(ctx: i64) -> i64 {
+    let tab: i64 = io_zalloc(8 * 257);
+    let mut ok: i64 = g14_load(ctx, tab);
+    if g14_all_listed(ctx, tab) == 0 || g14_targets_exist(ctx) == 0 {
+        ok = 0;
+    }
+    if g14_files(ctx, tab, 0) == 0 {
+        ok = 0;
+    }
+    if g14_trace_check(ctx, tab) == 0 {
+        ok = 0;
+    }
+    if ok == 1 {
+        print("  PASS  ");
+        g14_dec(io_ld(tab, 0));
+        print(" listed files, the list equals the .mind files in src/ of each project\n");
+        // "g14.files"
+        res_ki(ctx, res_key(14, 0, io_add8(io_new(40), 102, 105, 108, 101, 115, 0, 0, 0)), io_ld(tab, 0))
+    }
+    return ok;
+}
+
+// 1 when target/ of every project (made by mindc build) exists: the emits go there.
+fn g14_targets_exist(ctx: i64) -> i64 {
+    let mut ok: i64 = 1;
+    let mut i: i64 = 0;
+    while i < run_ctx_nproj(ctx) {
+        let p: i64 = run_ctx_proj(ctx, i);
+        if __mind_sys_newfstatat(run_proj_fd(p), g14_w(116, 97, 114, 103, 101, 116, 0, 0), io_zalloc(256), 0) != 0 {
+            print("  FAIL  the folder ");
+            io_out(run_proj_dir(p));
+            print("/target does not exist: build the project first (G1 builds it)\n");
+            ok = 0;
+        }
+        i = i + 1;
+    }
+    return ok;
+}
+
+// 1 when the evidence folder of every entry exists.
+fn g14_dirs_exist(ctx: i64, tab: i64) -> i64 {
+    let mut ok: i64 = g14_targets_exist(ctx);
+    let mut k: i64 = 1;
+    while k <= io_ld(tab, 0) {
+        let fd: i64 = io_open_dir(run_ctx_root(ctx), g14_ev_path(io_ld(tab, k), 0, 0));
+        if fd < 0 {
+            print("  FAIL  the folder ");
+            io_out(g14_ev_path(io_ld(tab, k), 0, 0));
+            print(" does not exist: G14 writes only into folders that exist\n");
+            ok = 0;
+        } else {
+            __mind_sys_close(fd)
+        }
+        k = k + 1;
+    }
+    return ok;
+}
+
+// Copy every emit into its evidence folder, then write TRACE_HASHES.txt. 0 when done.
+fn g14_store(ctx: i64, tab: i64) -> i64 {
+    let mut k: i64 = 1;
+    while k <= io_ld(tab, 0) {
+        let en: i64 = io_ld(tab, k);
+        let fd: i64 = io_open_dir(run_ctx_root(ctx), g14_ev_path(en, 0, 0));
+        let name: i64 = io_addz(io_addz(io_new(80), io_ld(en, 4)), g14_dot_mic3());
+        let r: i64 = io_copy_file(run_proj_fd(io_ld(en, 3)), g14_emit_name(en, k), fd, name);
+        __mind_sys_close(fd);
+        if r != 0 {
+            print("  FAIL  cannot write ");
+            io_line(g14_ev_path(en, 0, 1));
+            return 1;
+        }
+        k = k + 1;
+    }
+    let t: i64 = g14_trace_text(tab);
+    let p: i64 = io_addz(io_addz(run_add_mr(io_new(64)), g14_ev_dir()), g14_trace_name());
+    if io_write(run_ctx_root(ctx), p, t, io_len(t)) != 0 {
+        print("  FAIL  cannot write mind_reference/evidence/TRACE_HASHES.txt\n");
+        return 1;
+    }
+    print("  PASS  wrote ");
+    g14_dec(io_ld(tab, 0));
+    print(" evidence files and mind_reference/evidence/TRACE_HASHES.txt\n");
+    return 0;
+}
+
+// Mode evidence-write: G0, the list, every emit and verify; only when all pass, write
+// the evidence files and TRACE_HASHES.txt. 0 written, 1 a check failed (nothing
+// written), 2 the context cannot be opened.
+pub fn g14_write_mode(mindc: i64, tree: i64) -> i64 {
+    let ctx: i64 = run_ctx_open(mindc, tree);
+    if ctx == 0 {
+        return 2;
+    }
+    if g00_g00_run(ctx) == 0 || run_ctx_projects_ok(ctx) == 0 {
+        print("  FAIL  G0 failed or PROJECTS.txt was refused: nothing written\n");
+        return 1;
+    }
+    print("== evidence-write: per-source-file evidence and TRACE_HASHES.txt ==\n");
+    let tab: i64 = io_zalloc(8 * 257);
+    let mut ok: i64 = g14_load(ctx, tab);
+    if g14_all_listed(ctx, tab) == 0 || g14_dirs_exist(ctx, tab) == 0 {
+        ok = 0;
+    }
+    if ok == 1 && g14_files(ctx, tab, 1) == 0 {
+        ok = 0;
+    }
+    if ok == 0 {
+        print("  FAIL  nothing written\n");
+        return 1;
+    }
+    return g14_store(ctx, tab);
+}

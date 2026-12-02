@@ -1,0 +1,102 @@
+// scan: the rules on every record of a table (all 8,192 encodings x 27 events), and the
+// progress counts over the visited states. Native backend, i64 only.
+// Scan slots: 0 violations per row index, 1 hits per row index on encodings outside the
+// visited set that are not violations (rows of scope reach), 2 all violations, 3 NORMAL
+// records from encodings outside the visited set, 4 the line of the first violation,
+// 5 the line of the first such NORMAL record.
+import io;
+import rules;
+import bfs;
+
+fn sf_add(t: i64, i: i64) -> i64 {
+    io_st(t, i, io_ld(t, i) + 1);
+    return 0;
+}
+
+// Count the hits of every row on the record (s, e) into sc.
+fn sf_record(rt: i64, b: i64, sc: i64, x: i64, s: i64) -> i64 {
+    let mut i: i64 = 0;
+    while i < rl_rows(rt) {
+        let w: i64 = rl_row(rt, i);
+        if rl_row_hits(rl_p2(rt), w, x) == 1 {
+            if io_ld(w, 2) == 0 || bf_vis(b, s) == 1 {
+                sf_add(io_ld(sc, 0), i);
+                if io_ld(sc, 2) == 0 {
+                    io_st(sc, 4, 27 * s + io_ld(x, 1) + 1)
+                }
+                io_st(sc, 2, io_ld(sc, 2) + 1)
+            } else {
+                sf_add(io_ld(sc, 1), i)
+            }
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+pub fn sf_scan(t: i64, rt: i64, b: i64) -> i64 {
+    let sc: i64 = io_zalloc(8 * 8);
+    io_st(sc, 0, io_zalloc(8 * 64));
+    io_st(sc, 1, io_zalloc(8 * 64));
+    let x: i64 = io_zalloc(8 * 12);
+    let mut s: i64 = 0;
+    while s < 8192 {
+        let mut e: i64 = 0;
+        while e < 27 {
+            let r: i64 = io_ld(t, 27 * s + e);
+            rl_ctx(rl_p2(rt), x, s, e, r);
+            sf_record(rt, b, sc, x, s);
+            if io_ld(x, 10) == 1 && io_ld(x, 4) == 1 && bf_vis(b, s) == 0 {
+                if io_ld(sc, 3) == 0 {
+                    io_st(sc, 5, 27 * s + e + 1)
+                }
+                io_st(sc, 3, io_ld(sc, 3) + 1)
+            }
+            e = e + 1;
+        }
+        s = s + 1;
+    }
+    return sc;
+}
+
+pub fn sf_viol(sc: i64, i: i64) -> i64 {
+    return io_ld(io_ld(sc, 0), i);
+}
+
+pub fn sf_outside(sc: i64, i: i64) -> i64 {
+    return io_ld(io_ld(sc, 1), i);
+}
+
+// The number of visited states from which a record with output out stays reachable (a
+// path of valid records that ends in a record with that output).
+pub fn sf_progress(t: i64, b: i64, out: i64) -> i64 {
+    let ins: i64 = io_zalloc(8 * 8192);
+    let q: i64 = io_ld(b, 4);
+    let mut changed: i64 = 1;
+    while changed == 1 {
+        changed = 0;
+        let mut i: i64 = 0;
+        while i < io_ld(b, 5) {
+            let s: i64 = io_ld(q, i);
+            let mut e: i64 = 0;
+            while e < 27 && io_ld(ins, s) == 0 {
+                let r: i64 = io_ld(t, 27 * s + e);
+                if r >= 0 && r <= 32767 {
+                    if r % 4 == out || io_ld(ins, r / 4) == 1 {
+                        io_st(ins, s, 1);
+                        changed = 1;
+                    }
+                }
+                e = e + 1;
+            }
+            i = i + 1;
+        }
+    }
+    let mut n: i64 = 0;
+    let mut k: i64 = 0;
+    while k < io_ld(b, 5) {
+        n = n + io_ld(ins, io_ld(q, k));
+        k = k + 1;
+    }
+    return n;
+}

@@ -1,0 +1,4 @@
+pa m.mind deterministic
+pa main.mind deterministic
+pb m.mind deterministic
+pb main.mind deterministic

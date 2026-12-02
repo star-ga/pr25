@@ -1,0 +1,191 @@
+// Gate G8 of the gate runner: the graph part of the v0.4 variants, and G8b. Native backend,
+// i64 only. Gate form: pub fn g08_g08_run(ctx: i64) -> i64, 1 PASS, 0 FAIL (../API.txt).
+// G8 runs the model in mode `table K` for K = 0 to 23 and copies each table into target/ of
+// the judge project as table_<kk>.txt. Then the judge in mode `variants` judges the 15 graph
+// variants by the search of their own graphs (Part A: property name and trace, each equal to
+// ../expected/v04_record.txt in property and trace length), the 8 added variants 16 to 23
+// with both parts (reported apart from the 42, never summed with them), the count of records
+// that differ from table 0, and the rule-row mutants. Red controls in every run:
+// gate/fixtures/judge/v04_record_wrong.txt and gate/fixtures/judge/observer_minus_h1.tbl.
+// The fold part (src/g10.mind, g10_fold_variants): each of the 27 fold variants differs from
+// the specification on a word or on a positional case (printed text of foldvar V and foldpos V), and the v0.4 record has its line; with
+// the 15 graph variants this is 42 of 42.
+import io;
+import run;
+import g07;
+import g10;
+
+// Run the model in mode `table k` into the output folder and copy the table into
+// target/table_<kk>.txt of the judge project j. 1 when both hold.
+fn g08_table(ctx: i64, m: i64, j: i64, k: i64) -> i64 {
+    // "g8_table_<kk>.txt", "target/table_<kk>.txt"
+    let on: i64 = io_add8(g07_w(103, 56, 95, 116, 97, 98, 108, 101), 95, 48 + k / 10, 48 + k % 10, 46, 116, 120, 116, 0);
+    let tp: i64 = io_add8(g07_w(116, 97, 114, 103, 101, 116, 47, 116), 97, 98, 108, 101, 95, 48 + k / 10, 48 + k % 10, 46);
+    io_add8(tp, 116, 120, 116, 0, 0, 0, 0, 0);
+    let kw: i64 = io_adddec(io_new(16), k);
+    let e: i64 = run_proj_elf(m);
+    let rc: i64 = run_spawn(ctx, e, run_argv(e, g07_w(116, 97, 98, 108, 101, 0, 0, 0), kw, 0, 0, 0), run_proj_fd(m), on);
+    if rc != 0 || io_copy_file(run_ctx_out(ctx), on, run_proj_fd(j), tp) != 0 {
+        print("  FAIL  model table ");
+        g07_dec(k);
+        print(": exit ");
+        g07_dec(rc);
+        print(", or the table cannot be copied into target/ of the judge project\n");
+        return 0;
+    }
+    return 1;
+}
+
+// The offset of the first line of the blob b that starts with the bytes of w, or -1.
+fn g08_line(b: i64, w: i64) -> i64 {
+    if b == 0 {
+        return 0 - 1;
+    }
+    let a: i64 = io_blob_addr(b);
+    let n: i64 = io_blob_len(b);
+    let k: i64 = io_len(w);
+    let mut i: i64 = 0;
+    while i + k <= n {
+        if io_first_diff(a + i, k, w, k) < 0 {
+            return i;
+        }
+        while i < n && io_byte(a, i) != 10 {
+            i = i + 1;
+        }
+        i = i + 1;
+    }
+    return 0 - 1;
+}
+
+// The decimal after " | D " in the line "K <k> ..." of the blob b, or -1.
+fn g08_diff(b: i64, k: i64) -> i64 {
+    let pre: i64 = io_add8(io_adddec(io_add8(io_new(16), 75, 32, 0, 0, 0, 0, 0, 0), k), 32, 0, 0, 0, 0, 0, 0, 0);
+    let i: i64 = g08_line(b, pre);
+    if i < 0 {
+        return 0 - 1;
+    }
+    let a: i64 = io_blob_addr(b);
+    let n: i64 = io_blob_len(b);
+    let mut p: i64 = i;
+    while p + 5 <= n && io_byte(a, p) != 10 {
+        if io_byte(a, p) == 32 && io_byte(a, p + 1) == 124 && io_byte(a, p + 2) == 32 && io_byte(a, p + 3) == 68 && io_byte(a, p + 4) == 32 {
+            let mut v: i64 = 0;
+            let mut q: i64 = p + 5;
+            while q < n && io_byte(a, q) >= 48 && io_byte(a, q) <= 57 && q < p + 15 {
+                v = v * 10 + io_byte(a, q) - 48;
+                q = q + 1;
+            }
+            if q == p + 5 || io_byte(a, q) != 32 {
+                return 0 - 1;
+            }
+            return v;
+        }
+        p = p + 1;
+    }
+    return 0 - 1;
+}
+
+// 1 when the log b holds the pinned lines of the variant set and ends with "variants: pass".
+fn g08_pins(b: i64) -> i64 {
+    if g08_line(b, io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_new(160), 71, 56, 32, 103, 114, 97, 112, 104), 32, 112, 97, 114, 116, 58, 32, 49), 53, 32, 111, 102, 32, 49, 53, 32), 102, 111, 117, 110, 100, 32, 98, 121), 32, 112, 97, 114, 116, 32, 65, 32), 119, 105, 116, 104, 32, 97, 32, 112), 114, 111, 112, 101, 114, 116, 121, 32), 110, 97, 109, 101, 32, 97, 110, 100), 32, 97, 32, 116, 114, 97, 99, 101), 59, 32, 49, 53, 32, 111, 102, 32), 49, 53, 32, 101, 113, 117, 97, 108), 32, 116, 104, 101, 32, 118, 48, 46), 52, 32, 114, 101, 99, 111, 114, 100), 10, 0, 0, 0, 0, 0, 0, 0)) < 0 || g08_line(b, io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_new(200), 71, 56, 98, 32, 118, 97, 114, 105), 97, 110, 116, 115, 32, 49, 54, 32), 116, 111, 32, 50, 51, 32, 40, 97), 112, 97, 114, 116, 32, 102, 114, 111), 109, 32, 116, 104, 101, 32, 52, 50), 41, 58, 32, 112, 97, 114, 116, 32), 65, 32, 48, 32, 111, 102, 32, 56), 44, 32, 111, 98, 115, 101, 114, 118), 101, 114, 32, 55, 32, 111, 102, 32), 56, 44, 32, 116, 97, 98, 108, 101), 32, 100, 105, 102, 102, 101, 114, 101), 110, 99, 101, 32, 56, 32, 111, 102), 32, 56, 59, 32, 102, 111, 117, 110), 100, 32, 111, 110, 108, 121, 32, 97), 115, 32, 97, 32, 116, 97, 98, 108), 101, 32, 100, 105, 102, 102, 101, 114), 101, 110, 99, 101, 58, 32, 50, 50), 10, 0, 0, 0, 0, 0, 0, 0)) < 0 {
+        return 0;
+    }
+    if g08_line(b, io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_new(128), 77, 32, 112, 97, 114, 116, 32, 65), 32, 114, 111, 119, 115, 32, 119, 105), 116, 104, 32, 97, 32, 107, 110, 111), 119, 110, 45, 98, 97, 100, 32, 118), 97, 114, 105, 97, 110, 116, 32, 116), 104, 97, 116, 32, 112, 97, 115, 115), 101, 115, 32, 119, 105, 116, 104, 111), 117, 116, 32, 116, 104, 101, 109, 58), 32, 49, 32, 111, 102, 32, 49, 49), 10, 0, 0, 0, 0, 0, 0, 0)) < 0 || g07_ends(b, io_add8(io_add8(io_new(64), 118, 97, 114, 105, 97, 110, 116, 115), 58, 32, 112, 97, 115, 115, 10, 0)) == 0 {
+        return 0;
+    }
+    return 1;
+}
+
+// The result keys of G8 (the values of the pinned lines, and the difference count of each
+// variant read from its line). 1 when every key is stored.
+fn g08_keys(ctx: i64, b: i64) -> i64 {
+    let mut n: i64 = 0;
+    n = n + g07_put(ctx, io_add8(io_add8(io_new(64), 103, 48, 56, 46, 103, 114, 97, 112), 104, 95, 102, 111, 117, 110, 100, 0), 15);
+    n = n + g07_put(ctx, io_add8(io_add8(io_add8(io_new(64), 103, 48, 56, 46, 103, 114, 97, 112), 104, 95, 114, 101, 99, 111, 114, 100), 95, 101, 113, 117, 97, 108, 0, 0), 15);
+    n = n + g07_put(ctx, io_add8(io_add8(io_new(64), 103, 48, 56, 46, 103, 56, 98, 95), 112, 97, 114, 116, 95, 97, 0, 0), 0);
+    n = n + g07_put(ctx, io_add8(io_add8(io_new(64), 103, 48, 56, 46, 103, 56, 98, 95), 111, 98, 115, 101, 114, 118, 101, 114), 7);
+    n = n + g07_put(ctx, io_add8(io_add8(io_add8(io_new(64), 103, 48, 56, 46, 103, 56, 98, 95), 116, 97, 98, 108, 101, 95, 100, 105), 102, 102, 101, 114, 101, 110, 99, 101), 8);
+    n = n + g07_put(ctx, io_add8(io_add8(io_add8(io_add8(io_new(64), 103, 48, 56, 46, 103, 56, 98, 95), 116, 97, 98, 108, 101, 95, 100, 105), 102, 102, 101, 114, 101, 110, 99, 101), 95, 111, 110, 108, 121, 0, 0, 0), 1);
+    n = n + g07_put(ctx, io_add8(io_add8(io_add8(io_new(64), 103, 48, 56, 46, 109, 105, 110, 117), 115, 95, 97, 95, 114, 111, 119, 115), 95, 104, 101, 108, 100, 0, 0, 0), 1);
+    let mut k: i64 = 1;
+    while k <= 23 {
+        // "g08.diff.v<kk>"
+        let key: i64 = io_add8(g07_w(103, 48, 56, 46, 100, 105, 102, 102), 46, 118, 48 + k / 10, 48 + k % 10, 0, 0, 0, 0);
+        let d: i64 = g08_diff(b, k);
+        if d >= 0 {
+            n = n + g07_put(ctx, key, d);
+        }
+        k = k + 1;
+    }
+    if n == 30 {
+        return 1;
+    }
+    print("  FAIL  G8: a result key is malformed, stored twice, or a difference count is not read\n");
+    return 0;
+}
+
+// The fold keys of G8: g08.fold_variants_detected 27, g08.fold_by_word, g08.fold_by_positional,
+// g08.detected_total (15 graph variants and the fold variants). 1 when every key is stored.
+fn g08_fold_keys(ctx: i64, fs: i64) -> i64 {
+    let mut n: i64 = 0;
+    // "g08.fold_variants_detected"
+    n = n + g07_put(ctx, io_add8(io_add8(io_add8(io_add8(io_new(64), 103, 48, 56, 46, 102, 111, 108, 100), 95, 118, 97, 114, 105, 97, 110, 116), 115, 95, 100, 101, 116, 101, 99, 116), 101, 100, 0, 0, 0, 0, 0, 0), io_ld(fs, 0));
+    // "g08.fold_by_word"
+    n = n + g07_put(ctx, io_add8(io_add8(io_new(64), 103, 48, 56, 46, 102, 111, 108, 100), 95, 98, 121, 95, 119, 111, 114, 100), io_ld(fs, 1));
+    // "g08.fold_by_positional"
+    n = n + g07_put(ctx, io_add8(io_add8(io_add8(io_new(64), 103, 48, 56, 46, 102, 111, 108, 100), 95, 98, 121, 95, 112, 111, 115, 105), 116, 105, 111, 110, 97, 108, 0, 0), io_ld(fs, 2));
+    // "g08.detected_total"
+    n = n + g07_put(ctx, io_add8(io_add8(io_add8(io_new(64), 103, 48, 56, 46, 100, 101, 116, 101), 99, 116, 101, 100, 95, 116, 111, 116), 97, 108, 0, 0, 0, 0, 0, 0), 15 + io_ld(fs, 0));
+    if n == 4 {
+        return 1;
+    }
+    print("  FAIL  G8: a fold result key is malformed or stored twice\n");
+    return 0;
+}
+
+pub fn g08_g08_run(ctx: i64) -> i64 {
+    let m: i64 = g07_proj(ctx, g07_w(109, 111, 100, 101, 108, 0, 0, 0));
+    let j: i64 = g07_proj(ctx, g07_w(106, 117, 100, 103, 101, 0, 0, 0));
+    if m == 0 || j == 0 {
+        return 0;
+    }
+    let mut k: i64 = 0;
+    while k < 24 {
+        if g08_table(ctx, m, j, k) == 0 {
+            return 0;
+        }
+        k = k + 1;
+    }
+    // "g8_variants.txt", "../gate/fixtures/judge"
+    let vl: i64 = io_add8(g07_w(103, 56, 95, 118, 97, 114, 105, 97), 110, 116, 115, 46, 116, 120, 116, 0);
+    let fp: i64 = io_add8(g07_w(46, 46, 47, 103, 97, 116, 101, 47), 102, 105, 120, 116, 117, 114, 101, 115);
+    io_add8(fp, 47, 106, 117, 100, 103, 101, 0, 0);
+    let rc: i64 = g07_judge(ctx, j, io_add8(io_new(64), 118, 97, 114, 105, 97, 110, 116, 115), io_add8(io_new(64), 116, 97, 114, 103, 101, 116, 0, 0), fp, io_add8(io_add8(io_add8(io_add8(io_new(64), 46, 46, 47, 101, 120, 112, 101, 99), 116, 101, 100, 47, 118, 48, 52, 95), 114, 101, 99, 111, 114, 100, 46, 116), 120, 116, 0, 0, 0, 0, 0, 0), vl);
+    let b: i64 = io_read(run_ctx_out(ctx), vl);
+    let mut ok: i64 = 0;
+    let fs: i64 = io_zalloc(32);
+    if rc == 0 && g08_pins(b) == 1 {
+        let fv: i64 = g10_fold_variants(ctx, fs);
+        if fv == 0 || io_ld(fs, 0) != 27 {
+            print("  FAIL  fold part: ");
+            g07_dec(io_ld(fs, 0));
+            print(" of 27 fold variants are found (a variant must differ from the specification and be recorded as caught)\n");
+            return 0;
+        }
+        ok = g08_keys(ctx, b) * g08_fold_keys(ctx, fs);
+    }
+    if ok == 1 {
+        print("  PASS  graph part: 15 of 15 graph variants found by part A on their own graphs, each with a property name and a trace, 15 of 15 equal to the v0.4 record in property and trace length; G8b (variants 16 to 23, apart from the 42): part A 0 of 8, observer 7 of 8, table difference 8 of 8 (variant 22 only as a table difference); rule-row mutants: without the H1 rows variant 16 passes with the table gate/fixtures/judge/observer_minus_h1.tbl, 1 of 11 part A rows has a known-bad variant that passes without it; red control gate/fixtures/judge/v04_record_wrong.txt gives 14 of 15\n");
+        print("  PASS  fold part: 27 of 27 fold variants differ from the specification (");
+        g07_dec(io_ld(fs, 1));
+        print(" on a word, ");
+        g07_dec(io_ld(fs, 2));
+        print(" on a positional case of foldpos, printed by the model per variant) and are recorded as caught in the v0.4 record; with the 15 graph variants 42 of 42\n");
+        return 1;
+    }
+    print("  FAIL  judge variant set: exit ");
+    g07_dec(rc);
+    print("; the output:\n");
+    g07_show(ctx, vl);
+    return 0;
+}

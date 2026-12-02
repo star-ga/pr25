@@ -1,0 +1,444 @@
+// io: tables, byte strings, argv, files, a byte compare that names the first differing
+// line, decimal and hex writers, SHA-256 hex. Native backend, i64 only: every word is a
+// byte store and every predicate returns 1 or 0. This is the canonical copy; ../API.txt
+// pins the list of its public functions.
+// A byte string is the address of its first byte; a zero byte ends it. io_new writes
+// its capacity in the 8 bytes before that address; append only to a string from io_new.
+// A file path is a byte string, opened relative to a folder descriptor (-100: the
+// current folder). A blob is a 2-slot table: slot 0 the bytes, slot 1 the length.
+import std.sha256;
+
+// Slot i of an i64 table.
+pub fn io_ld(t: i64, i: i64) -> i64 {
+    return __mind_load_i64(t + 8 * i);
+}
+
+pub fn io_st(t: i64, i: i64, v: i64) -> i64 {
+    __mind_store_i64(t + 8 * i, v);
+    return 0;
+}
+
+// Byte i of a buffer as 0..255.
+pub fn io_byte(a: i64, i: i64) -> i64 {
+    return (__mind_load_i8(a + i) + 256) % 256;
+}
+
+// A new buffer of n zero bytes.
+pub fn io_zalloc(n: i64) -> i64 {
+    let a: i64 = __mind_alloc(n);
+    let mut i: i64 = 0;
+    while i + 8 <= n {
+        __mind_store_i64(a + i, 0);
+        i = i + 8;
+    }
+    while i < n {
+        __mind_store_i8(a + i, 0);
+        i = i + 1;
+    }
+    return a;
+}
+
+// Copy n bytes from src to dst (the ranges do not overlap).
+pub fn io_copy_bytes(dst: i64, src: i64, n: i64) -> i64 {
+    let mut i: i64 = 0;
+    while i + 8 <= n {
+        __mind_store_i64(dst + i, __mind_load_i64(src + i));
+        i = i + 8;
+    }
+    while i < n {
+        __mind_store_i8(dst + i, __mind_load_i8(src + i));
+        i = i + 1;
+    }
+    return 0;
+}
+
+// Stop the program: a string outgrew its capacity, or a value has no decimal form here.
+fn io_die(code: i64) -> i64 {
+    print("io: internal limit reached, exit 70\n");
+    __mind_sys_exit_group(70);
+    return code;
+}
+
+// A new empty byte string with room for cap bytes.
+pub fn io_new(cap: i64) -> i64 {
+    let b: i64 = io_zalloc(cap + 9);
+    io_st(b, 0, cap);
+    return b + 8;
+}
+
+pub fn io_len(s: i64) -> i64 {
+    let mut n: i64 = 0;
+    while __mind_load_i8(s + n) != 0 {
+        n = n + 1;
+    }
+    return n;
+}
+
+// Append n bytes from a; stop the program when the capacity of s is too small.
+pub fn io_addn(s: i64, a: i64, n: i64) -> i64 {
+    let len: i64 = io_len(s);
+    if len + n > io_ld(s - 8, 0) {
+        io_die(1)
+    }
+    io_copy_bytes(s + len, a, n);
+    __mind_store_i8(s + len + n, 0);
+    return s;
+}
+
+// Append the bytes c0..c7 up to the first 0 (a literal of at most 8 bytes per call).
+pub fn io_add8(s: i64, c0: i64, c1: i64, c2: i64, c3: i64, c4: i64, c5: i64, c6: i64, c7: i64) -> i64 {
+    let t: i64 = io_zalloc(16);
+    __mind_store_i8(t, c0);
+    __mind_store_i8(t + 1, c1);
+    __mind_store_i8(t + 2, c2);
+    __mind_store_i8(t + 3, c3);
+    __mind_store_i8(t + 4, c4);
+    __mind_store_i8(t + 5, c5);
+    __mind_store_i8(t + 6, c6);
+    __mind_store_i8(t + 7, c7);
+    return io_addn(s, t, io_len(t));
+}
+
+pub fn io_addz(s: i64, z: i64) -> i64 {
+    return io_addn(s, z, io_len(z));
+}
+
+// Append the decimal of v; the i64 minimum stops the program (io_dec refuses it).
+pub fn io_adddec(s: i64, v: i64) -> i64 {
+    let t: i64 = io_zalloc(24);
+    let p: i64 = io_dec(t, 0, v);
+    if p < 0 {
+        io_die(2)
+    }
+    return io_addn(s, t, p);
+}
+
+// 1 when the two byte strings are equal.
+pub fn io_eq(a: i64, b: i64) -> i64 {
+    let mut i: i64 = 0;
+    while __mind_load_i8(a + i) == __mind_load_i8(b + i) {
+        if __mind_load_i8(a + i) == 0 {
+            return 1;
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+// Write the decimal of v at buf + pos; returns the position after it. The i64 minimum
+// has no positive counterpart in i64, so it is refused: -1, nothing written.
+pub fn io_dec(buf: i64, pos: i64, v: i64) -> i64 {
+    if v == 0 - 9223372036854775807 - 1 {
+        return 0 - 1;
+    }
+    let mut p: i64 = pos;
+    let mut x: i64 = v;
+    if x < 0 {
+        __mind_store_i8(buf + p, 45);
+        p = p + 1;
+        x = 0 - x;
+    }
+    let mut d: i64 = 1;
+    while d <= x / 10 {
+        d = d * 10;
+    }
+    while d > 0 {
+        __mind_store_i8(buf + p, 48 + (x / d) % 10);
+        p = p + 1;
+        d = d / 10;
+    }
+    return p;
+}
+
+fn io_hexd(v: i64) -> i64 {
+    if v < 10 {
+        return 48 + v;
+    }
+    return 87 + v;
+}
+
+// Write 2 * n lowercase hex digits of the bytes a[0..n) at buf + pos; returns the end.
+pub fn io_hex(buf: i64, pos: i64, a: i64, n: i64) -> i64 {
+    let mut i: i64 = 0;
+    while i < n {
+        let b: i64 = io_byte(a, i);
+        __mind_store_i8(buf + pos + 2 * i, io_hexd(b / 16));
+        __mind_store_i8(buf + pos + 2 * i + 1, io_hexd(b % 16));
+        i = i + 1;
+    }
+    return pos + 2 * n;
+}
+
+pub fn io_argc() -> i64 {
+    return __mind_argc();
+}
+
+// Argument i as a byte string (0: the program path).
+pub fn io_arg(i: i64) -> i64 {
+    return __mind_argv(i);
+}
+
+// Write n bytes to fd 1; 0 when all were written.
+pub fn io_outn(a: i64, n: i64) -> i64 {
+    let mut done: i64 = 0;
+    while done < n {
+        let w: i64 = __mind_write(1, a + done, n - done, 0 - 1);
+        if w <= 0 {
+            return 1;
+        }
+        done = done + w;
+    }
+    return 0;
+}
+
+pub fn io_out(s: i64) -> i64 {
+    return io_outn(s, io_len(s));
+}
+
+// The string, then a line feed.
+pub fn io_line(s: i64) -> i64 {
+    let r: i64 = io_out(s);
+    print("\n");
+    return r;
+}
+
+// Open a folder (read only, close-on-exec); a negative value on failure.
+pub fn io_open_dir(dirfd: i64, path: i64) -> i64 {
+    return __mind_sys_openat(dirfd, path, 589824, 0);
+}
+
+// Read a whole file in 65,536-byte chunks. Returns a blob (a zero byte follows the
+// bytes), or 0 when the file cannot be opened or read.
+pub fn io_read(dirfd: i64, path: i64) -> i64 {
+    let fd: i64 = __mind_sys_openat(dirfd, path, 524288, 0);
+    if fd < 0 {
+        return 0;
+    }
+    let st: i64 = io_zalloc(256);
+    let mut cap: i64 = 65536;
+    if __mind_sys_fstat(fd, st) == 0 {
+        cap = cap + io_ld(st, 6);
+    }
+    let mut buf: i64 = __mind_alloc(cap + 1);
+    let mut len: i64 = 0;
+    let mut got: i64 = 1;
+    while got > 0 {
+        if len + 65536 > cap {
+            let nb: i64 = __mind_alloc(2 * cap + 1);
+            io_copy_bytes(nb, buf, len);
+            buf = nb;
+            cap = 2 * cap;
+        }
+        got = __mind_read(fd, buf + len, 65536, 0 - 1);
+        if got > 0 {
+            len = len + got;
+        }
+    }
+    __mind_sys_close(fd);
+    if got < 0 {
+        return 0;
+    }
+    __mind_store_i8(buf + len, 0);
+    let b: i64 = io_zalloc(16);
+    io_st(b, 0, buf);
+    io_st(b, 1, len);
+    return b;
+}
+
+pub fn io_blob_addr(b: i64) -> i64 {
+    return io_ld(b, 0);
+}
+
+pub fn io_blob_len(b: i64) -> i64 {
+    return io_ld(b, 1);
+}
+
+// Write n bytes from a into a file of a folder that exists (create or truncate, mode
+// 0644). 0 on success; 1 open failed, 2 short write, 3 close failed.
+pub fn io_write(dirfd: i64, path: i64, a: i64, n: i64) -> i64 {
+    let fd: i64 = __mind_sys_openat(dirfd, path, 524865, 420);
+    if fd < 0 {
+        return 1;
+    }
+    let mut done: i64 = 0;
+    while done < n {
+        let w: i64 = __mind_write(fd, a + done, n - done, 0 - 1);
+        if w <= 0 {
+            __mind_sys_close(fd);
+            return 2;
+        }
+        done = done + w;
+    }
+    if __mind_sys_close(fd) != 0 {
+        return 3;
+    }
+    return 0;
+}
+
+// Copy a file: 0 on success, 1 the source cannot be read, else 1 + the io_write code.
+pub fn io_copy_file(da: i64, pa: i64, db: i64, pb: i64) -> i64 {
+    let b: i64 = io_read(da, pa);
+    if b == 0 {
+        return 1;
+    }
+    let w: i64 = io_write(db, pb, io_blob_addr(b), io_blob_len(b));
+    if w != 0 {
+        return 1 + w;
+    }
+    return 0;
+}
+
+// Offset of the first byte where a[0..an) and b[0..bn) differ; -1 when they are equal.
+pub fn io_first_diff(a: i64, an: i64, b: i64, bn: i64) -> i64 {
+    let mut i: i64 = 0;
+    while i < an && i < bn {
+        if __mind_load_i8(a + i) != __mind_load_i8(b + i) {
+            return i;
+        }
+        i = i + 1;
+    }
+    if an == bn {
+        return 0 - 1;
+    }
+    return i;
+}
+
+// Line number (1 = first) of byte offset off: 1 + the line feeds before it.
+pub fn io_line_no(a: i64, off: i64) -> i64 {
+    let mut n: i64 = 1;
+    let mut i: i64 = 0;
+    while i < off {
+        if __mind_load_i8(a + i) == 10 {
+            n = n + 1;
+        }
+        i = i + 1;
+    }
+    return n;
+}
+
+// Print "  <tag> " and the line of a that holds offset off (at most 200 bytes), or
+// "<end of file>" when no byte of a starts there.
+fn io_show_line(tag: i64, a: i64, an: i64, off: i64) -> i64 {
+    let mut st: i64 = off;
+    while st > 0 && __mind_load_i8(a + st - 1) != 10 {
+        st = st - 1;
+    }
+    print("  ");
+    io_tag(tag);
+    if st >= an {
+        print("<end of file>\n");
+        return 0;
+    }
+    let mut e: i64 = st;
+    while e < an && e - st < 200 && __mind_load_i8(a + e) != 10 {
+        e = e + 1;
+    }
+    io_outn(a + st, e - st);
+    print("\n");
+    return 0;
+}
+
+fn io_tag(tag: i64) -> i64 {
+    if tag == 1 {
+        print("< ");
+        return 0;
+    }
+    print("> ");
+    return 0;
+}
+
+// Read both files; 0 when one cannot be read (and say which).
+fn io_read2(da: i64, pa: i64, db: i64, pb: i64, two: i64) -> i64 {
+    io_st(two, 0, io_read(da, pa));
+    io_st(two, 1, io_read(db, pb));
+    if io_ld(two, 0) == 0 {
+        print("  cannot read ");
+        io_line(pa);
+        return 0;
+    }
+    if io_ld(two, 1) == 0 {
+        print("  cannot read ");
+        io_line(pb);
+        return 0;
+    }
+    return 1;
+}
+
+// Compare two text files. 0 when equal; else the number of the first line that differs,
+// with that line of each file printed ("< " the first file, "> " the second); -1 when a
+// file cannot be read.
+pub fn io_cmp_text(da: i64, pa: i64, db: i64, pb: i64) -> i64 {
+    let two: i64 = io_zalloc(16);
+    if io_read2(da, pa, db, pb, two) == 0 {
+        return 0 - 1;
+    }
+    let a: i64 = io_blob_addr(io_ld(two, 0));
+    let an: i64 = io_blob_len(io_ld(two, 0));
+    let b: i64 = io_blob_addr(io_ld(two, 1));
+    let bn: i64 = io_blob_len(io_ld(two, 1));
+    let off: i64 = io_first_diff(a, an, b, bn);
+    if off < 0 {
+        return 0;
+    }
+    let line: i64 = io_line_no(a, off);
+    let s: i64 = io_new(64);
+    // "  first difference at line "
+    io_add8(s, 32, 32, 102, 105, 114, 115, 116, 32);
+    io_add8(s, 100, 105, 102, 102, 101, 114, 101, 110);
+    io_add8(s, 99, 101, 32, 97, 116, 32, 108, 105);
+    io_add8(s, 110, 101, 32, 0, 0, 0, 0, 0);
+    io_line(io_adddec(s, line));
+    io_show_line(1, a, an, off);
+    io_show_line(2, b, bn, off);
+    return line;
+}
+
+// Compare two files byte by byte. 0 when equal; else 1 + the offset of the first
+// differing byte (printed with both sizes); -1 when a file cannot be read.
+pub fn io_cmp_bin(da: i64, pa: i64, db: i64, pb: i64) -> i64 {
+    let two: i64 = io_zalloc(16);
+    if io_read2(da, pa, db, pb, two) == 0 {
+        return 0 - 1;
+    }
+    let an: i64 = io_blob_len(io_ld(two, 0));
+    let bn: i64 = io_blob_len(io_ld(two, 1));
+    let off: i64 = io_first_diff(io_blob_addr(io_ld(two, 0)), an, io_blob_addr(io_ld(two, 1)), bn);
+    if off < 0 {
+        return 0;
+    }
+    let s: i64 = io_new(96);
+    // "  first difference at byte "
+    io_add8(s, 32, 32, 102, 105, 114, 115, 116, 32);
+    io_add8(s, 100, 105, 102, 102, 101, 114, 101, 110);
+    io_add8(s, 99, 101, 32, 97, 116, 32, 98, 121);
+    io_add8(s, 116, 101, 32, 0, 0, 0, 0, 0);
+    io_adddec(s, off);
+    // " (sizes "
+    io_add8(s, 32, 40, 115, 105, 122, 101, 115, 32);
+    io_adddec(s, an);
+    // " and "
+    io_add8(s, 32, 97, 110, 100, 32, 0, 0, 0);
+    io_adddec(s, bn);
+    io_add8(s, 41, 0, 0, 0, 0, 0, 0, 0);
+    io_line(s);
+    return off + 1;
+}
+
+// SHA-256 of a[0..n) as 64 lowercase hex digits and a zero byte at out (65 bytes).
+pub fn io_sha_hex(a: i64, n: i64, out: i64) -> i64 {
+    let d: i64 = io_zalloc(32);
+    sha256(a, n, d);
+    io_hex(out, 0, d, 32);
+    __mind_store_i8(out + 64, 0);
+    return out;
+}
+
+// SHA-256 hex of a file into out (65 bytes): 0, or -1 when it cannot be read.
+pub fn io_sha_file(dirfd: i64, path: i64, out: i64) -> i64 {
+    let b: i64 = io_read(dirfd, path);
+    if b == 0 {
+        return 0 - 1;
+    }
+    io_sha_hex(io_blob_addr(b), io_blob_len(b), out);
+    return 0;
+}

@@ -1,0 +1,5 @@
+# Variant 3 (v0.4 omit_continuation_recheck, coupled): continue gives NORMAL with no test,
+# and the loss of a normal condition leaves an ACTIVE permit ACTIVE (output protection() as before).
+=b03 2 2 * * = = 1 R89-91
+=b08 7,9,11,13,15,17,19,21,23 2 !N511 * = 0 P256 R129-132
+=b11 8,10,12,14,16,18,20,22,24,25,26 2 !N511 * = = P256 R129-132

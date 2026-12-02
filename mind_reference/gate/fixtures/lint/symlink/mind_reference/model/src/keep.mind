@@ -1,0 +1,9 @@
+// Lint fixture tree: spec/src/keep.mind of this tree is a symlink to this file. Expected: G12
+// refuses the symlink and does not read it.
+pub fn keep_value(x: i64) -> i64 {
+    return x;
+}
+
+pub fn keep_next(x: i64) -> i64 {
+    return x + 1;
+}

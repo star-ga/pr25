@@ -1,0 +1,368 @@
+// Argument modes of the PR-25 data exporter. With no argument the program prints the export
+// (main.mind). Arguments are decimal; any other argument gives no output and exit 2.
+//   selfcheck   the five reference-check lines; exit 0, nonzero when a check fails
+//   table K     model_step(s, e, K) for s = 0..8191, e = 0..26, one decimal per line (K = 0..23)
+//   coupled M   search of variant M with the checker that shares the model helper (M = 1..23):
+//               `PASS states transitions` or `FAIL states transitions property trace_length`; exit 0
+//   rdiff K     `R K a b`: records that differ from the baseline over the baseline graph (a), over the graph of K (b)
+//   range       F, W and M lines of calls outside the input ranges, then `T out_of_range refused`; exit 0 when equal
+//   words, positional, e2e, foldvar V (V = 1..27), foldcheck: the fold modes of folds.mind
+//   events K    (K = 0..23) the ten Y lines of page.mind
+//   export K    (K = 0..23) and pins: in main.mind (they use its enumeration)
+import model;
+import variants;
+import out;
+import folds;
+import page;
+
+// The bytes of argument i packed as base-128 digits (1 to 9 bytes, each 1..127); -1 otherwise.
+pub fn arg_word(i: i64) -> i64 {
+    let a: i64 = __mind_argv(i);
+    let mut v: i64 = 0;
+    let mut n: i64 = 0;
+    while __mind_load_i8(a + n) != 0 {
+        let b: i64 = __mind_load_i8(a + n);
+        if n == 9 || b < 1 {
+            return 0 - 1;
+        }
+        v = v * 128 + b;
+        n = n + 1;
+    }
+    if n == 0 {
+        return 0 - 1;
+    }
+    return v;
+}
+
+// Argument i as a decimal: "0", or a digit 1-9 then at most 8 more digits; -1 for any other text.
+pub fn arg_decimal(i: i64) -> i64 {
+    let a: i64 = __mind_argv(i);
+    let mut v: i64 = 0;
+    let mut n: i64 = 0;
+    while __mind_load_i8(a + n) != 0 {
+        let d: i64 = __mind_load_i8(a + n) - 48;
+        if d < 0 || d > 9 || n == 9 || (n == 1 && v == 0) {
+            return 0 - 1;
+        }
+        v = v * 10 + d;
+        n = n + 1;
+    }
+    if n == 0 {
+        return 0 - 1;
+    }
+    return v;
+}
+
+// Bytes from..from+8 of argument i, packed as arg_word packs them; 0 when the argument ends at from,
+// -1 when it ends before from or holds a byte outside 1..127.
+fn arg_slice(i: i64, from: i64) -> i64 {
+    let a: i64 = __mind_argv(i);
+    let mut j: i64 = 0;
+    while j < from {
+        if __mind_load_i8(a + j) == 0 {
+            return 0 - 1;
+        }
+        j = j + 1;
+    }
+    let mut v: i64 = 0;
+    let mut n: i64 = 0;
+    while n < 9 && __mind_load_i8(a + from + n) != 0 {
+        let b: i64 = __mind_load_i8(a + from + n);
+        if b < 1 {
+            return 0 - 1;
+        }
+        v = v * 128 + b;
+        n = n + 1;
+    }
+    return v;
+}
+
+// 1 when argument i is the 10 bytes `positional` (one byte more than arg_word packs).
+fn arg_is_positional(i: i64) -> i64 {
+    // p o s i t i o n a, then l
+    let head: i64 = ((((((((112 * 128 + 111) * 128 + 115) * 128 + 105) * 128 + 116) * 128 + 105) * 128 + 111) * 128 + 110) * 128 + 97);
+    return arg_slice(i, 0) == head && arg_slice(i, 9) == 108 && arg_slice(i, 10) == 0;
+}
+
+fn word_words() -> i64 {
+    // w o r d s
+    return (((119 * 128 + 111) * 128 + 114) * 128 + 100) * 128 + 115;
+}
+
+fn word_e2e() -> i64 {
+    // e 2 e
+    return (101 * 128 + 50) * 128 + 101;
+}
+
+fn word_foldvar() -> i64 {
+    // f o l d v a r
+    return (((((102 * 128 + 111) * 128 + 108) * 128 + 100) * 128 + 118) * 128 + 97) * 128 + 114;
+}
+
+fn word_foldpos() -> i64 {
+    // f o l d p o s
+    return (((((102 * 128 + 111) * 128 + 108) * 128 + 100) * 128 + 112) * 128 + 111) * 128 + 115;
+}
+
+fn word_foldcheck() -> i64 {
+    // f o l d c h e c k
+    return ((((((((102 * 128 + 111) * 128 + 108) * 128 + 100) * 128 + 99) * 128 + 104) * 128 + 101) * 128 + 99) * 128 + 107);
+}
+
+fn word_events() -> i64 {
+    // e v e n t s
+    return ((((101 * 128 + 118) * 128 + 101) * 128 + 110) * 128 + 116) * 128 + 115;
+}
+
+// Mode words, packed as arg_word packs them (byte values in ASCII).
+fn word_selfcheck() -> i64 {
+    // s e l f c h e c k
+    return ((((((((115 * 128 + 101) * 128 + 108) * 128 + 102) * 128 + 99) * 128 + 104) * 128 + 101) * 128 + 99) * 128 + 107);
+}
+
+fn word_table() -> i64 {
+    // t a b l e
+    return (((116 * 128 + 97) * 128 + 98) * 128 + 108) * 128 + 101;
+}
+
+fn word_coupled() -> i64 {
+    // c o u p l e d
+    return (((((99 * 128 + 111) * 128 + 117) * 128 + 112) * 128 + 108) * 128 + 101) * 128 + 100;
+}
+
+// One search of variant m (mode 0 = separated oracle, 1 = shared-helper checker); res as in run_bfs.
+fn search(m: i64, mode: i64, vis: i64, res: i64) -> i64 {
+    let queue: i64 = __mind_alloc(8 * 8192);
+    let pe: i64 = __mind_alloc(8 * 8192);
+    let pv: i64 = __mind_alloc(8 * 8192);
+    let trace: i64 = __mind_alloc(8 * 64);
+    let cnt: i64 = __mind_alloc(8 * 12);
+    return run_bfs(m, mode, vis, queue, pe, pv, trace, res, cnt);
+}
+
+pub fn mode_coupled(m: i64) -> i64 {
+    let vis: i64 = __mind_alloc(8 * 8192);
+    let res: i64 = __mind_alloc(8 * 8);
+    search(m, 1, vis, res);
+    let o: i64 = new_writer();
+    if ld(res, 2) == 0 {
+        put_tag(o, 80);
+        put_tag(o, 65);
+        put_tag(o, 83);
+        put_tag(o, 83);
+        put_val(o, ld(res, 0));
+        put_val(o, ld(res, 1))
+    } else {
+        put_tag(o, 70);
+        put_tag(o, 65);
+        put_tag(o, 73);
+        put_tag(o, 76);
+        put_val(o, ld(res, 0));
+        put_val(o, ld(res, 1));
+        put_val(o, ld(res, 3));
+        put_val(o, ld(res, 4))
+    }
+    end_line(o);
+    return flush(o);
+}
+
+fn word_rdiff() -> i64 {
+    // r d i f f
+    return (((114 * 128 + 100) * 128 + 105) * 128 + 102) * 128 + 102;
+}
+
+// R k a b: a = differing records over the states of the baseline graph, b = over the states of the graph of variant k.
+pub fn mode_rdiff(k: i64) -> i64 {
+    let vis: i64 = __mind_alloc(8 * 8192);
+    let res: i64 = __mind_alloc(8 * 8);
+    search(0, 0, vis, res);
+    let a: i64 = count_differ(vis, k);
+    search(k, 0, vis, res);
+    let b: i64 = count_differ(vis, k);
+    let o: i64 = new_writer();
+    put_tag(o, 82);
+    put_val(o, k);
+    put_val(o, a);
+    put_val(o, b);
+    end_line(o);
+    return flush(o);
+}
+
+fn word_range() -> i64 {
+    // r a n g e
+    return (((114 * 128 + 97) * 128 + 110) * 128 + 103) * 128 + 101;
+}
+
+// Range counters c: 0 calls out of range, 1 calls refused, 2 calls in range that were refused.
+fn range_count(c: i64, outside: i64, refused: i64) -> i64 {
+    st(c, 0, ld(c, 0) + outside);
+    st(c, 1, ld(c, 1) + refused);
+    if outside == 0 {
+        st(c, 2, ld(c, 2) + refused)
+    }
+    return 0;
+}
+
+// F lines: fold_step(acc, letter) for acc -2..9 (outer loop) and letter -2..13. In range: acc 0..7, letter 0..11.
+fn range_fold(o: i64, c: i64) -> i64 {
+    let mut acc: i64 = 0 - 2;
+    while acc <= 9 {
+        let mut letter: i64 = 0 - 2;
+        while letter <= 13 {
+            let v: i64 = fold_step(acc, letter);
+            put_tag(o, 70);
+            put_val(o, acc);
+            put_val(o, letter);
+            put_val(o, v);
+            end_line(o);
+            let outside: i64 = acc < 0 || acc > 7 || letter < 0 || letter > 11;
+            let refused: i64 = v == 0 - 1;
+            range_count(c, outside, refused);
+            letter = letter + 1;
+        }
+        acc = acc + 1;
+    }
+    return 0;
+}
+
+// W line: fold_word(0, length) for a length outside 0..5; refused means not accepted (0).
+fn range_word(o: i64, c: i64, length: i64) -> i64 {
+    let v: i64 = fold_word(0, length);
+    put_tag(o, 87);
+    put_val(o, length);
+    put_val(o, v);
+    end_line(o);
+    let outside: i64 = length < 0 || length > 5;
+    let refused: i64 = v == 0;
+    return range_count(c, outside, refused);
+}
+
+// M line of case 0..5: (s, e, k) = (-1,0,0) (8192,0,0) (0,-1,0) (0,27,0) (0,0,-1) (0,0,24). In range:
+// s 0..8191, e 0..26, k 0..23.
+fn range_model(o: i64, c: i64, case: i64) -> i64 {
+    let mut s: i64 = 0;
+    let mut e: i64 = 0;
+    let mut k: i64 = 0;
+    if case == 0 {
+        s = 0 - 1;
+    }
+    if case == 1 {
+        s = 8192;
+    }
+    if case == 2 {
+        e = 0 - 1;
+    }
+    if case == 3 {
+        e = 27;
+    }
+    if case == 4 {
+        k = 0 - 1;
+    }
+    if case == 5 {
+        k = 24;
+    }
+    let v: i64 = model_step(s, e, k);
+    put_tag(o, 77);
+    put_val(o, s);
+    put_val(o, e);
+    put_val(o, k);
+    put_val(o, v);
+    end_line(o);
+    let outside: i64 = s < 0 || s > 8191 || e < 0 || e > 26 || k < 0 || k > 23;
+    let refused: i64 = v == 0 - 1;
+    return range_count(c, outside, refused);
+}
+
+// T line: calls out of range, calls refused. Exit 0 only when they are equal and no call in range was refused.
+pub fn mode_range() -> i64 {
+    let o: i64 = new_writer();
+    let c: i64 = __mind_alloc(8 * 3);
+    st(c, 0, 0);
+    st(c, 1, 0);
+    st(c, 2, 0);
+    range_fold(o, c);
+    range_word(o, c, 0 - 1);
+    range_word(o, c, 6);
+    let mut case: i64 = 0;
+    while case < 6 {
+        range_model(o, c, case);
+        case = case + 1;
+    }
+    put_tag(o, 84);
+    put_val(o, ld(c, 0));
+    put_val(o, ld(c, 1));
+    end_line(o);
+    flush(o);
+    if ld(c, 0) != ld(c, 1) || ld(c, 2) != 0 {
+        return 1;
+    }
+    return 0;
+}
+
+pub fn mode_selfcheck() -> i64 {
+    return run_reference_checks();
+}
+
+pub fn mode_table(k: i64) -> i64 {
+    let o: i64 = new_writer();
+    let mut s: i64 = 0;
+    while s < 8192 {
+        let mut e: i64 = 0;
+        while e < 27 {
+            put_num(o, model_step(s, e, k));
+            end_line(o);
+            e = e + 1;
+        }
+        s = s + 1;
+    }
+    return flush(o);
+}
+
+// Dispatch on the arguments; 2 (and no output) for an argument list that is not a mode of C1.
+pub fn run_mode(argc: i64) -> i64 {
+    let w: i64 = arg_word(1);
+    if argc == 2 {
+        if w == word_selfcheck() {
+            return mode_selfcheck();
+        }
+        if w == word_range() {
+            return mode_range();
+        }
+        if w == word_words() {
+            return mode_words();
+        }
+        if w == word_e2e() {
+            return mode_e2e();
+        }
+        if w == word_foldcheck() {
+            return mode_foldcheck();
+        }
+        if arg_is_positional(1) {
+            return mode_positional();
+        }
+        return 2;
+    }
+    if argc != 3 {
+        return 2;
+    }
+    let k: i64 = arg_decimal(2);
+    if w == word_table() && k >= 0 && k <= 23 {
+        return mode_table(k);
+    }
+    if w == word_coupled() && k >= 1 && k <= 23 {
+        return mode_coupled(k);
+    }
+    if w == word_rdiff() && k >= 1 && k <= 23 {
+        return mode_rdiff(k);
+    }
+    if w == word_foldvar() && k >= 1 && k <= 27 {
+        return mode_foldvar(k);
+    }
+    if w == word_foldpos() && k >= 1 && k <= 27 {
+        return mode_foldpos(k);
+    }
+    if w == word_events() && k >= 0 && k <= 23 {
+        return mode_events(k);
+    }
+    return 2;
+}

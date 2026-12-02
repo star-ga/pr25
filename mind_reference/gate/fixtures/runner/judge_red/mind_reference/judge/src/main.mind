@@ -1,0 +1,40 @@
+// Fixture judge of the G7 red tree (runner/judge_red). Mode check (3 arguments) prints the
+// pinned judge line of G7 on table 0 and exits 0. Mode test (4 arguments) prints one
+// failed fixture and the count line "test: pass=41 fail=1" and exits 0. So G7 fails on the
+// count of the red and green fixtures only. Any other argument list: no output, exit 2.
+// 1 when the NUL-terminated argument a is the word of the bytes c0 to c4 (a 0 byte ends a
+// shorter word).
+fn fx_is(a: i64, c0: i64, c1: i64, c2: i64, c3: i64, c4: i64) -> i64 {
+    let w: i64 = __mind_alloc(8);
+    __mind_store_i8(w, c0);
+    __mind_store_i8(w + 1, c1);
+    __mind_store_i8(w + 2, c2);
+    __mind_store_i8(w + 3, c3);
+    __mind_store_i8(w + 4, c4);
+    __mind_store_i8(w + 5, 0);
+    let mut i: i64 = 0;
+    while i < 6 {
+        if __mind_load_i8(a + i) != __mind_load_i8(w + i) {
+            return 0;
+        }
+        if __mind_load_i8(w + i) == 0 {
+            return 1;
+        }
+        i = i + 1;
+    }
+    return 1;
+}
+
+fn main() -> i64 {
+    let n: i64 = __mind_argc();
+    if n == 4 && fx_is(__mind_argv(1), 99, 104, 101, 99, 107) == 1 {
+        print("J rules 11 states 3078 transitions 83106 witness 12 census 1024 1026 2 1026 closed 8192 mismatch 0 safety 0 unnormal 0 progress 3078 3078 cex 0 p9 10270\n");
+        return 0;
+    }
+    if n == 5 && fx_is(__mind_argv(1), 116, 101, 115, 116, 0) == 1 {
+        print("  FAIL planted_01.patch: the fixture judge reports this fixture as failed\n");
+        print("test: pass=41 fail=1\n");
+        return 0;
+    }
+    return 2;
+}

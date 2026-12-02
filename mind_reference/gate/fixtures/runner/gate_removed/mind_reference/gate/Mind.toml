@@ -1,0 +1,6 @@
+[package]
+name = "pr25gate"
+version = "0.5.0"
+
+[build]
+backend = "native"

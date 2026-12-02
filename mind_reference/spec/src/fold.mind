@@ -1,0 +1,188 @@
+// fold: the specification fold, from the set definition of the Paper (p15: for every
+// processed prefix, all applicability dispositions are resolved, at least one
+// obligation is required, every required verdict is PASS; p3 section 2.3: an empty
+// required set does not pass). Native backend, i64 only. Letter = 4 * applicability +
+// verdict (INTERFACE.md A9): applicability 0 REQUIRED, 1 N/A, 2 UNRESOLVED; verdict 0
+// PASS. This file tests the set definition on each word; it does not run a fold state.
+import io;
+
+// 1 when the n letters at a (one byte each) form an admitted word.
+pub fn fd_admit(a: i64, n: i64) -> i64 {
+    let mut req: i64 = 0;
+    let mut i: i64 = 0;
+    while i < n {
+        let c: i64 = io_byte(a, i);
+        if c / 4 == 2 {
+            return 0;
+        }
+        if c / 4 == 0 {
+            if c % 4 != 0 {
+                return 0;
+            }
+            req = 1;
+        }
+        i = i + 1;
+    }
+    return req;
+}
+
+// a of the word w of length n (word form of A9: letter j is (w / 12^j) % 12): the letters
+// are written at the work buffer b (5 bytes or more); 1 when admitted, else 0.
+pub fn fd_word_a(b: i64, n: i64, w: i64) -> i64 {
+    let mut x: i64 = w;
+    let mut j: i64 = 0;
+    while j < n {
+        __mind_store_i8(b + j, x % 12);
+        x = x / 12;
+        j = j + 1;
+    }
+    return fd_admit(b, n);
+}
+
+// "E <count> <admitted>" and, when d >= 0, " <d>", then a line feed.
+fn fd_line(count: i64, adm: i64, d: i64) -> i64 {
+    let s: i64 = io_new(64);
+    io_add8(s, 69, 32, 0, 0, 0, 0, 0, 0);
+    io_adddec(s, count);
+    io_add8(s, 32, 0, 0, 0, 0, 0, 0, 0);
+    io_adddec(s, adm);
+    if d >= 0 {
+        io_add8(s, 32, 0, 0, 0, 0, 0, 0, 0);
+        io_adddec(s, d)
+    }
+    return io_line(s);
+}
+
+// Mode words: every word of lengths 0 to 5 over the 12 letters (word form of A9: letter
+// j is (w / 12^j) % 12); one line "E <words> <admitted>".
+pub fn fd_words() -> i64 {
+    let a: i64 = io_zalloc(8);
+    let mut count: i64 = 0;
+    let mut adm: i64 = 0;
+    let mut n: i64 = 0;
+    let mut top: i64 = 1;
+    while n <= 5 {
+        let mut w: i64 = 0;
+        while w < top {
+            adm = adm + fd_word_a(a, n, w);
+            count = count + 1;
+            w = w + 1;
+        }
+        n = n + 1;
+        top = 12 * top;
+    }
+    return fd_line(count, adm, 0 - 1);
+}
+
+// Case c of the 302 (Paper p15; Note p3 section 4): c = 12 * position + letter for
+// c < 300 (25 entries REQUIRED PASS, letter at the position), c = 300 all 25 entries
+// N/A, c = 301 the empty sequence. The case is written at a; its length is returned.
+fn fd_case(a: i64, c: i64) -> i64 {
+    if c == 301 {
+        return 0;
+    }
+    let mut v: i64 = 0;
+    if c == 300 {
+        v = 4;
+    }
+    let mut j: i64 = 0;
+    while j < 25 {
+        __mind_store_i8(a + j, v);
+        j = j + 1;
+    }
+    if c < 300 {
+        __mind_store_i8(a + c / 12, c % 12)
+    }
+    return 25;
+}
+
+// a of case c of the 302 (written at the work buffer b, 32 bytes or more).
+pub fn fd_case_a(b: i64, c: i64) -> i64 {
+    return fd_admit(b, fd_case(b, c));
+}
+
+// 1 when case c equals one of the cases before it (same length, same letters).
+fn fd_seen(c: i64) -> i64 {
+    let a: i64 = io_zalloc(32);
+    let b: i64 = io_zalloc(32);
+    let n: i64 = fd_case(a, c);
+    let mut d: i64 = 0;
+    while d < c {
+        if fd_case(b, d) == n && io_first_diff(a, n, b, n) < 0 {
+            return 1;
+        }
+        d = d + 1;
+    }
+    return 0;
+}
+
+// Mode positional: the 302 cases; one line "E <cases> <admitted> <distinct sequences>".
+pub fn fd_positional() -> i64 {
+    let a: i64 = io_zalloc(32);
+    let mut adm: i64 = 0;
+    let mut dist: i64 = 0;
+    let mut c: i64 = 0;
+    while c < 302 {
+        adm = adm + fd_case_a(a, c);
+        dist = dist + 1 - fd_seen(c);
+        c = c + 1;
+    }
+    return fd_line(302, adm, dist);
+}
+
+// Write the decimal of v and then the byte sep (32 space, 10 line feed) at buf + p;
+// returns the end.
+fn fd_put(buf: i64, p: i64, v: i64, sep: i64) -> i64 {
+    let q: i64 = io_dec(buf, p, v);
+    __mind_store_i8(buf + q, sep);
+    return q + 1;
+}
+
+// Mode wordlist: one line "W <length> <word> <a>" per word, lengths 0 to 5, then word
+// value 0 to 12^length - 1 (271,453 lines); a = 1 when the set definition admits it.
+pub fn fd_wordlist() -> i64 {
+    let b: i64 = io_zalloc(8);
+    let buf: i64 = io_zalloc(271453 * 14 + 64);
+    let mut p: i64 = 0;
+    let mut n: i64 = 0;
+    let mut top: i64 = 1;
+    while n <= 5 {
+        let mut w: i64 = 0;
+        while w < top {
+            // "W "
+            __mind_store_i8(buf + p, 87);
+            __mind_store_i8(buf + p + 1, 32);
+            p = fd_put(buf, p + 2, n, 32);
+            p = fd_put(buf, p, w, 32);
+            p = fd_put(buf, p, fd_word_a(b, n, w), 10);
+            w = w + 1;
+        }
+        n = n + 1;
+        top = 12 * top;
+    }
+    return io_outn(buf, p);
+}
+
+// Mode poslist: the 302 cases in their order. Case c < 300 gives "P <position> <letter>
+// <a>" (c = 12 * position + letter); case 300 (all 25 entries N/A) and case 301 (the
+// empty sequence) give "Q <case> <a>".
+pub fn fd_poslist() -> i64 {
+    let b: i64 = io_zalloc(32);
+    let buf: i64 = io_zalloc(302 * 16 + 64);
+    let mut p: i64 = 0;
+    let mut c: i64 = 0;
+    while c < 302 {
+        // "P " or "Q "
+        __mind_store_i8(buf + p, 80 + c / 300);
+        __mind_store_i8(buf + p + 1, 32);
+        if c < 300 {
+            p = fd_put(buf, p + 2, c / 12, 32);
+            p = fd_put(buf, p, c % 12, 32);
+        } else {
+            p = fd_put(buf, p + 2, c, 32);
+        }
+        p = fd_put(buf, p, fd_case_a(b, c), 10);
+        c = c + 1;
+    }
+    return io_outn(buf, p);
+}

@@ -1,0 +1,796 @@
+// Gate G15 of the gate runner (prefix g15_): the results and the public text. Native
+// backend, i64 only. Gate form: pub fn g15_g15_run(ctx: i64) -> i64, 1 PASS, 0 FAIL.
+// Part 1: the store of this run (the keys of the gates before G15 and the lines of
+//   mind_reference/evidence/TRACE_HASHES.txt) equals results/results.txt of the root.
+// Part 2: each marker "<!--r:<key>-->" of README.md, mind_reference/README.md and
+//   docs/PR25_Verification_Note_v0.5.md stands right before a number (digits, with commas
+//   between digits) that equals the value of <key> in results/results.txt.
+// Part 3: the banned list, case-insensitive, in every .md file of the root (not below
+//   reference_model/, mind_reference/gate/fixtures/ or a target/ folder, and not
+//   mind_reference/GATE_LOG.md): items 0 to 5 of g15_words (item 0 allowed only inside
+//   the last sentence of the compiler sentence, item 24), and item 6 in a sentence that
+//   holds item 7, 8 or 9. No source file holds a banned item as literal text.
+// Part 4: README.md and the Note hold the compiler sentence and the oracle sentence; each
+//   file of part 3 that holds the word MAP holds the MAP sentence.
+// The words and sentences are byte stores (g15_words). A space of a sentence matches one
+// or more white-space bytes of the text, so a sentence may wrap across lines.
+// First, the controls: each line "<folder> <kind> <detail>" of
+// gate/fixtures/results/PAIRS.txt (below mind_reference/ of the repository) names a folder
+// laid out like a root; parts 2 to 4 on it give findings of that kind only, one of them
+// with that detail (kind pass: no finding). In a control folder each "@bound@" stands for
+// the compiler sentence (a committed fixture holds no self-host word). Kind results:
+// part 1's compare of the results.txt of gate/fixtures/results/good with the one of the
+// folder names that key.
+import io;
+import run;
+import res;
+import res_run;
+
+// The 39 words and sentences of this gate as a table (slot i: item i of the block).
+fn g15_words() -> i64 {
+    let v: i64 = io_new(864);
+    io_add8(v, 115, 101, 108, 102, 45, 104, 111, 115);
+    io_add8(v, 116, 101, 100, 124, 115, 101, 108, 102);
+    io_add8(v, 45, 104, 111, 115, 116, 105, 110, 103);
+    io_add8(v, 124, 97, 110, 32, 101, 120, 116, 101);
+    io_add8(v, 114, 110, 97, 108, 32, 114, 101, 118);
+    io_add8(v, 105, 101, 119, 101, 114, 124, 99, 111);
+    io_add8(v, 109, 112, 105, 108, 101, 100, 32, 110);
+    io_add8(v, 97, 116, 105, 118, 101, 108, 121, 124);
+    io_add8(v, 99, 101, 114, 116, 105, 102, 105, 101);
+    io_add8(v, 100, 124, 115, 97, 102, 101, 32, 114);
+    io_add8(v, 111, 98, 111, 116, 124, 105, 110, 100);
+    io_add8(v, 101, 112, 101, 110, 100, 101, 110, 116);
+    io_add8(v, 124, 115, 112, 101, 99, 47, 124, 106);
+    io_add8(v, 117, 100, 103, 101, 47, 124, 112, 121);
+    io_add8(v, 116, 104, 111, 110, 124, 60, 33, 45);
+    io_add8(v, 45, 114, 58, 124, 45, 45, 62, 124);
+    io_add8(v, 64, 98, 111, 117, 110, 100, 64, 124);
+    io_add8(v, 82, 69, 65, 68, 77, 69, 46, 109);
+    io_add8(v, 100, 124, 100, 111, 99, 115, 47, 80);
+    io_add8(v, 82, 50, 53, 95, 86, 101, 114, 105);
+    io_add8(v, 102, 105, 99, 97, 116, 105, 111, 110);
+    io_add8(v, 95, 78, 111, 116, 101, 95, 118, 48);
+    io_add8(v, 46, 53, 46, 109, 100, 124, 103, 97);
+    io_add8(v, 116, 101, 47, 102, 105, 120, 116, 117);
+    io_add8(v, 114, 101, 115, 47, 114, 101, 115, 117);
+    io_add8(v, 108, 116, 115, 47, 80, 65, 73, 82);
+    io_add8(v, 83, 46, 116, 120, 116, 124, 114, 101);
+    io_add8(v, 102, 101, 114, 101, 110, 99, 101, 95);
+    io_add8(v, 109, 111, 100, 101, 108, 124, 116, 97);
+    io_add8(v, 114, 103, 101, 116, 124, 109, 105, 110);
+    io_add8(v, 100, 95, 114, 101, 102, 101, 114, 101);
+    io_add8(v, 110, 99, 101, 47, 71, 65, 84, 69);
+    io_add8(v, 95, 76, 79, 71, 46, 109, 100, 124);
+    io_add8(v, 109, 105, 110, 100, 95, 114, 101, 102);
+    io_add8(v, 101, 114, 101, 110, 99, 101, 47, 103);
+    io_add8(v, 97, 116, 101, 47, 102, 105, 120, 116);
+    io_add8(v, 117, 114, 101, 115, 124, 77, 65, 80);
+    io_add8(v, 124, 109, 105, 110, 100, 95, 114, 101);
+    io_add8(v, 102, 101, 114, 101, 110, 99, 101, 47);
+    io_add8(v, 82, 69, 65, 68, 77, 69, 46, 109);
+    io_add8(v, 100, 124, 114, 101, 115, 117, 108, 116);
+    io_add8(v, 115, 47, 114, 101, 115, 117, 108, 116);
+    io_add8(v, 115, 46, 116, 120, 116, 124, 103, 97);
+    io_add8(v, 116, 101, 47, 102, 105, 120, 116, 117);
+    io_add8(v, 114, 101, 115, 47, 114, 101, 115, 117);
+    io_add8(v, 108, 116, 115, 47, 103, 111, 111, 100);
+    io_add8(v, 124, 84, 104, 101, 32, 112, 114, 111);
+    io_add8(v, 106, 101, 99, 116, 32, 115, 111, 117);
+    io_add8(v, 114, 99, 101, 115, 32, 97, 114, 101);
+    io_add8(v, 32, 77, 73, 78, 68, 46, 32, 84);
+    io_add8(v, 104, 101, 121, 32, 97, 114, 101, 32);
+    io_add8(v, 99, 111, 109, 112, 105, 108, 101, 100);
+    io_add8(v, 32, 98, 121, 32, 116, 104, 101, 32);
+    io_add8(v, 112, 117, 98, 108, 105, 99, 32, 109);
+    io_add8(v, 105, 110, 100, 99, 32, 48, 46, 49);
+    io_add8(v, 48, 46, 52, 32, 114, 101, 108, 101);
+    io_add8(v, 97, 115, 101, 44, 32, 97, 32, 82);
+    io_add8(v, 117, 115, 116, 45, 104, 111, 115, 116);
+    io_add8(v, 101, 100, 32, 99, 111, 109, 112, 105);
+    io_add8(v, 108, 101, 114, 46, 32, 84, 104, 105);
+    io_add8(v, 115, 32, 105, 115, 32, 110, 111, 116);
+    io_add8(v, 32, 97, 32, 115, 101, 108, 102, 45);
+    io_add8(v, 104, 111, 115, 116, 101, 100, 32, 116);
+    io_add8(v, 111, 111, 108, 99, 104, 97, 105, 110);
+    io_add8(v, 46, 124, 84, 104, 101, 32, 111, 114);
+    io_add8(v, 97, 99, 108, 101, 32, 105, 115, 32);
+    io_add8(v, 115, 116, 97, 116, 101, 100, 32, 97);
+    io_add8(v, 112, 97, 114, 116, 32, 102, 114, 111);
+    io_add8(v, 109, 32, 116, 104, 101, 32, 109, 111);
+    io_add8(v, 100, 101, 108, 39, 115, 32, 104, 101);
+    io_add8(v, 108, 112, 101, 114, 46, 32, 73, 116);
+    io_add8(v, 32, 115, 104, 97, 114, 101, 115, 32);
+    io_add8(v, 116, 104, 101, 32, 115, 116, 97, 116);
+    io_add8(v, 101, 32, 101, 110, 99, 111, 100, 105);
+    io_add8(v, 110, 103, 32, 97, 110, 100, 32, 116);
+    io_add8(v, 104, 101, 32, 97, 117, 116, 104, 111);
+    io_add8(v, 114, 46, 124, 84, 104, 101, 32, 116);
+    io_add8(v, 114, 97, 99, 101, 32, 104, 97, 115);
+    io_add8(v, 104, 32, 99, 111, 118, 101, 114, 115);
+    io_add8(v, 32, 116, 104, 101, 32, 73, 82, 32);
+    io_add8(v, 98, 111, 100, 121, 32, 111, 110, 108);
+    io_add8(v, 121, 46, 32, 84, 104, 101, 32, 77);
+    io_add8(v, 65, 80, 32, 114, 101, 99, 111, 114);
+    io_add8(v, 100, 115, 32, 111, 102, 32, 97, 110);
+    io_add8(v, 32, 117, 110, 115, 105, 103, 110, 101);
+    io_add8(v, 100, 32, 97, 114, 116, 105, 102, 97);
+    io_add8(v, 99, 116, 32, 97, 114, 101, 32, 112);
+    io_add8(v, 105, 110, 110, 101, 100, 32, 98, 121);
+    io_add8(v, 32, 116, 104, 101, 32, 83, 72, 65);
+    io_add8(v, 45, 50, 53, 54, 32, 111, 102, 32);
+    io_add8(v, 116, 104, 101, 32, 102, 105, 108, 101);
+    io_add8(v, 46, 32, 84, 104, 101, 32, 97, 114);
+    io_add8(v, 116, 105, 102, 97, 99, 116, 32, 105);
+    io_add8(v, 115, 32, 110, 111, 116, 32, 115, 105);
+    io_add8(v, 103, 110, 101, 100, 46, 124, 114, 101);
+    io_add8(v, 115, 117, 108, 116, 115, 124, 109, 97);
+    io_add8(v, 114, 107, 101, 114, 124, 98, 97, 110);
+    io_add8(v, 110, 101, 100, 124, 114, 101, 113, 117);
+    io_add8(v, 105, 114, 101, 100, 124, 112, 97, 115);
+    io_add8(v, 115, 124, 99, 111, 109, 112, 105, 108);
+    io_add8(v, 101, 114, 124, 111, 114, 97, 99, 108);
+    io_add8(v, 101, 124, 109, 97, 112, 124, 102, 105);
+    io_add8(v, 108, 101, 124, 109, 97, 108, 102, 111);
+    io_add8(v, 114, 109, 101, 100, 124, 101, 118, 105);
+    io_add8(v, 100, 101, 110, 99, 101, 124, 103, 49);
+    io_add8(v, 53, 95, 114, 101, 115, 117, 108, 116);
+    io_add8(v, 115, 46, 116, 120, 116, 124, 0, 0);
+    let t: i64 = io_zalloc(8 * 40);
+    let mut i: i64 = 0;
+    while i < 39 {
+        io_st(t, i, res_item(v, i));
+        i = i + 1;
+    }
+    return t;
+}
+
+fn g15_lower(c: i64) -> i64 {
+    if c >= 65 && c <= 90 {
+        return c + 32;
+    }
+    return c;
+}
+
+fn g15_ws(c: i64) -> i64 {
+    if c == 32 || c == 10 || c == 13 || c == 9 {
+        return 1;
+    }
+    return 0;
+}
+
+fn g15_digit(c: i64) -> i64 {
+    if c >= 48 && c <= 57 {
+        return 1;
+    }
+    return 0;
+}
+
+fn g15_letter(c: i64) -> i64 {
+    if (c >= 65 && c <= 90) || (c >= 97 && c <= 122) {
+        return 1;
+    }
+    return 0;
+}
+
+// The end of a match of pattern p at offset i of the n bytes at a, or -1. A space of p
+// matches one or more white-space bytes; ci 1: letters match in either case.
+fn g15_at(a: i64, n: i64, i: i64, p: i64, ci: i64) -> i64 {
+    let mut j: i64 = i;
+    let mut k: i64 = 0;
+    while io_byte(p, k) != 0 {
+        let c: i64 = io_byte(p, k);
+        if j >= n {
+            return 0 - 1;
+        }
+        if c == 32 {
+            if g15_ws(io_byte(a, j)) == 0 {
+                return 0 - 1;
+            }
+            while j < n && g15_ws(io_byte(a, j)) == 1 {
+                j = j + 1;
+            }
+        } else {
+            let mut t: i64 = io_byte(a, j);
+            let mut q: i64 = c;
+            if ci == 1 {
+                t = g15_lower(t);
+                q = g15_lower(c);
+            }
+            if t != q {
+                return 0 - 1;
+            }
+            j = j + 1;
+        }
+        k = k + 1;
+    }
+    return j;
+}
+
+// The first offset from i on where p matches, or -1.
+fn g15_find(a: i64, n: i64, i: i64, p: i64, ci: i64) -> i64 {
+    let mut j: i64 = i;
+    while j < n {
+        if g15_at(a, n, j, p, ci) >= 0 {
+            return j;
+        }
+        j = j + 1;
+    }
+    return 0 - 1;
+}
+
+// Add a finding (kind 27 results, 28 marker, 29 banned, 30 required: the word index of
+// the kind; detail and file are strings) to table fs.
+fn g15_note(fs: i64, kind: i64, detail: i64, file: i64) -> i64 {
+    let c: i64 = io_ld(fs, 0);
+    if c >= 4096 {
+        return 0;
+    }
+    let r: i64 = io_zalloc(24);
+    io_st(r, 0, kind);
+    io_st(r, 1, detail);
+    io_st(r, 2, file);
+    io_st(fs, c + 1, r);
+    io_st(fs, 0, c + 1);
+    return 0;
+}
+
+// The count of findings of kind in fs.
+fn g15_count(fs: i64, kind: i64) -> i64 {
+    let mut c: i64 = 0;
+    let mut k: i64 = 1;
+    while k <= io_ld(fs, 0) {
+        if io_ld(io_ld(fs, k), 0) == kind {
+            c = c + 1;
+        }
+        k = k + 1;
+    }
+    return c;
+}
+
+// The n bytes at a with each placeholder ph written as rep: a new 2-slot record.
+fn g15_subst(a: i64, n: i64, ph: i64, rep: i64) -> i64 {
+    let s: i64 = io_new(n + n / 7 * io_len(rep) + 8);
+    let mut i: i64 = 0;
+    while i < n {
+        if g15_at(a, n, i, ph, 0) >= 0 {
+            io_addz(s, rep);
+            i = i + io_len(ph);
+        } else {
+            io_addn(s, a + i, 1);
+            i = i + 1;
+        }
+    }
+    let r: i64 = io_zalloc(16);
+    io_st(r, 0, s);
+    io_st(r, 1, io_len(s));
+    return r;
+}
+
+// Add file rel of folder root to the text set ts (slot 0 the count; each entry: name,
+// bytes, length). sub 1: a control folder, the placeholder is the compiler sentence.
+fn g15_add(ts: i64, root: i64, rel: i64, sub: i64, w: i64) -> i64 {
+    let b: i64 = io_read(root, rel);
+    if b == 0 || io_ld(ts, 0) >= 1024 {
+        return 0;
+    }
+    let mut a: i64 = io_blob_addr(b);
+    let mut n: i64 = io_blob_len(b);
+    if sub == 1 {
+        let r: i64 = g15_subst(a, n, io_ld(w, 12), io_ld(w, 24));
+        a = io_ld(r, 0);
+        n = io_ld(r, 1);
+    }
+    let e: i64 = io_zalloc(24);
+    io_st(e, 0, rel);
+    io_st(e, 1, a);
+    io_st(e, 2, n);
+    let c: i64 = io_ld(ts, 0) + 1;
+    let mut j: i64 = c;
+    while j > 1 && res_before(rel, io_ld(io_ld(ts, j - 1), 0)) == 1 {
+        io_st(ts, j, io_ld(ts, j - 1));
+        j = j - 1;
+    }
+    io_st(ts, j, e);
+    io_st(ts, 0, c);
+    return 1;
+}
+
+// The entry of the text set ts named rel, or 0.
+fn g15_get(ts: i64, rel: i64) -> i64 {
+    let mut k: i64 = 1;
+    while k <= io_ld(ts, 0) {
+        if io_eq(io_ld(io_ld(ts, k), 0), rel) == 1 {
+            return io_ld(ts, k);
+        }
+        k = k + 1;
+    }
+    return 0;
+}
+
+// 1 when the folder rel of the walk is left out: reference_model, a target folder, the
+// gate fixtures.
+fn g15_skip_dir(rel: i64, z: i64, w: i64) -> i64 {
+    if io_eq(rel, io_ld(w, 16)) == 1 || io_eq(z, io_ld(w, 17)) == 1 || io_eq(rel, io_ld(w, 19)) == 1 {
+        return 1;
+    }
+    return 0;
+}
+
+// 1 when the name z ends with ".md".
+fn g15_is_md(z: i64) -> i64 {
+    let n: i64 = io_len(z);
+    if n > 3 && io_byte(z, n - 3) == 46 && io_byte(z, n - 2) == 109 && io_byte(z, n - 1) == 100 {
+        return 1;
+    }
+    return 0;
+}
+
+// One entry z of folder rel: a folder is walked, a .md file is added.
+fn g15_entry(root: i64, rel: i64, z: i64, ty: i64, ts: i64, sub: i64, w: i64, depth: i64) -> i64 {
+    if io_byte(z, 0) == 46 || ty == 10 {
+        return 0;
+    }
+    let mut path: i64 = io_addz(io_new(io_len(z) + 2), z);
+    if rel != 0 {
+        path = io_addz(io_add8(io_addz(io_new(io_len(rel) + io_len(z) + 2), rel), 47, 0, 0, 0, 0, 0, 0, 0), z);
+    }
+    let mut isdir: i64 = 0;
+    if ty == 4 {
+        isdir = 1;
+    }
+    if ty == 0 {
+        let fd: i64 = io_open_dir(root, path);
+        if fd >= 0 {
+            isdir = 1;
+            __mind_sys_close(fd)
+        }
+    }
+    if isdir == 1 {
+        if g15_skip_dir(path, z, w) == 0 && depth < 12 {
+            g15_walk(root, path, ts, sub, w, depth + 1)
+        }
+        return 0;
+    }
+    if g15_is_md(z) == 1 && io_eq(path, io_ld(w, 18)) == 0 {
+        g15_add(ts, root, path, sub, w)
+    }
+    return 0;
+}
+
+// Add every .md file below folder rel (0: the root itself) of root to ts.
+fn g15_walk(root: i64, rel: i64, ts: i64, sub: i64, w: i64, depth: i64) -> i64 {
+    let mut fd: i64 = 0;
+    if rel == 0 {
+        fd = io_open_dir(root, io_add8(io_new(2), 46, 0, 0, 0, 0, 0, 0, 0));
+    } else {
+        fd = io_open_dir(root, rel);
+    }
+    if fd < 0 {
+        return 0;
+    }
+    let buf: i64 = io_zalloc(32768);
+    let mut got: i64 = __mind_sys_getdents64(fd, buf, 32768);
+    while got > 0 {
+        let mut p: i64 = 0;
+        while p < got {
+            let len: i64 = io_byte(buf, p + 16) + 256 * io_byte(buf, p + 17);
+            if len < 20 {
+                __mind_sys_close(fd);
+                return 0;
+            }
+            let z: i64 = io_addz(io_new(256), buf + p + 19);
+            g15_entry(root, rel, z, io_byte(buf, p + 18), ts, sub, w, depth);
+            p = p + len;
+        }
+        got = __mind_sys_getdents64(fd, buf, 32768);
+    }
+    __mind_sys_close(fd);
+    return 1;
+}
+
+// The value text of key k in the n bytes at a ("key value" lines), as a new string, or 0.
+fn g15_lookup(a: i64, n: i64, k: i64) -> i64 {
+    let kn: i64 = io_len(k);
+    let mut i: i64 = 0;
+    while i < n {
+        let mut e: i64 = i;
+        while e < n && io_byte(a, e) != 10 {
+            e = e + 1;
+        }
+        if e - i > kn && io_first_diff(a + i, kn, k, kn) < 0 && io_byte(a, i + kn) == 32 {
+            return io_addn(io_new(e - i - kn), a + i + kn + 1, e - i - kn - 1);
+        }
+        i = e + 1;
+    }
+    return 0;
+}
+
+// The digits of the number at offset j (digits, a comma only between two digits), as a
+// new string (empty when no digit stands at j).
+fn g15_number(a: i64, n: i64, j: i64) -> i64 {
+    let d: i64 = io_new(32);
+    let mut i: i64 = j;
+    while i < n && io_len(d) < 30 {
+        let c: i64 = io_byte(a, i);
+        if g15_digit(c) == 1 {
+            io_addn(d, a + i, 1)
+        } else {
+            if c != 44 || io_len(d) == 0 || i + 1 >= n || g15_digit(io_byte(a, i + 1)) == 0 {
+                return d;
+            }
+        }
+        i = i + 1;
+    }
+    return d;
+}
+
+// Part 2 for the file name of ts: each marker is checked against the results lines rb
+// (a blob or 0). The count of markers; a missing file is a finding of kind required.
+fn g15_markers(ts: i64, name: i64, rb: i64, fs: i64, w: i64) -> i64 {
+    let e: i64 = g15_get(ts, name);
+    if e == 0 {
+        return g15_note(fs, 30, io_ld(w, 35), name);
+    }
+    let a: i64 = io_ld(e, 1);
+    let n: i64 = io_ld(e, 2);
+    let mut ra: i64 = 0;
+    let mut rn: i64 = 0;
+    if rb != 0 {
+        ra = io_blob_addr(rb);
+        rn = io_blob_len(rb);
+    }
+    let mut cnt: i64 = 0;
+    let mut i: i64 = g15_find(a, n, 0, io_ld(w, 10), 0);
+    while i >= 0 {
+        let ks: i64 = i + 6;
+        let ke: i64 = g15_find(a, n, ks, io_ld(w, 11), 0);
+        if ke < 0 || res_key_ok(a + ks, ke - ks) == 0 {
+            g15_note(fs, 28, io_ld(w, 36), name)
+        } else {
+            let k: i64 = io_addn(io_new(ke - ks), a + ks, ke - ks);
+            let v: i64 = g15_lookup(ra, rn, k);
+            let d: i64 = g15_number(a, n, ke + 3);
+            if v == 0 || io_len(d) == 0 || io_eq(v, d) == 0 {
+                g15_note(fs, 28, k, name)
+            }
+        }
+        cnt = cnt + 1;
+        i = g15_find(a, n, ks, io_ld(w, 10), 0);
+    }
+    return cnt;
+}
+
+// 1 when the offset i of the n bytes at a lies inside a match of the allowed sentence:
+// the last 36 bytes of the compiler sentence.
+fn g15_allowed(a: i64, n: i64, i: i64, w: i64) -> i64 {
+    let s24: i64 = io_ld(w, 24);
+    let al: i64 = s24 + io_len(s24) - 36;
+    let mut s: i64 = i - 200;
+    if s < 0 {
+        s = 0;
+    }
+    while s <= i {
+        let e: i64 = g15_at(a, n, s, al, 0);
+        if e > i {
+            return 1;
+        }
+        s = s + 1;
+    }
+    return 0;
+}
+
+// 1 when offset j ends a sentence: '.', '!' or '?' before white space or the end; a line
+// feed before an empty line, a heading, a table row, a list item, a code fence or a quote.
+fn g15_end(a: i64, n: i64, j: i64) -> i64 {
+    let c: i64 = io_byte(a, j);
+    if (c == 46 || c == 33 || c == 63) && (j + 1 >= n || g15_ws(io_byte(a, j + 1)) == 1) {
+        return 1;
+    }
+    if c == 10 && j + 1 < n {
+        let d: i64 = io_byte(a, j + 1);
+        if d == 10 || d == 35 || d == 124 || d == 45 || d == 42 || d == 96 || d == 62 {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// 1 when "independent" at offset i (a word: no letter, digit, '_', '/' or '-' before it,
+// no '_' or digit after it) stands in a sentence that names spec/, judge/ or Python.
+fn g15_indep(a: i64, n: i64, i: i64, w: i64) -> i64 {
+    if i > 0 {
+        let b: i64 = io_byte(a, i - 1);
+        if g15_letter(b) == 1 || g15_digit(b) == 1 || b == 95 || b == 47 || b == 45 {
+            return 0;
+        }
+    }
+    if i + 11 < n && (io_byte(a, i + 11) == 95 || g15_digit(io_byte(a, i + 11)) == 1) {
+        return 0;
+    }
+    let mut s: i64 = i;
+    while s > 0 && g15_end(a, n, s - 1) == 0 {
+        s = s - 1;
+    }
+    let mut e: i64 = i;
+    while e < n && g15_end(a, n, e) == 0 {
+        e = e + 1;
+    }
+    let mut k: i64 = 7;
+    while k <= 9 {
+        let f: i64 = g15_find(a + s, e - s, 0, io_ld(w, k), 1);
+        if f >= 0 {
+            return 1;
+        }
+        k = k + 1;
+    }
+    return 0;
+}
+
+// Part 3 for entry e of a text set: one finding per banned word found in the file.
+fn g15_banned(e: i64, fs: i64, w: i64) -> i64 {
+    let a: i64 = io_ld(e, 1);
+    let n: i64 = io_ld(e, 2);
+    let mut k: i64 = 0;
+    while k <= 6 {
+        let mut hit: i64 = 0;
+        let mut i: i64 = g15_find(a, n, 0, io_ld(w, k), 1);
+        while i >= 0 && hit == 0 {
+            hit = 1;
+            if k == 0 && g15_allowed(a, n, i, w) == 1 {
+                hit = 0;
+            }
+            if k == 6 && g15_indep(a, n, i, w) == 0 {
+                hit = 0;
+            }
+            i = g15_find(a, n, i + 1, io_ld(w, k), 1);
+        }
+        if hit == 1 {
+            g15_note(fs, 29, io_ld(w, k), io_ld(e, 0))
+        }
+        k = k + 1;
+    }
+    return 0;
+}
+
+// The count of banned words (items 0 to 6, as g15_banned) in the n bytes at a. The site
+// check of site.mind calls it for the built page.
+pub fn g15_banned_count(a: i64, n: i64) -> i64 {
+    let e: i64 = io_zalloc(24);
+    io_st(e, 0, io_new(8));
+    io_st(e, 1, a);
+    io_st(e, 2, n);
+    let fs: i64 = io_zalloc(8 * 4097);
+    g15_banned(e, fs, g15_words());
+    return g15_count(fs, 29);
+}
+
+// 1 when the n bytes at a hold the word MAP (no letter before or after it).
+fn g15_names_map(a: i64, n: i64, w: i64) -> i64 {
+    let mut i: i64 = g15_find(a, n, 0, io_ld(w, 20), 0);
+    while i >= 0 {
+        if (i == 0 || g15_letter(io_byte(a, i - 1)) == 0) && (i + 3 >= n || g15_letter(io_byte(a, i + 3)) == 0) {
+            return 1;
+        }
+        i = g15_find(a, n, i + 1, io_ld(w, 20), 0);
+    }
+    return 0;
+}
+
+// Part 4 for entry e: sentence item si (24 compiler, 25 oracle, 26 MAP) is in the file,
+// else a finding with the detail word dw.
+fn g15_need(e: i64, si: i64, dw: i64, fs: i64, w: i64) -> i64 {
+    if e != 0 && g15_find(io_ld(e, 1), io_ld(e, 2), 0, io_ld(w, si), 0) < 0 {
+        g15_note(fs, 30, io_ld(w, dw), io_ld(e, 0))
+    }
+    return 0;
+}
+
+// Parts 2 to 4 on the text set ts with the results lines rb (a blob or 0). The marker
+// count of each of the three marker files goes to slots 1 to 3 of mc.
+fn g15_text(ts: i64, rb: i64, fs: i64, w: i64, mc: i64) -> i64 {
+    io_st(mc, 1, g15_markers(ts, io_ld(w, 13), rb, fs, w));
+    io_st(mc, 2, g15_markers(ts, io_ld(w, 21), rb, fs, w));
+    io_st(mc, 3, g15_markers(ts, io_ld(w, 14), rb, fs, w));
+    let mut k: i64 = 1;
+    while k <= io_ld(ts, 0) {
+        let e: i64 = io_ld(ts, k);
+        g15_banned(e, fs, w);
+        if g15_names_map(io_ld(e, 1), io_ld(e, 2), w) == 1 {
+            g15_need(e, 26, 34, fs, w);
+            io_st(mc, 4, io_ld(mc, 4) + 1)
+        }
+        k = k + 1;
+    }
+    let mut j: i64 = 13;
+    while j <= 14 {
+        g15_need(g15_get(ts, io_ld(w, j)), 24, 32, fs, w);
+        g15_need(g15_get(ts, io_ld(w, j)), 25, 33, fs, w);
+        j = j + 1;
+    }
+    return 0;
+}
+
+
+// The text set of folder dir (descriptor) and its results lines; parts 2 to 4 into fs.
+fn g15_root(dir: i64, sub: i64, fs: i64, w: i64, mc: i64) -> i64 {
+    let ts: i64 = io_zalloc(8 * 1025);
+    g15_walk(dir, 0, ts, sub, w, 0);
+    g15_text(ts, io_read(dir, io_ld(w, 22)), fs, w, mc);
+    return io_ld(ts, 0);
+}
+
+// One control line (folder f, kind word k, detail d): 1 when it gives its findings.
+fn g15_control(ctx: i64, f: i64, k: i64, d: i64, w: i64) -> i64 {
+    let dir: i64 = io_open_dir(run_ctx_repo(ctx), io_addz(run_add_mr(io_new(io_len(f) + 16)), f));
+    if dir < 0 {
+        return 0;
+    }
+    if io_eq(k, io_ld(w, 27)) == 1 {
+        let gp: i64 = io_addz(io_add8(io_addz(run_add_mr(io_new(96)), io_ld(w, 23)), 47, 0, 0, 0, 0, 0, 0, 0), io_ld(w, 22));
+        let g: i64 = io_read(run_ctx_repo(ctx), gp);
+        let b: i64 = io_read(dir, io_ld(w, 22));
+        __mind_sys_close(dir);
+        if g == 0 || b == 0 {
+            return 0;
+        }
+        let key: i64 = res_first_key(io_blob_addr(g), io_blob_len(g), io_blob_addr(b), io_blob_len(b));
+        if key != 0 && io_eq(key, d) == 1 {
+            return 1;
+        }
+        return 0;
+    }
+    let fs: i64 = io_zalloc(8 * 4097);
+    g15_root(dir, 1, fs, w, io_zalloc(8 * 5));
+    __mind_sys_close(dir);
+    let mut kind: i64 = 27;
+    while kind <= 31 && io_eq(io_ld(w, kind), k) == 0 {
+        kind = kind + 1;
+    }
+    if kind >= 31 {
+        if kind == 31 && io_ld(fs, 0) == 0 {
+            return 1;
+        }
+        return 0;
+    }
+    let mut named: i64 = 0;
+    let mut j: i64 = 1;
+    while j <= io_ld(fs, 0) {
+        if io_eq(io_ld(io_ld(fs, j), 1), d) == 1 {
+            named = 1;
+        }
+        j = j + 1;
+    }
+    if named == 1 && g15_count(fs, kind) == io_ld(fs, 0) {
+        return 1;
+    }
+    return 0;
+}
+
+// The n bytes at a up to the first space or line feed from offset i, as a new string.
+fn g15_field(a: i64, n: i64, i: i64) -> i64 {
+    let mut e: i64 = i;
+    while e < n && io_byte(a, e) != 32 && io_byte(a, e) != 10 {
+        e = e + 1;
+    }
+    return io_addn(io_new(e - i + 1), a + i, e - i);
+}
+
+// The controls of gate/fixtures/results/PAIRS.txt of the repository. 1 when all hold.
+fn g15_controls(ctx: i64, w: i64) -> i64 {
+    let b: i64 = io_read(run_ctx_repo(ctx), io_addz(run_add_mr(io_new(64)), io_ld(w, 15)));
+    if b == 0 {
+        print("  FAIL  cannot read mind_reference/gate/fixtures/results/PAIRS.txt\n");
+        return 0;
+    }
+    let a: i64 = io_blob_addr(b);
+    let n: i64 = io_blob_len(b);
+    let mut ok: i64 = 1;
+    let mut cnt: i64 = 0;
+    let mut i: i64 = 0;
+    while i < n {
+        let f: i64 = g15_field(a, n, i);
+        let k: i64 = g15_field(a, n, i + io_len(f) + 1);
+        let d: i64 = g15_field(a, n, i + io_len(f) + io_len(k) + 2);
+        if io_byte(a, i) != 35 {
+            cnt = cnt + 1;
+            if g15_control(ctx, f, k, d, w) == 0 {
+                ok = 0;
+                print("  FAIL  control ");
+                io_out(f);
+                print(": not the findings ");
+                io_out(k);
+                print(" ");
+                io_line(d)
+            }
+        }
+        while i < n && io_byte(a, i) != 10 {
+            i = i + 1;
+        }
+        i = i + 1;
+    }
+    if ok == 1 && cnt > 0 {
+        print("  PASS  controls: the ");
+        io_out(io_adddec(io_new(24), cnt));
+        print(" folders of gate/fixtures/results/PAIRS.txt give their expected findings\n");
+    }
+    return ok;
+}
+
+// Part 1: the store of this run against results/results.txt of the root.
+fn g15_results(ctx: i64, fs: i64, w: i64) -> i64 {
+    if res_merge_evidence(ctx) == 0 {
+        return g15_note(fs, 27, io_ld(w, 37), io_ld(w, 22));
+    }
+    let t: i64 = res_text(ctx);
+    io_write(run_ctx_out(ctx), io_ld(w, 38), t, io_len(t));
+    let b: i64 = io_read(run_ctx_root(ctx), io_ld(w, 22));
+    if b == 0 {
+        return g15_note(fs, 27, io_ld(w, 35), io_ld(w, 22));
+    }
+    let k: i64 = res_first_key(t, io_len(t), io_blob_addr(b), io_blob_len(b));
+    if k != 0 {
+        return g15_note(fs, 27, k, io_ld(w, 22));
+    }
+    print("  PASS  results/results.txt equals the store of this run (target/g15_results.txt): ");
+    io_out(io_adddec(io_new(24), io_line_no(t, io_len(t)) - 1));
+    print(" keys\n");
+    return 0;
+}
+
+// Print every finding as a FAIL line: "<kind> <detail>: <file>".
+fn g15_say(fs: i64, w: i64) -> i64 {
+    let mut k: i64 = 1;
+    while k <= io_ld(fs, 0) {
+        let r: i64 = io_ld(fs, k);
+        print("  FAIL  ");
+        io_out(io_ld(w, io_ld(r, 0)));
+        print(" ");
+        io_out(io_ld(r, 1));
+        print(": ");
+        io_line(io_ld(r, 2));
+        k = k + 1;
+    }
+    return 0;
+}
+
+// The PASS lines of parts 2 to 4 when they gave no finding.
+fn g15_pass_lines(fs: i64, mc: i64, nfiles: i64) -> i64 {
+    if g15_count(fs, 28) == 0 {
+        print("  PASS  markers: README.md ");
+        io_out(io_adddec(io_new(24), io_ld(mc, 1)));
+        print(", mind_reference/README.md ");
+        io_out(io_adddec(io_new(24), io_ld(mc, 2)));
+        print(", docs/PR25_Verification_Note_v0.5.md ");
+        io_out(io_adddec(io_new(24), io_ld(mc, 3)));
+        print("; each number equals results/results.txt\n");
+    }
+    if g15_count(fs, 29) == 0 {
+        print("  PASS  banned list: no banned word in ");
+        io_out(io_adddec(io_new(24), nfiles));
+        print(" .md files\n");
+    }
+    if g15_count(fs, 30) == 0 {
+        print("  PASS  required: the compiler and oracle sentences in README.md and the Note; the MAP sentence in ");
+        io_out(io_adddec(io_new(24), io_ld(mc, 4)));
+        print(" files that name MAP\n");
+    }
+    return 0;
+}
+
+// G15: the controls, part 1 on the store of this run, parts 2 to 4 on the root.
+pub fn g15_g15_run(ctx: i64) -> i64 {
+    let w: i64 = g15_words();
+    let ok: i64 = g15_controls(ctx, w);
+    let fs: i64 = io_zalloc(8 * 4097);
+    g15_results(ctx, fs, w);
+    let mc: i64 = io_zalloc(8 * 5);
+    let nfiles: i64 = g15_root(run_ctx_root(ctx), 0, fs, w, mc);
+    g15_pass_lines(fs, mc, nfiles);
+    g15_say(fs, w);
+    let art: i64 = res_artifact(ctx, 0);
+    if ok == 1 && art == 0 && io_ld(fs, 0) == 0 {
+        return 1;
+    }
+    return 0;
+}

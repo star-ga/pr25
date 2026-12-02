@@ -1,0 +1,373 @@
+// rules: the reader of the Part A rule rows (../rules/FORMAT.txt) and their application
+// to a transition record. Native backend, i64 only. The rules hold no property in code:
+// every property is a data row.
+// Rules table: slot 0 the row count, slot 1 a table of the powers 2^0 .. 2^30, slots 2..65
+// the rows. Row slots: 0 code, 1 name, 2 scope (0 all, 1 reach), 3 kind (0 forbid,
+// 1 require), 4 trigger atoms, 5 result atoms, 6 source, 7 line start, 8 line end.
+// Atoms: slot 0 the count, then 3 slots per atom: field, op (0 =, 1 !=), value.
+// Fields: 1 e, 2 p, 3 b, 4 o, 5 np, 6 nb, 7 f, 8 af, 9 nf, 10 valid. A list value is
+// the sum of 2^v over its members; a flag value is the mask m of N<m>.
+import io;
+
+pub fn rl_pow2() -> i64 {
+    let t: i64 = io_zalloc(8 * 32);
+    let mut i: i64 = 0;
+    let mut v: i64 = 1;
+    while i < 31 {
+        io_st(t, i, v);
+        v = v * 2;
+        i = i + 1;
+    }
+    return t;
+}
+
+// Bit v of m (0 <= v <= 30).
+pub fn rl_bit(p2: i64, m: i64, v: i64) -> i64 {
+    return (m / io_ld(p2, v)) % 2;
+}
+
+// 1 when each flag i with bit i set in m is 1 in y.
+pub fn rl_mask(p2: i64, y: i64, m: i64) -> i64 {
+    let mut i: i64 = 0;
+    while i < 10 {
+        if rl_bit(p2, m, i) == 1 && rl_bit(p2, y, i) == 0 {
+            return 0;
+        }
+        i = i + 1;
+    }
+    return 1;
+}
+
+// Split a[ls..le) at single spaces into fields (slot 2k start, 2k + 1 end). Returns the
+// count, or -1 for an empty field (a leading, trailing or double space), a tab or more
+// than max fields.
+pub fn rl_fields(a: i64, ls: i64, le: i64, fs: i64, max: i64) -> i64 {
+    let mut k: i64 = 0;
+    let mut st: i64 = ls;
+    let mut i: i64 = ls;
+    while i <= le {
+        if i < le && io_byte(a, i) == 9 {
+            return 0 - 1;
+        }
+        if i == le || io_byte(a, i) == 32 {
+            if i == st || k >= max {
+                return 0 - 1;
+            }
+            io_st(fs, 2 * k, st);
+            io_st(fs, 2 * k + 1, i);
+            k = k + 1;
+            st = i + 1;
+        }
+        i = i + 1;
+    }
+    return k;
+}
+
+// 1 when a[s..e) equals the byte string w.
+pub fn rl_span_is(a: i64, s: i64, e: i64, w: i64) -> i64 {
+    if e - s != io_len(w) {
+        return 0;
+    }
+    if io_first_diff(a + s, e - s, w, e - s) < 0 {
+        return 1;
+    }
+    return 0;
+}
+
+// The decimal a[s..e): digits only, no leading zero, at most 4 digits; -1 otherwise.
+pub fn rl_dec(a: i64, s: i64, e: i64) -> i64 {
+    if e <= s || e - s > 4 {
+        return 0 - 1;
+    }
+    if io_byte(a, s) == 48 && e - s > 1 {
+        return 0 - 1;
+    }
+    let mut v: i64 = 0;
+    let mut i: i64 = s;
+    while i < e {
+        let c: i64 = io_byte(a, i);
+        if c < 48 || c > 57 {
+            return 0 - 1;
+        }
+        v = v * 10 + c - 48;
+        i = i + 1;
+    }
+    return v;
+}
+
+// A new byte string of a[s..e) when every byte is in lo..hi or is one of x1, x2 (0: none),
+// and 1 <= e - s <= 64; else 0.
+pub fn rl_token(a: i64, s: i64, e: i64, lo: i64, hi: i64, x1: i64, x2: i64) -> i64 {
+    if e <= s || e - s > 64 {
+        return 0;
+    }
+    let mut i: i64 = s;
+    while i < e {
+        let c: i64 = io_byte(a, i);
+        let mut ok: i64 = 0;
+        if c >= lo && c <= hi {
+            ok = 1;
+        }
+        if c == x1 || c == x2 {
+            ok = 1;
+        }
+        if ok == 0 {
+            return 0;
+        }
+        i = i + 1;
+    }
+    return io_addn(io_new(64), a + s, e - s);
+}
+
+// A comma list a[s..e) of decimals in 0..hi, strictly ascending: the sum of 2^v, or -1.
+pub fn rl_list(p2: i64, a: i64, s: i64, e: i64, hi: i64) -> i64 {
+    let mut m: i64 = 0;
+    let mut last: i64 = 0 - 1;
+    let mut st: i64 = s;
+    let mut i: i64 = s;
+    while i <= e {
+        if i == e || io_byte(a, i) == 44 {
+            let v: i64 = rl_dec(a, st, i);
+            if v < 0 || v > hi || v <= last {
+                return 0 - 1;
+            }
+            m = m + io_ld(p2, v);
+            last = v;
+            st = i + 1;
+        }
+        i = i + 1;
+    }
+    return m;
+}
+
+// The field code of the name a[s..e), or 0.
+fn rl_field(a: i64, s: i64, e: i64) -> i64 {
+    let c0: i64 = io_byte(a, s);
+    if e - s == 1 {
+        if c0 == 101 {
+            return 1;
+        }
+        if c0 == 112 {
+            return 2;
+        }
+        if c0 == 98 {
+            return 3;
+        }
+        if c0 == 111 {
+            return 4;
+        }
+        if c0 == 102 {
+            return 7;
+        }
+        return 0;
+    }
+    if e - s != 2 {
+        return 0;
+    }
+    let c1: i64 = io_byte(a, s + 1);
+    if c0 == 110 && c1 == 112 {
+        return 5;
+    }
+    if c0 == 110 && c1 == 98 {
+        return 6;
+    }
+    if c0 == 97 && c1 == 102 {
+        return 8;
+    }
+    if c0 == 110 && c1 == 102 {
+        return 9;
+    }
+    return 0;
+}
+
+// The largest value of a list field.
+fn rl_hi(f: i64) -> i64 {
+    if f == 1 {
+        return 26;
+    }
+    if f == 3 || f == 6 {
+        return 1;
+    }
+    return 3;
+}
+
+// Parse one atom a[s..e) into slot k of the atom table at. 1 on success.
+fn rl_atom_parse(p2: i64, a: i64, s: i64, e: i64, at: i64, k: i64) -> i64 {
+    let vw: i64 = io_add8(io_new(8), 118, 97, 108, 105, 100, 0, 0, 0);
+    let mut f: i64 = 0;
+    let mut op: i64 = 0;
+    let mut v: i64 = 0;
+    if rl_span_is(a, s, e, vw) == 1 {
+        f = 10;
+    } else {
+        let mut o: i64 = s;
+        while o < e && io_byte(a, o) != 61 && io_byte(a, o) != 33 {
+            o = o + 1;
+        }
+        if o >= e || o == s {
+            return 0;
+        }
+        f = rl_field(a, s, o);
+        let mut vs: i64 = o + 1;
+        if io_byte(a, o) == 33 {
+            if o + 1 >= e || io_byte(a, o + 1) != 61 {
+                return 0;
+            }
+            op = 1;
+            vs = o + 2;
+        }
+        if f == 0 || vs >= e {
+            return 0;
+        }
+        if f >= 7 {
+            if io_byte(a, vs) != 78 {
+                return 0;
+            }
+            v = rl_dec(a, vs + 1, e);
+            if v < 1 || v > 1023 {
+                return 0;
+            }
+        } else {
+            v = rl_list(p2, a, vs, e, rl_hi(f));
+            if v < 0 {
+                return 0;
+            }
+        }
+    }
+    io_st(at, 1 + 3 * k, f);
+    io_st(at, 2 + 3 * k, op);
+    io_st(at, 3 + 3 * k, v);
+    return 1;
+}
+
+// Parse atoms joined by & (or * when star is 1: no atom). The atom table, or 0.
+pub fn rl_atoms(p2: i64, a: i64, s: i64, e: i64, star: i64) -> i64 {
+    let at: i64 = io_zalloc(8 * 32);
+    if star == 1 && e - s == 1 && io_byte(a, s) == 42 {
+        return at;
+    }
+    let mut k: i64 = 0;
+    let mut st: i64 = s;
+    let mut i: i64 = s;
+    while i <= e {
+        if i == e || io_byte(a, i) == 38 {
+            if i == st || k >= 8 || rl_atom_parse(p2, a, st, i, at, k) == 0 {
+                return 0;
+            }
+            k = k + 1;
+            st = i + 1;
+        }
+        i = i + 1;
+    }
+    io_st(at, 0, k);
+    return at;
+}
+
+// Fill the transition context x (slots 1..10 by field code) for state s, event e and
+// the record value r.
+pub fn rl_ctx(p2: i64, x: i64, s: i64, e: i64, r: i64) -> i64 {
+    let f: i64 = s % 1024;
+    let mut af: i64 = f;
+    if e >= 7 {
+        let i: i64 = (e - 7) / 2;
+        af = f - rl_bit(p2, f, i) * io_ld(p2, i) + ((e - 7) % 2) * io_ld(p2, i);
+    }
+    io_st(x, 1, e);
+    io_st(x, 2, (s / 1024) % 4);
+    io_st(x, 3, s / 4096);
+    io_st(x, 7, f);
+    io_st(x, 8, af);
+    io_st(x, 10, 0);
+    if r >= 0 && r <= 32767 {
+        let n: i64 = r / 4;
+        io_st(x, 4, r % 4);
+        io_st(x, 5, (n / 1024) % 4);
+        io_st(x, 6, n / 4096);
+        io_st(x, 9, n % 1024);
+        io_st(x, 10, 1)
+    }
+    return x;
+}
+
+// 1 when atom k of at holds in the context x.
+fn rl_atom(p2: i64, at: i64, k: i64, x: i64) -> i64 {
+    let f: i64 = io_ld(at, 1 + 3 * k);
+    let op: i64 = io_ld(at, 2 + 3 * k);
+    let v: i64 = io_ld(at, 3 + 3 * k);
+    if f == 10 {
+        return io_ld(x, 10);
+    }
+    if (f == 4 || f == 5 || f == 6 || f == 9) && io_ld(x, 10) == 0 {
+        return 0;
+    }
+    let mut h: i64 = 0;
+    if f >= 7 {
+        h = rl_mask(p2, io_ld(x, f), v);
+    } else {
+        h = rl_bit(p2, v, io_ld(x, f));
+    }
+    if op == 1 {
+        return 1 - h;
+    }
+    return h;
+}
+
+// 1 when every atom of at holds.
+fn rl_all(p2: i64, at: i64, x: i64) -> i64 {
+    let mut k: i64 = 0;
+    while k < io_ld(at, 0) {
+        if rl_atom(p2, at, k, x) == 0 {
+            return 0;
+        }
+        k = k + 1;
+    }
+    return 1;
+}
+
+// 1 when row w hits the context x (FORMAT.txt, MEANING).
+pub fn rl_row_hits(p2: i64, w: i64, x: i64) -> i64 {
+    if rl_all(p2, io_ld(w, 4), x) == 0 {
+        return 0;
+    }
+    let res: i64 = rl_all(p2, io_ld(w, 5), x);
+    if io_ld(w, 3) == 0 {
+        return res;
+    }
+    return 1 - res;
+}
+
+pub fn rl_rows(rt: i64) -> i64 {
+    return io_ld(rt, 0);
+}
+
+pub fn rl_p2(rt: i64) -> i64 {
+    return io_ld(rt, 1);
+}
+
+pub fn rl_row(rt: i64, i: i64) -> i64 {
+    return io_ld(rt, 2 + i);
+}
+
+// The code of the first row in file order that hits x, or 0.
+pub fn rl_first(rt: i64, x: i64) -> i64 {
+    let mut i: i64 = 0;
+    while i < rl_rows(rt) {
+        if rl_row_hits(rl_p2(rt), rl_row(rt, i), x) == 1 {
+            return io_ld(rl_row(rt, i), 0);
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+// The index of the row with this code, or -1.
+pub fn rl_find(rt: i64, code: i64) -> i64 {
+    let mut i: i64 = 0;
+    while i < rl_rows(rt) {
+        if io_ld(rl_row(rt, i), 0) == code {
+            return i;
+        }
+        i = i + 1;
+    }
+    return 0 - 1;
+}

@@ -1,0 +1,20 @@
+# History observer rules for PR-25 Part B (C6 form)
+# Observer states: 0 = none admitted; 1 = admitted and not void; 2 = action live
+# Conditions: nine = flags 0..8 hold before event; !nine = otherwise
+# Outputs: 0 = none, 1 = normal, 2 = protective, 3 = no_assured
+E normal_inval 7,9,11,13,15,17,19,21,23
+E start_cont_replay 1,2,4
+E prot_or_normal_inval 5,7,9,11,13,15,17,19,21,23
+N admit_decision 0 0 nine 0 1 Paper-2.2
+N start_live * 1 * 1 2 Paper-3.1
+N void_inval 1 normal_inval * * 0 PR-03
+N end_inval 2 normal_inval * * 0 Paper-3.1
+N end_finish 2 3 * * 0 Paper-2.2
+N end_protect 1,2 5 * * 0 Paper-3.1
+N end_discard 1 6 * * 0 PR-10
+V H2 0,1 2 * 1 - Paper-3.1
+V H2 2 2 !nine 1 - Paper-4.2
+V H3 * 4 * 1 - PR-10
+V H3 * !start_cont_replay * 1 - Paper-3.1
+V H4 * !prot_or_normal_inval * 2,3 - Paper-3.1
+V H4 0,1 normal_inval * 2,3 - Paper-3.1

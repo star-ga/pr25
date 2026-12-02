@@ -1,0 +1,222 @@
+# pr25gate API (plain text)
+# Native backend, i64 only. A string is the address of its first byte (a zero byte ends
+# it); a blob is a 2-slot table (bytes, length); a table slot holds one i64.
+
+## Gate function form
+# pub fn <file prefix>gNN_run(ctx: i64) -> i64
+# 1 PASS, 0 FAIL. NN is the gate number in two digits; the file prefix is the prefix of
+# the source file that holds the gate (g00_ for G0 to G4: g00_g01_run .. g00_g04_run).
+# The gate prints its own lines "  PASS  <text>" and "  FAIL  <text>". main.mind prints
+# the title line before the call and "PASS G<n>" or "FAIL G<n>" after it, then
+# "TOTALS: pass=N fail=M". Exit 0 only when N is the size of the gate table and M = 0.
+# A gate is added in main.mind by three lines: its id in main_gate_ids, its title in
+# main_gate_title, its call in main_gate_run. An id with no call gives no result: FAIL.
+# G0 (g00_g00_run) is the precondition and is not counted: when it fails, or when
+# PROJECTS.txt is refused, no gate runs and each gate of the table is FAIL.
+pub fn g00_g00_run(ctx: i64) -> i64
+pub fn g00_g01_run(ctx: i64) -> i64
+pub fn g00_g02_run(ctx: i64) -> i64
+pub fn g00_g03_run(ctx: i64) -> i64
+pub fn g00_g04_run(ctx: i64) -> i64
+
+## Context
+# A ctx root is a folder laid out like the repository root (a fixture tree has
+# mind_reference/... below it). The root of `pr25gate <mindc>` is the repository; the
+# root of `pr25gate <mindc> tree <dir>` is <dir>, relative to the repository root or
+# absolute. G0 always reads mind_reference/expected/compiler.txt of the repository.
+# The program starts in mind_reference/gate (it checks that target/debug/pr25gate there
+# is the running file). The output folder is target/ of that folder; gates write their
+# logs and copies there as g<gate>_<project index>_<what>.
+# Projects: mind_reference/gate/PROJECTS.txt of the root, one folder below
+# mind_reference/ per line: words of [a-z0-9_] joined by '/', each line ends with a line
+# feed. The package name is the first line `name = "<x>"` of the project's Mind.toml.
+# G4 also compares each line "<path> <path>" of mind_reference/gate/G4_PAIRS.txt of the
+# root, when that file exists (paths relative to the root). The repository has none; a
+# fixture uses it to feed a tampered ELF pair.
+pub fn run_ctx_open(mindc: i64, tree: i64) -> i64
+pub fn run_ctx_root(ctx: i64) -> i64
+pub fn run_ctx_root_name(ctx: i64) -> i64
+pub fn run_ctx_mindc(ctx: i64) -> i64
+pub fn run_ctx_out(ctx: i64) -> i64
+pub fn run_ctx_out_name(ctx: i64) -> i64
+pub fn run_ctx_repo(ctx: i64) -> i64
+pub fn run_ctx_table(ctx: i64) -> i64
+pub fn run_ctx_nproj(ctx: i64) -> i64
+pub fn run_ctx_proj(ctx: i64, i: i64) -> i64
+pub fn run_ctx_projects_ok(ctx: i64) -> i64
+pub fn run_ctx_find(ctx: i64, dir: i64) -> i64
+pub fn run_proj_dir(p: i64) -> i64
+pub fn run_proj_name(p: i64) -> i64
+pub fn run_proj_fd(p: i64) -> i64
+pub fn run_proj_elf(p: i64) -> i64
+# run_ctx_root, run_ctx_out, run_ctx_repo, run_proj_fd: folder descriptors.
+# run_ctx_root_name: "../.." for the repository, else the root path seen from the start
+# folder. run_proj_dir: the PROJECTS.txt line. run_proj_elf: the exec table entry
+# <root name>/mind_reference/<project>/target/debug/<package name>.
+
+## Exec table and spawn
+# The exec table holds the mindc path of the command line and the ELF path of each
+# project. run_spawn starts nothing else. Mode `exec-table [<dir>]` prints the table.
+pub fn run_spawn(ctx: i64, prog: i64, av: i64, dirfd: i64, outname: i64) -> i64
+# prog: an exec table entry. av: from run_argv (argv[0] first). dirfd: the folder the
+# program runs in. outname: a file of the output folder that gets stdout and stderr.
+# stdin is /dev/null; the environment is empty. Result: exit status 0..255 (126 the
+# folder change failed, 127 the exec failed), 128 + signal, -1 not in the exec table
+# (nothing runs), -2 output file not opened, -3 fork failed, -4 wait failed.
+pub fn run_argv(a0: i64, a1: i64, a2: i64, a3: i64, a4: i64, a5: i64) -> i64
+# Up to 6 strings; a 0 ends the list early.
+pub fn run_table_new() -> i64
+pub fn run_table_add(t: i64, p: i64) -> i64
+pub fn run_table_has(t: i64, p: i64) -> i64
+pub fn run_table_print(t: i64) -> i64
+pub fn run_project_ok(s: i64) -> i64
+pub fn run_toml_name(dirfd: i64) -> i64
+pub fn run_add_mr(s: i64) -> i64
+pub fn run_elf_rel(name: i64) -> i64
+pub fn run_same_file(d1: i64, p1: i64, d2: i64, p2: i64) -> i64
+pub fn run_is_self(p: i64) -> i64
+
+## io.mind public functions
+# The canonical copy is src/io.mind of this project. Every copy of io.mind in another
+# project holds exactly these lines, in this order, as its `pub fn` lines.
+pub fn io_ld(t: i64, i: i64) -> i64
+pub fn io_st(t: i64, i: i64, v: i64) -> i64
+pub fn io_byte(a: i64, i: i64) -> i64
+pub fn io_zalloc(n: i64) -> i64
+pub fn io_copy_bytes(dst: i64, src: i64, n: i64) -> i64
+pub fn io_new(cap: i64) -> i64
+pub fn io_len(s: i64) -> i64
+pub fn io_addn(s: i64, a: i64, n: i64) -> i64
+pub fn io_add8(s: i64, c0: i64, c1: i64, c2: i64, c3: i64, c4: i64, c5: i64, c6: i64, c7: i64) -> i64
+pub fn io_addz(s: i64, z: i64) -> i64
+pub fn io_adddec(s: i64, v: i64) -> i64
+pub fn io_eq(a: i64, b: i64) -> i64
+pub fn io_dec(buf: i64, pos: i64, v: i64) -> i64
+pub fn io_hex(buf: i64, pos: i64, a: i64, n: i64) -> i64
+pub fn io_argc() -> i64
+pub fn io_arg(i: i64) -> i64
+pub fn io_outn(a: i64, n: i64) -> i64
+pub fn io_out(s: i64) -> i64
+pub fn io_line(s: i64) -> i64
+pub fn io_open_dir(dirfd: i64, path: i64) -> i64
+pub fn io_read(dirfd: i64, path: i64) -> i64
+pub fn io_blob_addr(b: i64) -> i64
+pub fn io_blob_len(b: i64) -> i64
+pub fn io_write(dirfd: i64, path: i64, a: i64, n: i64) -> i64
+pub fn io_copy_file(da: i64, pa: i64, db: i64, pb: i64) -> i64
+pub fn io_first_diff(a: i64, an: i64, b: i64, bn: i64) -> i64
+pub fn io_line_no(a: i64, off: i64) -> i64
+pub fn io_cmp_text(da: i64, pa: i64, db: i64, pb: i64) -> i64
+pub fn io_cmp_bin(da: i64, pa: i64, db: i64, pb: i64) -> i64
+pub fn io_sha_hex(a: i64, n: i64, out: i64) -> i64
+pub fn io_sha_file(dirfd: i64, path: i64, out: i64) -> i64
+
+## Selftest (src/selftest.mind, prefix sel_)
+# Mode `selftest`: G0, then each line of mind_reference/gate/FIXTURES.txt of the
+# repository; README.md "Selftest" gives the line form and when a line holds. A change that
+# adds a gate appends at least one line `<tree> G<n> fail - -` (a tree laid out like the
+# repository root on which that gate goes red and G1 passes); with no such line held,
+# the selftest exits 1. A project fixture line `<folder> G<n> fail <mode> -` adds
+# <folder>/target/debug/<package name> to the exec table of the selftest.
+pub fn sel_run(ctx: i64, ids: i64) -> i64
+# ctx: the context of the repository (run_ctx_open(mindc, 0)); ids: the gate table
+# (slot 0 the count). 0 when every line held and the coverage holds, else 1.
+# FIXTURES.txt expect `wait`: a line `<path> G<n> wait - -` (G<n> not in the gate table)
+# holds when the path (a folder or a file) is there; no gate runs and the line counts for
+# no gate. A wait line for a gate of the table is refused. A path may hold '.' between
+# two bytes of a word.
+# Fixture set: the selftest exits 1 when an entry of mind_reference/gate/fixtures/ is not a
+# folder, or an entry of mind_reference/gate/fixtures/<area>/ (a folder or a file) is not
+# the path of a line of FIXTURES.txt. A change that adds a fixture adds its line in the
+# same commit.
+
+## Result keys (src/res.mind and src/res_run.mind, prefix res_)
+# Each gate stores every number that it prints under a key "g<NN>.<name>" (NN the gate
+# number in two digits). A key is 1 to 96 bytes of a-z 0-9 _ . -; a value is a decimal
+# integer, 64 lower-case hex digits, or a word (1 to 256 printable ASCII bytes, bytes 33
+# to 126: no space). A store function returns 1 when stored, 0 when the key
+# is malformed, was stored before in this context, or the value is refused. The store of
+# a context is slot 15 of the context table; slot 14 is 1 once the lines of
+# mind_reference/evidence/TRACE_HASHES.txt are in the store (run.mind uses slots 0 to 11).
+pub fn res_int(ctx: i64, key: i64, key_len: i64, v: i64) -> i64
+pub fn res_hex(ctx: i64, key: i64, key_len: i64, hex: i64) -> i64
+pub fn res_word(ctx: i64, key: i64, key_len: i64, w: i64, w_len: i64) -> i64
+pub fn res_ki(ctx: i64, k: i64, v: i64) -> i64
+pub fn res_kh(ctx: i64, k: i64, hex: i64) -> i64
+pub fn res_kw(ctx: i64, k: i64, w: i64) -> i64
+# res_ki, res_kh, res_kw: the same with a zero-ended key (and word).
+pub fn res_key(gate: i64, mid: i64, name: i64) -> i64
+# "g<NN>." + mid (each '/' written '.') + "." + name; mid 0: "g<NN>." + name.
+pub fn res_key_ok(key: i64, n: i64) -> i64
+pub fn res_add_lines(ctx: i64, a: i64, n: i64) -> i64
+# Stores each "key value" line of the n bytes at a (each with a line feed); the count, or
+# -1 at the first line that is refused.
+pub fn res_text(ctx: i64) -> i64
+# The store as "key value" lines in byte order, each with a line feed (results.txt form).
+pub fn res_value(ctx: i64, k: i64) -> i64
+pub fn res_first_key(a: i64, an: i64, b: i64, bn: i64) -> i64
+# The key of the first line that differs between two results texts, or 0 when equal.
+pub fn res_merge_evidence(ctx: i64) -> i64
+pub fn res_write(ctx: i64) -> i64
+# results-write: the store and the evidence lines as results/results.txt of the root.
+pub fn res_artifact(ctx: i64, write: i64) -> i64
+# The results artifact target/pr25_results.mic3 from results/results.txt of the root:
+# two emits, byte compare, verify --require-deterministic, the sha256sum line equal to
+# (write 0) or written to (write 1) results/RESULTS_ARTIFACT_SHA256SUMS.txt. 0 when all hold.
+pub fn res_gate_run(ctx: i64, rs: i64, tot: i64, w0h: i64) -> i64
+# gate-run: results/GATE_RUN.txt; rs slot 0 the count, then id * 2 + result per gate.
+pub fn res_utc(t: i64) -> i64
+pub fn res_item(v: i64, i: i64) -> i64
+pub fn res_before(a: i64, b: i64) -> i64
+pub fn res_path(t: i64) -> i64
+pub fn res_results_name() -> i64
+pub fn res_unit() -> i64
+
+## G15 (src/g15.mind, prefix g15_)
+pub fn g15_g15_run(ctx: i64) -> i64
+# The controls of mind_reference/gate/fixtures/results/PAIRS.txt of the repository, part 1
+# (the store of this run equals results/results.txt of the root), parts 2 to 4 (markers,
+# banned list, required sentences) on the .md files of the root, the results artifact.
+# G15 is the last gate of the table: it reads the keys that the gates before it stored.
+
+## Modes added with G15
+# unit-res: fixed-vector tests of res.mind; exit 0 when all pass.
+# results-write: G0 and every gate of the table but G15; when all pass, it writes
+#   results/results.txt and results/RESULTS_ARTIFACT_SHA256SUMS.txt (exit 0), else exit 1.
+# gate-run: the full run, then results/GATE_RUN.txt (exit as the full run; 1 also when the
+#   file cannot be written).
+
+## Page data checks (art.mind, g16.mind, site.mind)
+# art_export_run and art_artifact_run: 0 all lines pass, 1 a line failed. site_run and
+# site_write: 0 pass, 1 a fault, 2 a folder cannot be opened. art_spawn runs a program of the
+# exec table with files on the descriptors 0 to 7 (the packer needs 3 to 7).
+pub fn art_export_run(ctx: i64) -> i64
+pub fn art_artifact_run(ctx: i64) -> i64
+pub fn g16_g16_run(ctx: i64) -> i64
+pub fn site_run(ctx: i64, outp: i64, resp: i64) -> i64
+pub fn site_write(ctx: i64, outp: i64, resp: i64) -> i64
+
+## Modes sums-write, sums, links, claims (src/sums.mind, links.mind, claims.mind)
+# They are modes, not gates: the gate table keeps its size. Each reads the names of
+# <root>/SHA256SUMS.txt ("<64 hex>  ./<path>" per line). Exit 0 holds, 1 a check failed,
+# 2 a bad argument or a folder or word file that cannot be opened. <root> is relative to
+# the working folder or absolute.
+# pr25gate <mindc> sums-write <root>   write the file: one line per name, byte order
+# pr25gate <mindc> sums <root>         0 only when the file equals what sums-write writes
+# pr25gate <mindc> links <root>        every relative link of the listed .md files names a listed file
+# pr25gate <mindc> claims <root> <word file>   "<path>:<line>: <word>" per hit; 0 with no hit
+pub fn sums_mode(n: i64) -> i64
+pub fn links_mode(n: i64) -> i64
+pub fn claims_mode(n: i64) -> i64
+# n: the argument count; the result is -1 when argv[2] is not the mode of that file.
+pub fn sums_list(rootfd: i64) -> i64
+# The names of <root>/SHA256SUMS.txt: table slot 0 the count, slots 1..n the path strings;
+# 0 when the file cannot be read, a line is refused, or no name is listed.
+pub fn sums_parse(b: i64) -> i64
+pub fn sums_text(rootfd: i64, t: i64) -> i64
+# The text of sums-write for the names t, as a blob; 0 when a listed file cannot be read or
+# a name is there twice.
+pub fn sums_cmp(a: i64, b: i64) -> i64
+pub fn sums_ext_is(p: i64, e0: i64, e1: i64, e2: i64, e3: i64) -> i64
+pub fn sums_starts(p: i64, q: i64) -> i64
+pub fn sums_file_name() -> i64

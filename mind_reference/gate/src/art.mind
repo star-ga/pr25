@@ -1,0 +1,749 @@
+// Export and artifact checks of the gate runner (prefix art_), and the helpers that G16
+// and the site check share. Native backend, i64 only. Two modes of main.mind:
+//   export    the model output SHA-256 equals gate/EXPORT_PIN.txt, selfcheck exits 0, the
+//             mode pins equals src/pins.mind (replaces run_native_export_gate.sh and mkpins.sh)
+//   artifact  two builds of pr25.mic3 are equal, the pins, mindc verify, the split of body
+//             and MAP, the MAP equals records.txt line by line, a changed record changes
+//             the file hash and not the trace hash (replaces run_artifact_gate.sh)
+// Each check runs its red controls in every run: a pin file with one changed digit, a
+// pins file with one changed digit, a records copy with one changed record.
+import io;
+import run;
+import g07;
+
+// Print a PASS or FAIL line start, count it in cnt (slot 0 pass, slot 1 fail).
+fn art_say(cnt: i64, ok: i64) -> i64 {
+    if ok == 1 {
+        io_st(cnt, 0, io_ld(cnt, 0) + 1);
+        print("  PASS  ");
+        return 1;
+    }
+    io_st(cnt, 1, io_ld(cnt, 1) + 1);
+    print("  FAIL  ");
+    return 0;
+}
+
+// The end of the run: the totals line; 0 when nothing failed, else 1.
+fn art_totals(cnt: i64) -> i64 {
+    print("TOTALS: pass=");
+    g07_dec(io_ld(cnt, 0));
+    print(" fail=");
+    g07_dec(io_ld(cnt, 1));
+    print("\n");
+    if io_ld(cnt, 1) == 0 {
+        return 0;
+    }
+    return 1;
+}
+
+// 1 when the bytes at a + i start with the string s (a zero-ended string), inside n bytes.
+pub fn art_at(a: i64, n: i64, i: i64, s: i64) -> i64 {
+    let m: i64 = io_len(s);
+    if i < 0 || i + m > n {
+        return 0;
+    }
+    return 1 - (io_first_diff(a + i, m, s, m) >= 0);
+}
+
+// The position of the first line feed at or after i, or n.
+pub fn art_eol(a: i64, n: i64, i: i64) -> i64 {
+    let mut j: i64 = i;
+    while j < n && io_byte(a, j) != 10 {
+        j = j + 1;
+    }
+    return j;
+}
+
+// The start of the first line of a[0..n) that starts with the string s, or -1.
+pub fn art_line_with(a: i64, n: i64, s: i64) -> i64 {
+    let mut i: i64 = 0;
+    while i < n {
+        if art_at(a, n, i, s) == 1 {
+            return i;
+        }
+        i = art_eol(a, n, i) + 1;
+    }
+    return 0 - 1;
+}
+
+// The decimal that starts at a + i (digits only), or -1 when there is no digit.
+pub fn art_num(a: i64, n: i64, i: i64) -> i64 {
+    let mut v: i64 = 0;
+    let mut j: i64 = i;
+    while j < n && io_byte(a, j) >= 48 && io_byte(a, j) <= 57 && j - i < 18 {
+        v = v * 10 + io_byte(a, j) - 48;
+        j = j + 1;
+    }
+    if j == i {
+        return 0 - 1;
+    }
+    return v;
+}
+
+// The value of the line "<key> <decimal>" of a key-value blob b, or -1.
+fn art_fact(b: i64, key: i64) -> i64 {
+    let k: i64 = io_addz(io_add8(io_new(80), 0, 0, 0, 0, 0, 0, 0, 0), key);
+    io_add8(k, 32, 0, 0, 0, 0, 0, 0, 0);
+    let p: i64 = art_line_with(io_blob_addr(b), io_blob_len(b), k);
+    if p < 0 {
+        return 0 - 1;
+    }
+    return art_num(io_blob_addr(b), io_blob_len(b), p + io_len(k));
+}
+
+// The 64 hex digits that start at a + i as a new string, or 0 when one is not a hex digit.
+pub fn art_hex_at(a: i64, n: i64, i: i64) -> i64 {
+    if i < 0 || i + 64 > n {
+        return 0;
+    }
+    let mut j: i64 = 0;
+    while j < 64 {
+        let c: i64 = io_byte(a, i + j);
+        if (c < 48 || c > 57) && (c < 97 || c > 102) {
+            return 0;
+        }
+        j = j + 1;
+    }
+    return io_addn(io_new(72), a + i, 64);
+}
+
+// A file of the root below mind_reference/: the path text is the rest after the prefix.
+pub fn art_mr(rest: i64) -> i64 {
+    return io_addz(run_add_mr(io_new(160)), rest);
+}
+
+// Read the root file mind_reference/<rest>; 0 when it cannot be read.
+pub fn art_rd(ctx: i64, rest: i64) -> i64 {
+    return io_read(run_ctx_root(ctx), art_mr(rest));
+}
+
+// Run prog in the folder dirfd with the files of the table fl: slot 0 the name of the
+// stdin file, slot 1 the name of the stdout and stderr file, slots 2..6 the names of the
+// files that become the descriptors 3..7 (a name is a file of the output folder; 0 none;
+// stdin none = /dev/null). Same rules as run_spawn: prog must be in the exec table, the
+// environment is empty. Returns the exit status, or a negative value (-1 refused, -2 a
+// file cannot be opened, -3 fork, -4 wait).
+pub fn art_spawn(ctx: i64, prog: i64, av: i64, dirfd: i64, fl: i64) -> i64 {
+    if run_table_has(run_ctx_table(ctx), prog) == 0 {
+        print("  refused: not in the exec table: ");
+        io_line(prog);
+        return 0 - 1;
+    }
+    let mut k: i64 = 0;
+    while k < 7 {
+        if io_ld(fl, k) != 0 {
+            let mut flags: i64 = 524865;
+            if k == 0 {
+                flags = 524288;
+            }
+            let fd: i64 = __mind_sys_openat(run_ctx_out(ctx), io_ld(fl, k), flags, 420);
+            if fd < 0 {
+                return 0 - 2;
+            }
+            __mind_sys_dup2(fd, 100 + k);
+            __mind_sys_close(fd)
+        }
+        k = k + 1;
+    }
+    __mind_sys_dup2(dirfd, 110);
+    __mind_sys_dup2(io_ld(ctx, 9), 111);
+    let pid: i64 = __mind_sys_fork();
+    if pid == 0 {
+        art_child(ctx, prog, av, fl)
+    }
+    let mut c: i64 = 100;
+    while c < 112 {
+        __mind_sys_close(c);
+        c = c + 1;
+    }
+    if pid < 0 {
+        return 0 - 3;
+    }
+    let info: i64 = io_zalloc(128);
+    if __mind_sys_waitid(1, pid, info, 4, 0) != 0 {
+        return 0 - 4;
+    }
+    if __mind_load_i32(info + 8) == 1 {
+        return __mind_load_i32(info + 24);
+    }
+    return 128 + __mind_load_i32(info + 24);
+}
+
+// The child side of art_spawn: never returns.
+fn art_child(ctx: i64, prog: i64, av: i64, fl: i64) -> i64 {
+    let mut k: i64 = 0;
+    while k < 7 {
+        if io_ld(fl, k) != 0 {
+            if k == 0 {
+                __mind_sys_dup2(100, 0)
+            }
+            if k == 1 {
+                __mind_sys_dup2(101, 1);
+                __mind_sys_dup2(101, 2)
+            }
+            if k >= 2 {
+                __mind_sys_dup2(100 + k, k + 1)
+            }
+        } else {
+            if k < 2 {
+                __mind_sys_dup2(io_ld(ctx, 10), k)
+            }
+        }
+        k = k + 1;
+    }
+    if __mind_sys_fchdir(110) != 0 {
+        __mind_sys_exit_group(126)
+    }
+    let mut c: i64 = 100;
+    while c < 111 {
+        __mind_sys_close(c);
+        c = c + 1;
+    }
+    __mind_sys_execveat(111, prog, av, io_zalloc(8), 0);
+    __mind_sys_exit_group(127);
+    return 127;
+}
+
+// A file table for art_spawn with the stdout name only.
+pub fn art_out_only(name: i64) -> i64 {
+    let fl: i64 = io_zalloc(8 * 8);
+    io_st(fl, 1, name);
+    return fl;
+}
+
+// Run the model project program with at most two argument words; stdout in the file name.
+pub fn art_model(ctx: i64, m: i64, w1: i64, w2: i64, name: i64) -> i64 {
+    let e: i64 = run_proj_elf(m);
+    return art_spawn(ctx, e, run_argv(e, w1, w2, 0, 0, 0), run_proj_fd(m), art_out_only(name));
+}
+
+// 1 when the first line of the pin blob pb is "<64 hex>  <name>" and the 64 hex digits
+// equal the string hex.
+fn art_pin_ok(pb: i64, hex: i64) -> i64 {
+    if pb == 0 || hex == 0 {
+        return 0;
+    }
+    let a: i64 = io_blob_addr(pb);
+    let n: i64 = io_blob_len(pb);
+    let pin: i64 = art_hex_at(a, n, 0);
+    if pin == 0 || io_byte(a, 64) != 32 || io_byte(a, 65) != 32 {
+        return 0;
+    }
+    return io_eq(pin, hex);
+}
+
+// The SHA-256 hex of the blob b as a new string (65 bytes), or 0 for no blob.
+pub fn art_sha(b: i64) -> i64 {
+    if b == 0 {
+        return 0;
+    }
+    let h: i64 = io_new(72);
+    io_sha_hex(io_blob_addr(b), io_blob_len(b), h);
+    return h;
+}
+
+// The export check. 0 when every line passes, else 1.
+pub fn art_export_run(ctx: i64) -> i64 {
+    let cnt: i64 = io_zalloc(16);
+    let m: i64 = g07_proj(ctx, io_add8(io_new(21), 109, 111, 100, 101, 108, 0, 0, 0));
+    if m == 0 {
+        return 1;
+    }
+    let out: i64 = run_ctx_out(ctx);
+    let rc1: i64 = art_spawn(ctx, run_proj_elf(m), run_argv(run_proj_elf(m), 0, 0, 0, 0, 0), run_proj_fd(m), art_out_only(io_add8(io_add8(io_new(30), 97, 114, 116, 95, 101, 120, 112, 111), 114, 116, 46, 116, 120, 116, 0, 0)));
+    let rc2: i64 = art_model(ctx, m, io_add8(io_add8(io_new(25), 115, 101, 108, 102, 99, 104, 101, 99), 107, 0, 0, 0, 0, 0, 0, 0), 0, io_add8(io_add8(io_add8(io_new(33), 97, 114, 116, 95, 115, 101, 108, 102), 99, 104, 101, 99, 107, 46, 116, 120), 116, 0, 0, 0, 0, 0, 0, 0));
+    let rc3: i64 = art_model(ctx, m, io_add8(io_new(20), 112, 105, 110, 115, 0, 0, 0, 0), 0, io_add8(io_add8(io_new(28), 97, 114, 116, 95, 112, 105, 110, 115), 46, 116, 120, 116, 0, 0, 0, 0));
+    let eb: i64 = io_read(out, io_add8(io_add8(io_new(30), 97, 114, 116, 95, 101, 120, 112, 111), 114, 116, 46, 116, 120, 116, 0, 0));
+    let pb: i64 = art_rd(ctx, io_add8(io_add8(io_add8(io_new(35), 103, 97, 116, 101, 47, 69, 88, 80), 79, 82, 84, 95, 80, 73, 78, 46), 116, 120, 116, 0, 0, 0, 0, 0));
+    let hex: i64 = art_sha(eb);
+    art_say(cnt, art_pin_ok(pb, hex) * (1 - (rc1 != 0)));
+    print("the model output (exit ");
+    g07_dec(rc1);
+    print(") has the SHA-256 of mind_reference/gate/EXPORT_PIN.txt\n");
+    art_say(cnt, 1 - (rc2 != 0));
+    print("model selfcheck exits 0 (exit ");
+    g07_dec(rc2);
+    print(")\n");
+    let pins: i64 = io_cmp_bin(out, io_add8(io_add8(io_new(28), 97, 114, 116, 95, 112, 105, 110, 115), 46, 116, 120, 116, 0, 0, 0, 0), run_ctx_root(ctx), art_mr(io_add8(io_add8(io_add8(io_new(35), 109, 111, 100, 101, 108, 47, 115, 114), 99, 47, 112, 105, 110, 115, 46, 109), 105, 110, 100, 0, 0, 0, 0, 0)));
+    art_say(cnt, (pins == 0) * (1 - (rc3 != 0)));
+    print("model pins equals mind_reference/model/src/pins.mind\n");
+    art_export_controls(ctx, cnt, hex);
+    return art_totals(cnt);
+}
+
+// The red controls of the export check: a pin file with one changed digit and a pins file
+// with one changed digit must each be refused.
+fn art_export_controls(ctx: i64, cnt: i64, hex: i64) -> i64 {
+    let bad: i64 = io_read(run_ctx_root(ctx), art_mr(io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_new(61), 103, 97, 116, 101, 47, 102, 105, 120), 116, 117, 114, 101, 115, 47, 112, 97), 103, 101, 100, 97, 116, 97, 47, 101), 120, 112, 111, 114, 116, 95, 112, 105), 110, 95, 99, 104, 97, 110, 103, 101), 100, 46, 116, 120, 116, 0, 0, 0)));
+    art_say(cnt, (bad != 0) * (1 - art_pin_ok(bad, hex)));
+    print("control: mind_reference/gate/fixtures/pagedata/export_pin_changed.txt (one changed digit) is refused\n");
+    let r: i64 = io_cmp_bin(run_ctx_out(ctx), io_add8(io_add8(io_new(28), 97, 114, 116, 95, 112, 105, 110, 115), 46, 116, 120, 116, 0, 0, 0, 0), run_ctx_root(ctx), art_mr(io_add8(io_add8(io_add8(io_add8(io_add8(io_new(55), 103, 97, 116, 101, 47, 102, 105, 120), 116, 117, 114, 101, 115, 47, 112, 97), 103, 101, 100, 97, 116, 97, 47, 112), 105, 110, 115, 95, 99, 104, 97, 110), 103, 101, 100, 46, 116, 120, 116, 0)));
+    art_say(cnt, r > 0);
+    print("control: mind_reference/gate/fixtures/pagedata/pins_changed.txt (one changed digit) differs from the pins output\n");
+    return 0;
+}
+
+// ---- artifact check ----
+
+// A ULEB128 number at the cursor (slot 0 of cur: the position in a[0..n)); moves the cursor;
+// -1 (and the cursor past the end) for a truncated or oversized number.
+fn art_uleb(a: i64, n: i64, cur: i64) -> i64 {
+    let mut v: i64 = 0;
+    let mut sh: i64 = 1;
+    let mut p: i64 = io_ld(cur, 0);
+    while p < n {
+        let b: i64 = io_byte(a, p);
+        p = p + 1;
+        v = v + (b % 128) * sh;
+        if b < 128 {
+            io_st(cur, 0, p);
+            return v;
+        }
+        sh = sh * 128;
+        if sh > 4398046511104 {
+            io_st(cur, 0, n + 1);
+            return 0 - 1;
+        }
+    }
+    io_st(cur, 0, n + 1);
+    return 0 - 1;
+}
+
+// Compare the key bytes a[i..e1) and b[j..e2): -1, 0 or 1 in byte order.
+fn art_key_cmp(a: i64, i: i64, e1: i64, j: i64, e2: i64) -> i64 {
+    let mut p: i64 = 0;
+    while i + p < e1 && j + p < e2 {
+        let x: i64 = io_byte(a, i + p);
+        let y: i64 = io_byte(a, j + p);
+        if x < y {
+            return 0 - 1;
+        }
+        if x > y {
+            return 1;
+        }
+        p = p + 1;
+    }
+    if e1 - i < e2 - j {
+        return 0 - 1;
+    }
+    if e1 - i > e2 - j {
+        return 1;
+    }
+    return 0;
+}
+
+// The form of records.txt: 0 when it holds, else the 1-based number of the first faulty line
+// (a line is "ga.star.pr25.<key>=<value>" with a key and a value, no carriage return, keys
+// unique and in byte order), or 1 + the line count when the final line feed is missing.
+pub fn art_rec_form(rb: i64) -> i64 {
+    let a: i64 = io_blob_addr(rb);
+    let n: i64 = io_blob_len(rb);
+    let mut i: i64 = 0;
+    let mut ln: i64 = 0;
+    let mut pk: i64 = 0 - 1;
+    let mut pe: i64 = 0;
+    let pre: i64 = io_add8(io_add8(io_new(29), 103, 97, 46, 115, 116, 97, 114, 46), 112, 114, 50, 53, 46, 0, 0, 0);
+    while i < n {
+        ln = ln + 1;
+        let e: i64 = art_eol(a, n, i);
+        if e >= n {
+            return ln;
+        }
+        let mut q: i64 = i + 13;
+        if art_at(a, n, i, pre) == 0 {
+            return ln;
+        }
+        while q < e && io_byte(a, q) != 61 && io_byte(a, q) != 13 {
+            q = q + 1;
+        }
+        if q == i + 13 || q >= e - 1 || io_byte(a, q) != 61 {
+            return ln;
+        }
+        let mut c: i64 = q;
+        while c < e {
+            if io_byte(a, c) == 13 {
+                return ln;
+            }
+            c = c + 1;
+        }
+        if pk >= 0 && art_key_cmp(a, pk, pe, i, q) >= 0 {
+            return ln;
+        }
+        pk = i;
+        pe = q;
+        i = e + 1;
+    }
+    if n == 0 {
+        return 1;
+    }
+    return 0;
+}
+
+// The count of lines of a[0..n).
+pub fn art_lines(a: i64, n: i64) -> i64 {
+    let mut c: i64 = 0;
+    let mut i: i64 = 0;
+    while i < n {
+        if io_byte(a, i) == 10 {
+            c = c + 1;
+        }
+        i = i + 1;
+    }
+    return c;
+}
+
+// The MAP block of the artifact a[0..n) that starts at off against the records blob rb: 0
+// when the block is 0x4D, the entry count, c0 entries of the compiler and then one entry
+// "<klen><key>0x00<vlen><value>" per line of rb, in line order, and ends at n. Else the
+// 1-based number of the first record that differs, -1 for a malformed block, -2 for a count
+// of records that differs from the entries.
+pub fn art_map_vs(a: i64, n: i64, off: i64, c0: i64, rb: i64) -> i64 {
+    if off >= n || io_byte(a, off) != 77 {
+        return 0 - 1;
+    }
+    let cur: i64 = io_zalloc(8);
+    io_st(cur, 0, off + 1);
+    let cnt: i64 = art_uleb(a, n, cur);
+    if cnt < c0 || cnt > 100000 {
+        return 0 - 1;
+    }
+    let ent: i64 = io_zalloc(8 * (5 * cnt + 5));
+    let mut k: i64 = 0;
+    while k < cnt {
+        let kl: i64 = art_uleb(a, n, cur);
+        io_st(ent, 5 * k, io_ld(cur, 0));
+        io_st(ent, 5 * k + 1, kl);
+        io_st(cur, 0, io_ld(cur, 0) + kl);
+        if kl < 0 || io_ld(cur, 0) >= n {
+            return 0 - 1;
+        }
+        let ty: i64 = io_byte(a, io_ld(cur, 0));
+        io_st(ent, 5 * k + 4, ty);
+        io_st(cur, 0, io_ld(cur, 0) + 1);
+        let mut vl: i64 = 0;
+        if ty == 1 {
+            art_uleb(a, n, cur)
+        } else {
+            vl = art_uleb(a, n, cur);
+        }
+        io_st(ent, 5 * k + 2, io_ld(cur, 0));
+        io_st(ent, 5 * k + 3, vl);
+        io_st(cur, 0, io_ld(cur, 0) + vl);
+        if vl < 0 || io_ld(cur, 0) > n {
+            return 0 - 1;
+        }
+        k = k + 1;
+    }
+    if io_ld(cur, 0) != n {
+        return 0 - 1;
+    }
+    return art_map_lines(a, ent, c0, cnt, rb);
+}
+
+// The record lines of rb against the entries c0 .. cnt-1 of the table ent.
+fn art_map_lines(a: i64, ent: i64, c0: i64, cnt: i64, rb: i64) -> i64 {
+    let r: i64 = io_blob_addr(rb);
+    let rn: i64 = io_blob_len(rb);
+    if art_lines(r, rn) != cnt - c0 {
+        return 0 - 2;
+    }
+    let mut j: i64 = 0;
+    let mut i: i64 = 0;
+    while i < rn {
+        let e: i64 = art_eol(r, rn, i);
+        let mut q: i64 = i;
+        while q < e && io_byte(r, q) != 61 {
+            q = q + 1;
+        }
+        let ek: i64 = 5 * (c0 + j);
+        let mut same: i64 = (io_ld(ent, ek + 1) == q - i) * (io_ld(ent, ek + 3) == e - q - 1) * (io_ld(ent, ek + 4) == 0);
+        if same == 1 {
+            if io_first_diff(a + io_ld(ent, ek), q - i, r + i, q - i) >= 0 || io_first_diff(a + io_ld(ent, ek + 2), e - q - 1, r + q + 1, e - q - 1) >= 0 {
+                same = 0;
+            }
+        }
+        if same == 0 {
+            return j + 1;
+        }
+        j = j + 1;
+        i = e + 1;
+    }
+    return 0;
+}
+
+// The argv of one mindc build of the model rule: mindc src/model.mind --emit-evidence <path>
+// and one --evidence-attr <line> per line of rb; when tail is 1 the first line gets an "x".
+fn art_argv(ctx: i64, path: i64, rb: i64, tail: i64) -> i64 {
+    let r: i64 = io_blob_addr(rb);
+    let rn: i64 = io_blob_len(rb);
+    let nl: i64 = art_lines(r, rn);
+    let av: i64 = io_zalloc(8 * (2 * nl + 8));
+    io_st(av, 0, run_ctx_mindc(ctx));
+    io_st(av, 1, io_add8(io_add8(io_new(30), 115, 114, 99, 47, 109, 111, 100, 101), 108, 46, 109, 105, 110, 100, 0, 0));
+    io_st(av, 2, io_add8(io_add8(io_new(31), 45, 45, 101, 109, 105, 116, 45, 101), 118, 105, 100, 101, 110, 99, 101, 0));
+    io_st(av, 3, path);
+    let mut j: i64 = 0;
+    let mut i: i64 = 0;
+    while j < nl {
+        let e: i64 = art_eol(r, rn, i);
+        let s: i64 = io_addn(io_new(e - i + 16), r + i, e - i);
+        if j == 0 && tail == 1 {
+            io_add8(s, 120, 0, 0, 0, 0, 0, 0, 0)
+        }
+        io_st(av, 4 + 2 * j, io_add8(io_add8(io_new(31), 45, 45, 101, 118, 105, 100, 101, 110), 99, 101, 45, 97, 116, 116, 114, 0));
+        io_st(av, 5 + 2 * j, s);
+        j = j + 1;
+        i = e + 1;
+    }
+    return av;
+}
+
+// "target/art_<c>.<ext>" with c the tag byte and ext "mic3" or "body.mic3".
+fn art_path(c: i64, body: i64) -> i64 {
+    let p: i64 = io_add8(io_add8(io_new(28), 116, 97, 114, 103, 101, 116, 47, 97), 114, 116, 95, 120, 0, 0, 0, 0);
+    __mind_store_i8(p + 11, c);
+    if body == 1 {
+        io_add8(p, 46, 98, 111, 100, 121, 46, 109, 105);
+        return io_add8(p, 99, 51, 0, 0, 0, 0, 0, 0);
+    }
+    return io_add8(p, 46, 109, 105, 99, 51, 0, 0, 0);
+}
+
+// Build the artifact <tag> (and its body when body is 1) in target/ of the model project.
+// 0 when mindc exits 0 on every call, else its exit status (or 1).
+fn art_build(ctx: i64, m: i64, rb: i64, c: i64, tail: i64) -> i64 {
+    let mindc: i64 = run_ctx_mindc(ctx);
+    let log: i64 = io_add8(io_add8(io_new(31), 97, 114, 116, 95, 98, 117, 105, 108), 100, 95, 120, 46, 116, 120, 116, 0);
+    __mind_store_i8(log + 10, c);
+    let rc: i64 = art_spawn(ctx, mindc, art_argv(ctx, art_path(c, 0), rb, tail), run_proj_fd(m), art_out_only(log));
+    if rc != 0 || tail == 1 {
+        return rc;
+    }
+    return art_spawn(ctx, mindc, run_argv(mindc, io_add8(io_add8(io_new(30), 115, 114, 99, 47, 109, 111, 100, 101), 108, 46, 109, 105, 110, 100, 0, 0), io_add8(io_add8(io_new(27), 45, 45, 101, 109, 105, 116, 45, 109), 105, 99, 51, 0, 0, 0, 0, 0), art_path(c, 1), 0, 0), run_proj_fd(m), art_out_only(io_add8(io_add8(io_new(32), 97, 114, 116, 95, 98, 111, 100, 121), 95, 108, 111, 103, 46, 116, 120, 116)));
+}
+
+// The hex of the line "<hex>  <name>" of the sums blob, or 0.
+pub fn art_pin_of(sb: i64, name: i64) -> i64 {
+    let a: i64 = io_blob_addr(sb);
+    let n: i64 = io_blob_len(sb);
+    let mut i: i64 = 0;
+    while i < n {
+        let e: i64 = art_eol(a, n, i);
+        let h: i64 = art_hex_at(a, n, i);
+        if h != 0 && io_byte(a, i + 64) == 32 && io_byte(a, i + 65) == 32 && e - i - 66 == io_len(name) && art_at(a, n, i + 66, name) == 1 {
+            return h;
+        }
+        i = e + 1;
+    }
+    return 0;
+}
+
+// The hex digits after the key text (for example "trace_hash: ") on the first line of the
+// blob b that starts with it; spaces between are skipped; 0 when there is none.
+fn art_after_key(b: i64, key: i64) -> i64 {
+    let a: i64 = io_blob_addr(b);
+    let n: i64 = io_blob_len(b);
+    let p: i64 = art_line_with(a, n, key);
+    if p < 0 {
+        return 0;
+    }
+    let mut i: i64 = p + io_len(key);
+    while i < n && io_byte(a, i) == 32 {
+        i = i + 1;
+    }
+    return art_hex_at(a, n, i);
+}
+
+// 1 when some line of blob b is exactly the string w.
+fn art_has_line(b: i64, w: i64) -> i64 {
+    let a: i64 = io_blob_addr(b);
+    let n: i64 = io_blob_len(b);
+    let mut i: i64 = 0;
+    while i < n {
+        let e: i64 = art_eol(a, n, i);
+        if e - i == io_len(w) && art_at(a, n, i, w) == 1 {
+            return 1;
+        }
+        i = e + 1;
+    }
+    return 0;
+}
+
+// 1 when some line of blob b is "attested:", spaces, "YES".
+fn art_attested(b: i64) -> i64 {
+    let a: i64 = io_blob_addr(b);
+    let n: i64 = io_blob_len(b);
+    let p: i64 = art_line_with(a, n, io_add8(io_add8(io_new(25), 97, 116, 116, 101, 115, 116, 101, 100), 58, 0, 0, 0, 0, 0, 0, 0));
+    if p < 0 {
+        return 0;
+    }
+    let mut i: i64 = p + 9;
+    while i < n && io_byte(a, i) == 32 {
+        i = i + 1;
+    }
+    return art_at(a, n, i, io_add8(io_new(20), 89, 69, 83, 10, 0, 0, 0, 0));
+}
+
+// mindc <word> <path> in the model project folder; the log is the file name in target/.
+fn art_mindc2(ctx: i64, m: i64, w: i64, path: i64, log: i64) -> i64 {
+    let mindc: i64 = run_ctx_mindc(ctx);
+    return art_spawn(ctx, mindc, run_argv(mindc, w, path, 0, 0, 0), run_proj_fd(m), art_out_only(log));
+}
+
+// The artifact check, part 1: the form of records.txt and the facts. 1 when every blob is there.
+fn art_inputs_ok(rb: i64, fb: i64, sb: i64) -> i64 {
+    if rb == 0 || fb == 0 || sb == 0 {
+        print("  FAIL  an input file of mind_reference/model/artifact/ cannot be read\n");
+        return 0;
+    }
+    return 1;
+}
+
+// The artifact check. 0 when every line passes, else 1.
+pub fn art_artifact_run(ctx: i64) -> i64 {
+    let cnt: i64 = io_zalloc(16);
+    let m: i64 = run_ctx_find(ctx, io_add8(io_new(21), 109, 111, 100, 101, 108, 0, 0, 0));
+    let rb: i64 = art_rd(ctx, io_add8(io_add8(io_add8(io_add8(io_new(42), 109, 111, 100, 101, 108, 47, 97, 114), 116, 105, 102, 97, 99, 116, 47, 114), 101, 99, 111, 114, 100, 115, 46, 116), 120, 116, 0, 0, 0, 0, 0, 0));
+    let fb: i64 = art_rd(ctx, io_add8(io_add8(io_add8(io_add8(io_add8(io_new(49), 109, 111, 100, 101, 108, 47, 97, 114), 116, 105, 102, 97, 99, 116, 47, 65), 82, 84, 73, 70, 65, 67, 84, 95), 70, 65, 67, 84, 83, 46, 116, 120), 116, 0, 0, 0, 0, 0, 0, 0));
+    let sb: i64 = art_rd(ctx, io_add8(io_add8(io_add8(io_add8(io_add8(io_new(54), 109, 111, 100, 101, 108, 47, 97, 114), 116, 105, 102, 97, 99, 116, 47, 65), 82, 84, 73, 70, 65, 67, 84, 95), 83, 72, 65, 50, 53, 54, 83, 85), 77, 83, 46, 116, 120, 116, 0, 0));
+    if m == 0 || art_inputs_ok(rb, fb, sb) == 0 {
+        return 1;
+    }
+    let nl: i64 = art_lines(io_blob_addr(rb), io_blob_len(rb));
+    let form: i64 = art_rec_form(rb);
+    art_say(cnt, (form == 0) * (nl == art_fact(fb, io_add8(io_add8(io_add8(io_new(33), 110, 97, 109, 101, 115, 112, 97, 99), 101, 95, 101, 110, 116, 114, 105, 101), 115, 0, 0, 0, 0, 0, 0, 0))));
+    print("records.txt: a line feed ends each line, each line is ga.star.pr25.<key>=<value>, no carriage return, keys unique and in byte order, the line count equals namespace_entries of ARTIFACT_FACTS.txt (");
+    g07_dec(nl);
+    print(" lines");
+    if form != 0 {
+        print("; first faulty line ");
+        g07_dec(form)
+    }
+    print(")\n");
+    let rb1: i64 = art_build(ctx, m, rb, 97, 0);
+    let rb2: i64 = art_build(ctx, m, rb, 98, 0);
+    if rb1 != 0 || rb2 != 0 {
+        art_say(cnt, 0);
+        print("mindc refused a build (exit ");
+        g07_dec(rb1);
+        print(" and ");
+        g07_dec(rb2);
+        print(")\n");
+        return art_totals(cnt);
+    }
+    art_parts(ctx, m, cnt, rb, fb, sb);
+    return art_totals(cnt);
+}
+
+// Parts 2 to 6 of the artifact check on the builds a and b.
+fn art_parts(ctx: i64, m: i64, cnt: i64, rb: i64, fb: i64, sb: i64) -> i64 {
+    let fd: i64 = run_proj_fd(m);
+    let art: i64 = io_read(fd, art_path(97, 0));
+    let body: i64 = io_read(fd, art_path(97, 1));
+    let art2: i64 = io_read(fd, art_path(98, 0));
+    let body2: i64 = io_read(fd, art_path(98, 1));
+    if art == 0 || body == 0 || art2 == 0 || body2 == 0 {
+        art_say(cnt, 0);
+        print("a built file cannot be read from mind_reference/model/target/\n");
+        return 0;
+    }
+    let same: i64 = (io_first_diff(io_blob_addr(art), io_blob_len(art), io_blob_addr(art2), io_blob_len(art2)) < 0) * (io_first_diff(io_blob_addr(body), io_blob_len(body), io_blob_addr(body2), io_blob_len(body2)) < 0);
+    art_say(cnt, same);
+    print("two builds of pr25.mic3 and of the body are byte-equal (");
+    g07_dec(io_blob_len(art));
+    print(" and ");
+    g07_dec(io_blob_len(body));
+    print(" bytes)\n");
+    let ha: i64 = art_sha(art);
+    let hb: i64 = art_sha(body);
+    let pa: i64 = art_pin_of(sb, io_add8(io_add8(io_new(25), 112, 114, 50, 53, 46, 109, 105, 99), 51, 0, 0, 0, 0, 0, 0, 0));
+    let pb: i64 = art_pin_of(sb, io_add8(io_add8(io_new(30), 112, 114, 50, 53, 46, 98, 111, 100), 121, 46, 109, 105, 99, 51, 0, 0));
+    let mut pins: i64 = (pa != 0) * (pb != 0) * (art_lines(io_blob_addr(sb), io_blob_len(sb)) == 2);
+    if pins == 1 {
+        pins = io_eq(ha, pa) * io_eq(hb, pb);
+    }
+    art_say(cnt, pins);
+    print("the SHA-256 of pr25.mic3 and pr25.body.mic3 equal the two lines of ARTIFACT_SHA256SUMS.txt\n");
+    art_verify(ctx, m, cnt, fb, hb);
+    art_split(cnt, fb, art, body);
+    art_map(ctx, cnt, fb, rb, art);
+    art_changed(ctx, m, cnt, rb, art);
+    return 0;
+}
+
+// mindc verify and inspect on the build a.
+fn art_verify(ctx: i64, m: i64, cnt: i64, fb: i64, hb: i64) -> i64 {
+    let rv: i64 = art_mindc2(ctx, m, io_add8(io_new(22), 118, 101, 114, 105, 102, 121, 0, 0), art_path(97, 0), io_add8(io_add8(io_new(30), 97, 114, 116, 95, 118, 101, 114, 105), 102, 121, 46, 116, 120, 116, 0, 0));
+    let vb: i64 = io_read(run_ctx_out(ctx), io_add8(io_add8(io_new(30), 97, 114, 116, 95, 118, 101, 114, 105), 102, 121, 46, 116, 120, 116, 0, 0));
+    art_say(cnt, (rv == 0) * (vb != 0) * art_has_line(vb, io_add8(io_add8(io_add8(io_new(37), 116, 114, 97, 99, 101, 95, 104, 97), 115, 104, 95, 118, 97, 108, 105, 100), 58, 32, 121, 101, 115, 0, 0, 0)));
+    print("mindc verify exits 0 and prints trace_hash_valid: yes (exit ");
+    g07_dec(rv);
+    print(")\n");
+    let th: i64 = art_after_key(vb, io_add8(io_add8(io_new(28), 116, 114, 97, 99, 101, 95, 104, 97), 115, 104, 58, 32, 0, 0, 0, 0));
+    let fh: i64 = art_hex_at(io_blob_addr(fb), io_blob_len(fb), art_line_with(io_blob_addr(fb), io_blob_len(fb), io_add8(io_add8(io_new(27), 116, 114, 97, 99, 101, 95, 104, 97), 115, 104, 32, 0, 0, 0, 0, 0)) + 11);
+    art_say(cnt, (th != 0) * (fh != 0) * io_eq(th, fh) * io_eq(th, hb));
+    print("the trace hash of mindc verify equals ARTIFACT_FACTS.txt and the SHA-256 of the plain body\n");
+    let ri: i64 = art_mindc2(ctx, m, io_add8(io_new(23), 105, 110, 115, 112, 101, 99, 116, 0), art_path(97, 0), io_add8(io_add8(io_new(31), 97, 114, 116, 95, 105, 110, 115, 112), 101, 99, 116, 46, 116, 120, 116, 0));
+    let ib: i64 = io_read(run_ctx_out(ctx), io_add8(io_add8(io_new(31), 97, 114, 116, 95, 105, 110, 115, 112), 101, 99, 116, 46, 116, 120, 116, 0));
+    art_say(cnt, (ri == 0) * (ib != 0) * art_attested(ib));
+    print("mindc inspect exits 0 and prints attested: YES\n");
+    return 0;
+}
+
+// The split: the plain body is the first part of the artifact, 0x4D at its end, the sizes
+// equal the facts.
+fn art_split(cnt: i64, fb: i64, art: i64, body: i64) -> i64 {
+    let bn: i64 = io_blob_len(body);
+    let sn: i64 = io_blob_len(art);
+    let prefix: i64 = (bn < sn) * (io_first_diff(io_blob_addr(art), bn, io_blob_addr(body), bn) < 0);
+    art_say(cnt, prefix * (io_byte(io_blob_addr(art), bn) == 77));
+    print("the first bytes of the artifact equal the plain body and the byte after them is 0x4D (the MAP)\n");
+    let ok: i64 = (sn == art_fact(fb, io_add8(io_add8(io_new(30), 97, 114, 116, 105, 102, 97, 99, 116), 95, 98, 121, 116, 101, 115, 0, 0))) * (bn == art_fact(fb, io_add8(io_add8(io_new(26), 98, 111, 100, 121, 95, 98, 121, 116), 101, 115, 0, 0, 0, 0, 0, 0))) * (bn == art_fact(fb, io_add8(io_add8(io_new(26), 109, 97, 112, 95, 111, 102, 102, 115), 101, 116, 0, 0, 0, 0, 0, 0))) * (sn - bn == art_fact(fb, io_add8(io_add8(io_new(25), 109, 97, 112, 95, 98, 121, 116, 101), 115, 0, 0, 0, 0, 0, 0, 0)));
+    art_say(cnt, ok);
+    print("artifact, body, MAP offset and MAP sizes equal ARTIFACT_FACTS.txt\n");
+    return 0;
+}
+
+// The MAP block equals the records, and a records copy with one changed record is refused.
+fn art_map(ctx: i64, cnt: i64, fb: i64, rb: i64, art: i64) -> i64 {
+    let a: i64 = io_blob_addr(art);
+    let n: i64 = io_blob_len(art);
+    let off: i64 = art_fact(fb, io_add8(io_add8(io_new(26), 109, 97, 112, 95, 111, 102, 102, 115), 101, 116, 0, 0, 0, 0, 0, 0));
+    let c0: i64 = art_fact(fb, io_add8(io_add8(io_add8(io_new(36), 99, 111, 109, 112, 105, 108, 101, 114), 95, 109, 97, 112, 95, 101, 110, 116), 114, 105, 101, 115, 0, 0, 0, 0));
+    let r: i64 = art_map_vs(a, n, off, c0, rb);
+    art_say(cnt, r == 0);
+    print("the MAP block holds ");
+    g07_dec(c0);
+    print(" compiler entries and then every line of records.txt, in order (result ");
+    g07_dec(r);
+    print(")\n");
+    let bad: i64 = io_read(run_ctx_root(ctx), art_mr(io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_new(62), 103, 97, 116, 101, 47, 102, 105, 120), 116, 117, 114, 101, 115, 47, 112, 97), 103, 101, 100, 97, 116, 97, 47, 114), 101, 99, 111, 114, 100, 115, 95, 111), 110, 101, 95, 99, 104, 97, 110, 103), 101, 100, 46, 116, 120, 116, 0, 0)));
+    let mut rc: i64 = 0 - 9;
+    if bad != 0 {
+        rc = art_map_vs(a, n, off, c0, bad);
+    }
+    art_say(cnt, rc > 0);
+    print("control: mind_reference/gate/fixtures/pagedata/records_one_changed.txt: the check names the changed record, number ");
+    g07_dec(rc);
+    print("\n");
+    return 0;
+}
+
+// One changed record: another file SHA-256 and the same trace hash.
+fn art_changed(ctx: i64, m: i64, cnt: i64, rb: i64, art: i64) -> i64 {
+    let rb3: i64 = art_build(ctx, m, rb, 99, 1);
+    let c: i64 = io_read(run_proj_fd(m), art_path(99, 0));
+    let rv: i64 = art_mindc2(ctx, m, io_add8(io_new(22), 118, 101, 114, 105, 102, 121, 0, 0), art_path(99, 0), io_add8(io_add8(io_new(32), 97, 114, 116, 95, 118, 101, 114, 105), 102, 121, 95, 99, 46, 116, 120, 116));
+    let vc: i64 = io_read(run_ctx_out(ctx), io_add8(io_add8(io_new(32), 97, 114, 116, 95, 118, 101, 114, 105), 102, 121, 95, 99, 46, 116, 120, 116));
+    let va: i64 = io_read(run_ctx_out(ctx), io_add8(io_add8(io_new(30), 97, 114, 116, 95, 118, 101, 114, 105), 102, 121, 46, 116, 120, 116, 0, 0));
+    let mut ok: i64 = (rb3 == 0) * (c != 0) * (rv == 0) * (vc != 0);
+    if ok == 1 {
+        ok = 1 - io_eq(art_sha(c), art_sha(art));
+    }
+    art_say(cnt, ok);
+    print("one record changed by one character gives another artifact SHA-256\n");
+    let t1: i64 = art_after_key(vc, io_add8(io_add8(io_new(28), 116, 114, 97, 99, 101, 95, 104, 97), 115, 104, 58, 32, 0, 0, 0, 0));
+    art_say(cnt, (t1 != 0) * io_eq(t1, art_after_key(va, io_add8(io_add8(io_new(28), 116, 114, 97, 99, 101, 95, 104, 97), 115, 104, 58, 32, 0, 0, 0, 0))));
+    print("the same change leaves the trace hash unchanged: the records are pinned by the file SHA-256, not by the trace hash\n");
+    return 0;
+}

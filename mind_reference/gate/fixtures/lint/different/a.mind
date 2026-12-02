@@ -1,0 +1,17 @@
+// Lint fixture: a.mind and b.mind of this folder have no equal function body.
+// b.mind changes one operator (fix_product) and one number (fix_sum_from_two).
+// Expected: no pair is reported.
+fn fix_sum_to(n: i64) -> i64 {
+    let mut total: i64 = 0;
+    let mut i: i64 = 1;
+    while i <= n {
+        total = total + i;
+        i = i + 1;
+    }
+    return total;
+}
+
+fn fix_keep(v: i64) -> i64 {
+    let w: i64 = v;
+    return w;
+}

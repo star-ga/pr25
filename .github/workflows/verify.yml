@@ -1,0 +1,28 @@
+name: verify
+on: [push, pull_request]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the pinned compiler release
+        working-directory: ${{ runner.temp }}
+        run: curl -fsSL -O https://github.com/star-ga/mind/releases/download/v0.10.4/mindc-linux-x64.tar.gz
+      - name: Check the tarball SHA-256 against compiler.txt
+        working-directory: ${{ runner.temp }}
+        run: sha256sum --ignore-missing -c "$GITHUB_WORKSPACE/mind_reference/expected/compiler.txt"
+      - name: Unpack the compiler
+        working-directory: ${{ runner.temp }}
+        run: tar -xzf mindc-linux-x64.tar.gz
+      - name: Build the gate runner
+        working-directory: mind_reference/gate
+        run: ${{ runner.temp }}/mindc build
+      - name: Run every gate on the repository
+        working-directory: mind_reference/gate
+        run: target/debug/pr25gate "$RUNNER_TEMP/mindc"
+      - name: Run the gate selftest
+        working-directory: mind_reference/gate
+        run: target/debug/pr25gate "$RUNNER_TEMP/mindc" selftest
+      - name: Negative control, a tree with a wrong output must fail
+        working-directory: mind_reference/gate
+        run: if target/debug/pr25gate "$RUNNER_TEMP/mindc" tree mind_reference/gate/fixtures/runner/wrong_output; then exit 1; fi

@@ -1,0 +1,595 @@
+// Gate G12: the separately written projects model, spec, judge, boundary and boundary_oracle
+// (folders below mind_reference/ of the context root) share no function body, no file and no
+// symlink. Native backend, i64 only.
+// Compared: every .mind file below each project folder, except its target/ and model/pack/.
+// For each pair of files of two different projects: the same SHA-256 is refused, and each pair
+// of equal token-normalized function bodies of at least lint_min_body() tokens is refused
+// (lint.mind). A symlink anywhere below a project folder is refused and not read.
+// A file named io.mind is a helper copy: it is not compared with the other files. It must
+// have the SHA-256 of mind_reference/gate/src/io.mind of the repository, and the pub fn lines
+// of that file must be the pinned list of mind_reference/gate/API.txt of the repository
+// (section "## io.mind public functions", in order, without the " {").
+// No .mind file below spec/ or judge/ holds the tokens `import model`.
+// A project folder that does not exist is listed and not compared.
+// First the lint core runs on the committed pairs of mind_reference/gate/fixtures/lint/PAIRS.txt
+// of the repository: each line "<a> <b> <expected>" (paths below mind_reference/) gives the
+// compare text of <expected>.
+// File table (i64 slots): 0 count, then 6 slots per file: path (below the root), project,
+// io copy (1 or 0), blob, SHA-256 hex, token source.
+import io;
+import run;
+import tok;
+import lint;
+import res;
+
+fn g12_w(c0: i64, c1: i64, c2: i64, c3: i64, c4: i64, c5: i64, c6: i64, c7: i64) -> i64 {
+    return io_add8(io_new(32), c0, c1, c2, c3, c4, c5, c6, c7);
+}
+
+fn g12_dec(v: i64) -> i64 {
+    return io_out(io_adddec(io_new(24), v));
+}
+
+// Name of project p: 0 model, 1 spec, 2 judge, 3 boundary, 4 boundary_oracle.
+fn g12_proj(p: i64) -> i64 {
+    if p == 0 {
+        return g12_w(109, 111, 100, 101, 108, 0, 0, 0);
+    }
+    if p == 1 {
+        return g12_w(115, 112, 101, 99, 0, 0, 0, 0);
+    }
+    if p == 2 {
+        return g12_w(106, 117, 100, 103, 101, 0, 0, 0);
+    }
+    if p == 3 {
+        return g12_w(98, 111, 117, 110, 100, 97, 114, 121);
+    }
+    return io_add8(g12_w(98, 111, 117, 110, 100, 97, 114, 121), 95, 111, 114, 97, 99, 108, 101, 0);
+}
+
+fn g12_ld(ft: i64, f: i64, k: i64) -> i64 {
+    return io_ld(ft, 1 + 6 * f + k);
+}
+
+fn g12_st(ft: i64, f: i64, k: i64, v: i64) -> i64 {
+    return io_st(ft, 1 + 6 * f + k, v);
+}
+
+// "<a>/<b>"
+fn g12_join(a: i64, b: i64) -> i64 {
+    let s: i64 = io_new(io_len(a) + io_len(b) + 2);
+    io_addz(s, a);
+    io_add8(s, 47, 0, 0, 0, 0, 0, 0, 0);
+    return io_addz(s, b);
+}
+
+// Type of the path, a symlink not followed: 4 folder, 8 file, 10 symlink, 0 missing.
+fn g12_type(dirfd: i64, p: i64) -> i64 {
+    let st: i64 = io_zalloc(256);
+    if __mind_sys_newfstatat(dirfd, p, st, 256) != 0 {
+        return 0;
+    }
+    return (io_ld(st, 3) % 65536) / 4096;
+}
+
+// 1 when the string ends with ".mind" after at least one byte.
+fn g12_is_mind(s: i64) -> i64 {
+    let n: i64 = io_len(s);
+    if n > 5 && io_first_diff(s + n - 5, 5, g12_w(46, 109, 105, 110, 100, 0, 0, 0), 5) < 0 {
+        return 1;
+    }
+    return 0;
+}
+
+// Add one file to the table; 1 (a refusal) when the table is full.
+fn g12_add(ft: i64, path: i64, proj: i64, is_io: i64) -> i64 {
+    let f: i64 = io_ld(ft, 0);
+    if f >= 512 {
+        print("  FAIL  more than 512 .mind files\n");
+        return 1;
+    }
+    g12_st(ft, f, 0, path);
+    g12_st(ft, f, 1, proj);
+    g12_st(ft, f, 2, is_io);
+    io_st(ft, 0, f + 1);
+    return 0;
+}
+
+// One folder entry (the zero-ended name) below folder p; returns the refusal count.
+fn g12_entry(ctx: i64, ft: i64, p: i64, name: i64, proj: i64, top: i64) -> i64 {
+    if io_eq(name, g12_w(46, 0, 0, 0, 0, 0, 0, 0)) == 1 || io_eq(name, g12_w(46, 46, 0, 0, 0, 0, 0, 0)) == 1 {
+        return 0;
+    }
+    if top == 1 && io_eq(name, g12_w(116, 97, 114, 103, 101, 116, 0, 0)) == 1 {
+        return 0;
+    }
+    if top == 1 && proj == 0 && io_eq(name, g12_w(112, 97, 99, 107, 0, 0, 0, 0)) == 1 {
+        return 0;
+    }
+    let q: i64 = g12_join(p, name);
+    let t: i64 = g12_type(run_ctx_root(ctx), q);
+    if t == 10 {
+        print("  FAIL  symlink (refused, not read): ");
+        io_line(q);
+        return 1;
+    }
+    if t == 4 {
+        return g12_walk(ctx, ft, q, proj, 0);
+    }
+    if t == 8 && g12_is_mind(q) == 1 {
+        let io_name: i64 = g12_w(105, 111, 46, 109, 105, 110, 100, 0);
+        return g12_add(ft, q, proj, io_eq(name, io_name));
+    }
+    return 0;
+}
+
+// Every entry below the folder p of the root, folders recursively; returns the refusal count.
+// top: 1 for the project folder itself (its target/ and, for model, pack/ are skipped).
+fn g12_walk(ctx: i64, ft: i64, p: i64, proj: i64, top: i64) -> i64 {
+    // O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC
+    let fd: i64 = __mind_sys_openat(run_ctx_root(ctx), p, 720896, 0);
+    if fd < 0 {
+        print("  FAIL  cannot open the folder ");
+        io_line(p);
+        return 1;
+    }
+    let buf: i64 = io_zalloc(32768);
+    let mut bad: i64 = 0;
+    let mut n: i64 = __mind_sys_getdents64(fd, buf, 32768);
+    while n > 0 {
+        let mut pos: i64 = 0;
+        while pos < n {
+            bad = bad + g12_entry(ctx, ft, p, buf + pos + 19, proj, top);
+            pos = pos + io_byte(buf, pos + 16) + 256 * io_byte(buf, pos + 17);
+        }
+        n = __mind_sys_getdents64(fd, buf, 32768);
+    }
+    __mind_sys_close(fd);
+    if n < 0 {
+        print("  FAIL  cannot read the folder ");
+        io_line(p);
+        return bad + 1;
+    }
+    return bad;
+}
+
+// Walk project p and print its line; returns the refusal count.
+fn g12_project(ctx: i64, ft: i64, p: i64) -> i64 {
+    let dir: i64 = io_addz(run_add_mr(io_new(64)), g12_proj(p));
+    let t: i64 = g12_type(run_ctx_root(ctx), dir);
+    if t == 0 {
+        print("  NOTE  ");
+        io_out(g12_proj(p));
+        print(": not found, not compared\n");
+        return 0;
+    }
+    if t != 4 {
+        print("  FAIL  ");
+        io_out(dir);
+        print(": not a folder (a symlink is refused)\n");
+        return 1;
+    }
+    let before: i64 = io_ld(ft, 0);
+    let bad: i64 = g12_walk(ctx, ft, dir, p, 1);
+    print("  NOTE  ");
+    io_out(g12_proj(p));
+    print(": ");
+    g12_dec(io_ld(ft, 0) - before);
+    print(" .mind files\n");
+    // "g12.<project>.files"
+    res_ki(ctx, res_key(12, g12_proj(p), io_add8(io_new(40), 102, 105, 108, 101, 115, 0, 0, 0)), io_ld(ft, 0) - before);
+    return bad;
+}
+
+// 1 when the string a sorts before b (bytes, a prefix first).
+fn g12_before(a: i64, b: i64) -> i64 {
+    let mut i: i64 = 0;
+    while io_byte(a, i) == io_byte(b, i) && io_byte(a, i) != 0 {
+        i = i + 1;
+    }
+    if io_byte(a, i) < io_byte(b, i) {
+        return 1;
+    }
+    return 0;
+}
+
+// Sort the table by path, so the output does not depend on the folder order of the disk.
+fn g12_sort(ft: i64) -> i64 {
+    let n: i64 = io_ld(ft, 0);
+    let mut i: i64 = 1;
+    while i < n {
+        let mut j: i64 = i;
+        while j > 0 && g12_before(g12_ld(ft, j, 0), g12_ld(ft, j - 1, 0)) == 1 {
+            let mut k: i64 = 0;
+            while k < 3 {
+                let v: i64 = g12_ld(ft, j, k);
+                g12_st(ft, j, k, g12_ld(ft, j - 1, k));
+                g12_st(ft, j - 1, k, v);
+                k = k + 1;
+            }
+            j = j - 1;
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+// Read each file, its SHA-256 and its tokens; returns the refusal count.
+fn g12_load(ctx: i64, ft: i64) -> i64 {
+    let mut bad: i64 = 0;
+    let mut f: i64 = 0;
+    while f < io_ld(ft, 0) {
+        let b: i64 = io_read(run_ctx_root(ctx), g12_ld(ft, f, 0));
+        if b == 0 {
+            print("  FAIL  cannot read ");
+            io_line(g12_ld(ft, f, 0));
+            return bad + 1;
+        }
+        let h: i64 = io_new(64);
+        io_sha_hex(io_blob_addr(b), io_blob_len(b), h);
+        g12_st(ft, f, 3, b);
+        g12_st(ft, f, 4, h);
+        g12_st(ft, f, 5, tok_scan(io_blob_addr(b), io_blob_len(b)));
+        f = f + 1;
+    }
+    return bad;
+}
+
+// Print the name token of function k of the function table fns of source src.
+fn g12_fn_name(src: i64, fns: i64, k: i64) -> i64 {
+    let t: i64 = tok_buf(64);
+    tok_add_tok(t, src, lint_fn_name(fns, k));
+    return io_outn(tok_get(t, 0), tok_get(t, 1));
+}
+
+// Files i and j of two projects: same bytes, or shared bodies; returns the refusal count.
+fn g12_pair(ft: i64, i: i64, j: i64) -> i64 {
+    if io_eq(g12_ld(ft, i, 4), g12_ld(ft, j, 4)) == 1 {
+        print("  FAIL  same SHA-256 ");
+        io_out(g12_ld(ft, i, 4));
+        print(": ");
+        io_out(g12_ld(ft, i, 0));
+        print(" = ");
+        io_line(g12_ld(ft, j, 0));
+        return 1;
+    }
+    let res: i64 = lint_compare(g12_ld(ft, i, 5), g12_ld(ft, j, 5));
+    let h: i64 = lint_hits(res);
+    if h < 0 {
+        print("  FAIL  a function body has no closing brace: ");
+        io_out(g12_ld(ft, i, 0));
+        print(" or ");
+        io_line(g12_ld(ft, j, 0));
+        return 1;
+    }
+    let mut k: i64 = 0;
+    while k < h {
+        print("  FAIL  shared function body: ");
+        io_out(g12_ld(ft, i, 0));
+        print(" ");
+        g12_fn_name(g12_ld(ft, i, 5), tok_get(res, 2), lint_hit_fn(res, k, 0));
+        print(" = ");
+        io_out(g12_ld(ft, j, 0));
+        print(" ");
+        g12_fn_name(g12_ld(ft, j, 5), tok_get(res, 3), lint_hit_fn(res, k, 1));
+        print("\n");
+        k = k + 1;
+    }
+    return h;
+}
+
+// Every pair of files of two different projects, io copies left out; returns the refusal count.
+fn g12_pairs(ctx: i64, ft: i64) -> i64 {
+    let n: i64 = io_ld(ft, 0);
+    let mut bad: i64 = 0;
+    let mut cnt: i64 = 0;
+    let mut i: i64 = 0;
+    while i < n {
+        let mut j: i64 = i + 1;
+        while j < n {
+            if g12_ld(ft, i, 1) != g12_ld(ft, j, 1) && g12_ld(ft, i, 2) == 0 && g12_ld(ft, j, 2) == 0 {
+                bad = bad + g12_pair(ft, i, j);
+                cnt = cnt + 1;
+            }
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    if bad == 0 {
+        print("  PASS  ");
+    } else {
+        print("  FAIL  ");
+    }
+    g12_dec(cnt);
+    print(" file pairs of two projects: ");
+    g12_dec(bad);
+    // "g12.file_pairs", "g12.shared"
+    res_ki(ctx, res_key(12, 0, io_add8(io_add8(io_new(40), 102, 105, 108, 101, 95, 112, 97, 105), 114, 115, 0, 0, 0, 0, 0, 0)), cnt);
+    res_ki(ctx, res_key(12, 0, io_add8(io_new(40), 115, 104, 97, 114, 101, 100, 0, 0)), bad);
+    print(" with the same SHA-256 or a shared function body\n");
+    return bad;
+}
+
+// 1 when the n bytes at a start with the 8-byte-or-less word w.
+fn g12_starts(a: i64, n: i64, w: i64) -> i64 {
+    let m: i64 = io_len(w);
+    if n >= m && io_first_diff(a, m, w, m) < 0 {
+        return 1;
+    }
+    return 0;
+}
+
+// The pub fn lines of a blob as (address, length) pairs, slot 0 the count. api 1: only the
+// lines after "## io.mind public functions" up to the next "## " line; api 0: every line,
+// without a trailing " {".
+fn g12_publist(b: i64, api: i64) -> i64 {
+    let a: i64 = io_blob_addr(b);
+    let n: i64 = io_blob_len(b);
+    let t: i64 = io_zalloc(8 * 257);
+    let pf: i64 = g12_w(112, 117, 98, 32, 102, 110, 32, 0);
+    let hd: i64 = io_add8(g12_w(35, 35, 32, 105, 111, 46, 109, 105), 110, 100, 32, 112, 117, 98, 108, 105);
+    io_add8(hd, 99, 32, 102, 117, 110, 99, 116, 105);
+    io_add8(hd, 111, 110, 115, 0, 0, 0, 0, 0);
+    let mut on: i64 = 1 - api;
+    let mut i: i64 = 0;
+    while i < n {
+        let mut e: i64 = i;
+        while e < n && io_byte(a, e) != 10 {
+            e = e + 1;
+        }
+        let mut w: i64 = e - i;
+        if api == 1 && w >= 3 && io_byte(a, i) == 35 && io_byte(a, i + 1) == 35 && io_byte(a, i + 2) == 32 {
+            on = 0;
+            if w == io_len(hd) && io_first_diff(a + i, w, hd, w) < 0 {
+                on = 1;
+            }
+        }
+        if on == 1 && g12_starts(a + i, w, pf) == 1 && io_ld(t, 0) < 128 {
+            if api == 0 && w >= 2 && io_byte(a, e - 1) == 123 && io_byte(a, e - 2) == 32 {
+                w = w - 2;
+            }
+            io_st(t, 1 + 2 * io_ld(t, 0), a + i);
+            io_st(t, 2 + 2 * io_ld(t, 0), w);
+            io_st(t, 0, io_ld(t, 0) + 1)
+        }
+        i = e + 1;
+    }
+    return t;
+}
+
+// 1 when the two pub fn lists are the same lines in the same order.
+fn g12_same_list(x: i64, y: i64) -> i64 {
+    if io_ld(x, 0) != io_ld(y, 0) {
+        return 0;
+    }
+    let mut k: i64 = 0;
+    while k < io_ld(x, 0) {
+        let n: i64 = io_ld(x, 2 + 2 * k);
+        if n != io_ld(y, 2 + 2 * k) || io_first_diff(io_ld(x, 1 + 2 * k), n, io_ld(y, 1 + 2 * k), n) >= 0 {
+            return 0;
+        }
+        k = k + 1;
+    }
+    return 1;
+}
+
+// The file mind_reference/<rel> of the repository as a blob, or 0 (a FAIL line printed).
+fn g12_repo_file(ctx: i64, rel: i64) -> i64 {
+    let p: i64 = io_addz(run_add_mr(io_new(96)), rel);
+    let b: i64 = io_read(run_ctx_repo(ctx), p);
+    if b == 0 {
+        print("  FAIL  cannot read ");
+        io_out(p);
+        print(" of the repository\n");
+    }
+    return b;
+}
+
+// The io copies: the canonical file holds the pinned list, each copy has its SHA-256.
+fn g12_io(ctx: i64, ft: i64) -> i64 {
+    // "gate/src/io.mind", "gate/API.txt"
+    let ci: i64 = g12_repo_file(ctx, io_add8(g12_w(103, 97, 116, 101, 47, 115, 114, 99), 47, 105, 111, 46, 109, 105, 110, 100));
+    let ca: i64 = g12_repo_file(ctx, io_add8(g12_w(103, 97, 116, 101, 47, 65, 80, 73), 46, 116, 120, 116, 0, 0, 0, 0));
+    if ci == 0 || ca == 0 {
+        return 1;
+    }
+    let mut bad: i64 = 0;
+    let pin: i64 = g12_publist(ca, 1);
+    if io_ld(pin, 0) == 0 || g12_same_list(g12_publist(ci, 0), pin) == 0 {
+        print("  FAIL  the pub fn lines of mind_reference/gate/src/io.mind are not the pinned list of API.txt\n");
+        bad = 1;
+    }
+    let h: i64 = io_new(64);
+    io_sha_hex(io_blob_addr(ci), io_blob_len(ci), h);
+    let mut copies: i64 = 0;
+    let mut f: i64 = 0;
+    while f < io_ld(ft, 0) {
+        if g12_ld(ft, f, 2) == 1 {
+            copies = copies + 1;
+            if io_eq(g12_ld(ft, f, 4), h) == 0 {
+                print("  FAIL  io copy differs from mind_reference/gate/src/io.mind (sha256 ");
+                io_out(g12_ld(ft, f, 4));
+                print("): ");
+                io_line(g12_ld(ft, f, 0));
+                bad = bad + 1;
+            }
+        }
+        f = f + 1;
+    }
+    if bad == 0 {
+        print("  PASS  ");
+    } else {
+        print("  FAIL  ");
+    }
+    print("io copies: ");
+    g12_dec(bad);
+    print(" refusals over ");
+    g12_dec(copies);
+    print(" io.mind copies and mind_reference/gate/src/io.mind (sha256 ");
+    io_out(h);
+    print("), pinned list of API.txt: ");
+    g12_dec(io_ld(pin, 0));
+    // "g12.io.refusals", "g12.io.copies", "g12.io.sha256", "g12.io.api_pub_fn"
+    res_ki(ctx, res_key(12, io_add8(io_new(40), 105, 111, 0, 0, 0, 0, 0, 0), io_add8(io_new(40), 114, 101, 102, 117, 115, 97, 108, 115)), bad);
+    res_ki(ctx, res_key(12, io_add8(io_new(40), 105, 111, 0, 0, 0, 0, 0, 0), io_add8(io_new(40), 99, 111, 112, 105, 101, 115, 0, 0)), copies);
+    res_kh(ctx, res_key(12, io_add8(io_new(40), 105, 111, 0, 0, 0, 0, 0, 0), io_add8(io_new(40), 115, 104, 97, 50, 53, 54, 0, 0)), h);
+    res_ki(ctx, res_key(12, io_add8(io_new(40), 105, 111, 0, 0, 0, 0, 0, 0), io_add8(io_add8(io_new(40), 97, 112, 105, 95, 112, 117, 98, 95), 102, 110, 0, 0, 0, 0, 0, 0)), io_ld(pin, 0));
+    print(" pub fn lines\n");
+    return bad;
+}
+
+// 1 when token i of src is the word w.
+fn g12_tok_is(src: i64, i: i64, w: i64) -> i64 {
+    let n: i64 = io_len(w);
+    if tok_in(src, i) == 0 || tok_len(src, i) != n {
+        return 0;
+    }
+    let mut k: i64 = 0;
+    while k < n {
+        if tok_byte(src, i, k) != io_byte(w, k) {
+            return 0;
+        }
+        k = k + 1;
+    }
+    return 1;
+}
+
+// No file of spec or judge holds the tokens `import model`.
+fn g12_imports(ft: i64) -> i64 {
+    let im: i64 = g12_w(105, 109, 112, 111, 114, 116, 0, 0);
+    let mo: i64 = g12_w(109, 111, 100, 101, 108, 0, 0, 0);
+    let mut bad: i64 = 0;
+    let mut f: i64 = 0;
+    while f < io_ld(ft, 0) {
+        let p: i64 = g12_ld(ft, f, 1);
+        let s: i64 = g12_ld(ft, f, 5);
+        let mut i: i64 = 0;
+        while (p == 1 || p == 2) && i + 1 < tok_count(s) {
+            if g12_tok_is(s, i, im) == 1 && g12_tok_is(s, i + 1, mo) == 1 {
+                print("  FAIL  import model in line ");
+                g12_dec(tok_line(s, i));
+                print(" of ");
+                io_line(g12_ld(ft, f, 0));
+                bad = bad + 1;
+            }
+            i = i + 1;
+        }
+        f = f + 1;
+    }
+    if bad == 0 {
+        print("  PASS  no file of spec or judge imports model\n");
+    }
+    return bad;
+}
+
+// Field k (0..2) of the space-separated line of n bytes at a, below mind_reference/; 0 if absent.
+fn g12_field(a: i64, n: i64, k: i64) -> i64 {
+    let mut i: i64 = 0;
+    let mut f: i64 = 0;
+    while i < n {
+        let mut e: i64 = i;
+        while e < n && io_byte(a, e) != 32 {
+            e = e + 1;
+        }
+        if f == k && e > i {
+            return io_addn(run_add_mr(io_new(e - i + 16)), a + i, e - i);
+        }
+        f = f + 1;
+        i = e + 1;
+    }
+    return 0;
+}
+
+// One engine line: the compare text of files a and b equals the file x; returns 0 or 1 refusal.
+fn g12_engine_line(ctx: i64, a: i64, n: i64) -> i64 {
+    let r: i64 = run_ctx_repo(ctx);
+    let pa: i64 = g12_field(a, n, 0);
+    let pb: i64 = g12_field(a, n, 1);
+    let px: i64 = g12_field(a, n, 2);
+    if pa == 0 || pb == 0 || px == 0 || g12_field(a, n, 3) != 0 {
+        print("  FAIL  lint/PAIRS.txt: a line is not <a> <b> <expected>\n");
+        return 1;
+    }
+    let ba: i64 = io_read(r, pa);
+    let bb: i64 = io_read(r, pb);
+    let bx: i64 = io_read(r, px);
+    if ba == 0 || bb == 0 || bx == 0 {
+        print("  FAIL  lint engine: cannot read a file of the line ");
+        io_out(pa);
+        print(" ...\n");
+        return 1;
+    }
+    let sa: i64 = tok_scan(io_blob_addr(ba), io_blob_len(ba));
+    let sb: i64 = tok_scan(io_blob_addr(bb), io_blob_len(bb));
+    let t: i64 = lint_text(lint_compare(sa, sb));
+    if io_first_diff(tok_get(t, 0), tok_get(t, 1), io_blob_addr(bx), io_blob_len(bx)) < 0 {
+        return 0;
+    }
+    print("  FAIL  lint engine: the compare text differs from ");
+    io_line(px);
+    return 1;
+}
+
+// The lint core on the committed pairs of gate/fixtures/lint/PAIRS.txt of the repository.
+fn g12_engine(ctx: i64) -> i64 {
+    // "gate/fixtures/lint/PAIRS.txt"
+    let rel: i64 = io_add8(g12_w(103, 97, 116, 101, 47, 102, 105, 120), 116, 117, 114, 101, 115, 47, 108, 105);
+    io_add8(rel, 110, 116, 47, 80, 65, 73, 82, 83);
+    io_add8(rel, 46, 116, 120, 116, 0, 0, 0, 0);
+    let b: i64 = g12_repo_file(ctx, rel);
+    if b == 0 {
+        return 1;
+    }
+    let a: i64 = io_blob_addr(b);
+    let n: i64 = io_blob_len(b);
+    let mut bad: i64 = 0;
+    let mut cnt: i64 = 0;
+    let mut i: i64 = 0;
+    while i < n {
+        let mut e: i64 = i;
+        while e < n && io_byte(a, e) != 10 {
+            e = e + 1;
+        }
+        if e > i && io_byte(a, i) != 35 {
+            bad = bad + g12_engine_line(ctx, a + i, e - i);
+            cnt = cnt + 1;
+        }
+        i = e + 1;
+    }
+    if bad == 0 && cnt > 0 {
+        print("  PASS  lint core: ");
+        g12_dec(cnt);
+        // "g12.lint_core.pairs"
+        res_ki(ctx, res_key(12, io_add8(io_add8(io_new(40), 108, 105, 110, 116, 95, 99, 111, 114), 101, 0, 0, 0, 0, 0, 0, 0), io_add8(io_new(40), 112, 97, 105, 114, 115, 0, 0, 0)), cnt);
+        print(" committed pairs of gate/fixtures/lint/PAIRS.txt give their expected text\n");
+        return 0;
+    }
+    if cnt == 0 {
+        print("  FAIL  lint/PAIRS.txt holds no pair\n");
+        return 1;
+    }
+    return bad;
+}
+
+// G12: no shared body, file or symlink across the projects; the io copies; no import model.
+pub fn g12_g12_run(ctx: i64) -> i64 {
+    let mut bad: i64 = g12_engine(ctx);
+    let ft: i64 = io_zalloc(8 * (1 + 6 * 512));
+    let mut p: i64 = 0;
+    while p < 5 {
+        bad = bad + g12_project(ctx, ft, p);
+        p = p + 1;
+    }
+    g12_sort(ft);
+    let lb: i64 = g12_load(ctx, ft);
+    if lb != 0 {
+        return 0;
+    }
+    bad = bad + g12_pairs(ctx, ft);
+    bad = bad + g12_io(ctx, ft);
+    bad = bad + g12_imports(ft);
+    if bad == 0 {
+        return 1;
+    }
+    return 0;
+}

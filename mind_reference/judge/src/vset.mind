@@ -1,0 +1,339 @@
+// vset: the variant set of the judge on the tables table_00.txt to table_23.txt of one
+// folder. G8 graph part: variants 1 to 15 by the search of their own graphs (Part A), each
+// compared with the v0.4 record (property and trace length). G8b: variants 16 to 23 with
+// both parts, reported apart from the 42. Rule-row mutants: the observer rows without H1
+// on variant 16, and the Part A rules without each row on the known-bad variants 1 to 23.
+// Native backend, i64 only.
+import io;
+import rules;
+import rowread;
+import table;
+import observer;
+import bfs;
+import product;
+import names;
+import ptest;
+import variants;
+
+fn vs_dec(v: i64) -> i64 {
+    return io_out(io_adddec(io_new(24), v));
+}
+
+fn vs_w(c0: i64, c1: i64, c2: i64, c3: i64, c4: i64, c5: i64, c6: i64, c7: i64) -> i64 {
+    return io_add8(io_new(64), c0, c1, c2, c3, c4, c5, c6, c7);
+}
+
+// The v0.4 name of graph variant k (1..15), or 0. The numbering is that of the model's tables
+// (table K); each name is the one whose condition the counterexample of table K invalidates
+// (Note p3; README.md of this project, "Variant names").
+pub fn vs_name(k: i64) -> i64 {
+    if k == 1 {
+        return io_add8(io_add8(io_add8(io_new(64), 111, 109, 105, 116, 95, 99, 111, 109), 109, 105, 116, 95, 114, 101, 99, 104), 101, 99, 107, 0, 0, 0, 0, 0);
+    }
+    if k == 2 {
+        return io_add8(io_add8(io_add8(io_new(64), 111, 109, 105, 116, 95, 99, 111, 110), 116, 101, 120, 116, 95, 99, 104, 101), 99, 107, 0, 0, 0, 0, 0, 0);
+    }
+    if k == 3 {
+        return io_add8(io_add8(io_add8(io_add8(io_new(64), 111, 109, 105, 116, 95, 99, 111, 110), 116, 105, 110, 117, 97, 116, 105, 111), 110, 95, 114, 101, 99, 104, 101, 99), 107, 0, 0, 0, 0, 0, 0, 0);
+    }
+    if k == 4 {
+        return io_add8(io_add8(io_add8(io_new(64), 97, 108, 108, 111, 119, 95, 99, 111), 110, 115, 117, 109, 101, 100, 95, 114), 101, 112, 108, 97, 121, 0, 0, 0);
+    }
+    if k == 5 {
+        return io_add8(io_add8(io_add8(io_add8(io_add8(io_new(64), 114, 101, 99, 111, 118, 101, 114, 121), 95, 114, 101, 113, 117, 105, 114, 101), 115, 95, 109, 105, 115, 115, 105, 111), 110, 95, 97, 117, 116, 104, 111, 114), 105, 116, 121, 0, 0, 0, 0, 0);
+    }
+    if k == 6 {
+        return io_add8(io_add8(io_add8(io_add8(io_new(64), 114, 101, 99, 111, 118, 101, 114, 121), 95, 114, 101, 113, 117, 105, 114, 101), 115, 95, 108, 111, 103, 103, 105, 110), 103, 0, 0, 0, 0, 0, 0, 0);
+    }
+    if k == 7 {
+        return io_add8(io_add8(io_add8(io_new(64), 111, 109, 105, 116, 95, 115, 104, 97), 114, 101, 100, 95, 111, 98, 108, 105), 103, 97, 116, 105, 111, 110, 115, 0);
+    }
+    if k == 8 {
+        return io_add8(io_add8(io_add8(io_add8(io_new(64), 111, 109, 105, 116, 95, 115, 104, 97), 114, 101, 100, 95, 97, 112, 112, 108), 105, 99, 97, 98, 105, 108, 105, 116), 121, 0, 0, 0, 0, 0, 0, 0);
+    }
+    if k == 9 {
+        return io_add8(io_add8(io_add8(io_new(64), 111, 109, 105, 116, 95, 115, 104, 97), 114, 101, 100, 95, 114, 101, 113, 117), 105, 114, 101, 100, 95, 115, 101, 116);
+    }
+    if k == 10 {
+        return io_add8(io_add8(io_add8(io_new(64), 111, 109, 105, 116, 95, 115, 104, 97), 114, 101, 100, 95, 112, 114, 111, 102), 105, 108, 101, 0, 0, 0, 0, 0);
+    }
+    if k == 11 {
+        return io_add8(io_add8(io_add8(io_new(64), 111, 109, 105, 116, 95, 115, 104, 97), 114, 101, 100, 95, 101, 118, 105, 100), 101, 110, 99, 101, 0, 0, 0, 0);
+    }
+    if k == 12 {
+        return io_add8(io_add8(io_add8(io_new(64), 111, 109, 105, 116, 95, 115, 104, 97), 114, 101, 100, 95, 99, 111, 110, 116), 101, 120, 116, 0, 0, 0, 0, 0);
+    }
+    if k == 13 {
+        return io_add8(io_add8(io_add8(io_add8(io_new(64), 111, 109, 105, 116, 95, 115, 104, 97), 114, 101, 100, 95, 109, 105, 115, 115), 105, 111, 110, 95, 97, 117, 116, 104), 111, 114, 105, 116, 121, 0, 0, 0);
+    }
+    if k == 14 {
+        return io_add8(io_add8(io_add8(io_new(64), 111, 109, 105, 116, 95, 115, 104, 97), 114, 101, 100, 95, 103, 97, 116, 101), 95, 104, 101, 97, 108, 116, 104, 121);
+    }
+    if k == 15 {
+        return io_add8(io_add8(io_add8(io_add8(io_new(64), 111, 109, 105, 116, 95, 115, 104, 97), 114, 101, 100, 95, 114, 101, 99, 111), 118, 101, 114, 121, 95, 114, 101, 97), 100, 121, 0, 0, 0, 0, 0, 0);
+    }
+    return 0;
+}
+
+// The table table_<kk>.txt of the folder fd, or 0 (one line printed).
+fn vs_table(fd: i64, k: i64) -> i64 {
+    let st: i64 = io_zalloc(16);
+    let name: i64 = io_add8(vs_w(116, 97, 98, 108, 101, 95, 48 + k / 10, 48 + k % 10), 46, 116, 120, 116, 0, 0, 0, 0);
+    let t: i64 = tb_read(fd, name, st);
+    if t == 0 {
+        print("variants: cannot read ");
+        io_line(name);
+        tb_say(st)
+    }
+    return t;
+}
+
+// The value of the record line "v04.<name>.<field> <value>" of the record bytes a[0..n):
+// out slot 0 its start, slot 1 its end. 1 when the line is there, else 0.
+fn vs_rec(a: i64, n: i64, name: i64, field: i64, out: i64) -> i64 {
+    let key: i64 = io_addz(vs_w(118, 48, 52, 46, 0, 0, 0, 0), name);
+    io_add8(key, 46, 0, 0, 0, 0, 0, 0, 0);
+    io_addz(key, field);
+    io_add8(key, 32, 0, 0, 0, 0, 0, 0, 0);
+    let k: i64 = io_len(key);
+    let mut i: i64 = 0;
+    while i < n {
+        let mut e: i64 = i;
+        while e < n && io_byte(a, e) != 10 {
+            e = e + 1;
+        }
+        if e - i > k && io_first_diff(a + i, k, key, k) < 0 {
+            io_st(out, 0, i + k);
+            io_st(out, 1, e);
+            return 1;
+        }
+        i = e + 1;
+    }
+    return 0;
+}
+
+// Compare graph variant k (judgement v) with the record bytes rec: status COUNTEREXAMPLE,
+// the property name and the trace length. 1 when all three are equal.
+fn vs_same(k: i64, v: i64, rt: i64, rec: i64) -> i64 {
+    let a: i64 = io_blob_addr(rec);
+    let n: i64 = io_blob_len(rec);
+    let b: i64 = io_ld(v, 0);
+    let out: i64 = io_zalloc(16);
+    let mut same: i64 = 0;
+    if vr_a(v) == 1 {
+        let pname: i64 = io_ld(rl_row(rt, rl_find(rt, io_ld(b, 10))), 1);
+        let len: i64 = io_ld(io_ld(b, 3), io_ld(b, 8)) + 1;
+        let cx: i64 = io_add8(vs_w(67, 79, 85, 78, 84, 69, 82, 69), 88, 65, 77, 80, 76, 69, 0, 0);
+        if vs_rec(a, n, vs_name(k), vs_w(115, 116, 97, 116, 117, 115, 0, 0), out) == 1 && rl_span_is(a, io_ld(out, 0), io_ld(out, 1), cx) == 1 {
+            if vs_rec(a, n, vs_name(k), vs_w(112, 114, 111, 112, 101, 114, 116, 121), out) == 1 && rl_span_is(a, io_ld(out, 0), io_ld(out, 1), pname) == 1 {
+                let tl: i64 = io_add8(vs_w(116, 114, 97, 99, 101, 95, 108, 101), 110, 103, 116, 104, 0, 0, 0, 0);
+                if vs_rec(a, n, vs_name(k), tl, out) == 1 && rl_dec(a, io_ld(out, 0), io_ld(out, 1)) == len {
+                    same = 1;
+                }
+            }
+        }
+    }
+    return same;
+}
+
+// vs_same with one printed line.
+fn vs_compare(k: i64, v: i64, rt: i64, rec: i64) -> i64 {
+    let same: i64 = vs_same(k, v, rt, rec);
+    print("R ");
+    vs_dec(k);
+    print(" ");
+    io_out(vs_name(k));
+    if same == 1 {
+        print(": property and trace length equal the v0.4 record\n");
+    } else {
+        print(": the judge result differs from the v0.4 record\n");
+    }
+    return same;
+}
+
+// observer_minus_h1.tbl on variant 16: the rows minus every V row of H1 (byte check);
+// with the full rows variant 16 is found by the observer and not by Part A, with the
+// mutant it passes both parts. 1 when all hold.
+fn vs_minus_h1(t16: i64, v16: i64, ob: i64, ot: i64, fx: i64) -> i64 {
+    let st: i64 = io_zalloc(16);
+    let mb: i64 = io_read(fx, nm_ominus(0));
+    let mut ok: i64 = 0;
+    if mb != 0 && vr_a(v16) == 0 && vr_b(v16) == 1 {
+        let r: i64 = jp_removed(io_blob_addr(ob), io_blob_len(ob), io_blob_addr(mb), io_blob_len(mb), 1);
+        let mt: i64 = ob_parse(io_blob_addr(mb), io_blob_len(mb), st);
+        if r >= 1 && r == jp_vrows(ot, 1) && mt != 0 && pb_hits(pb_run(t16, mt)) == 0 {
+            ok = 1;
+        }
+    }
+    print("M observer_minus_h1.tbl: variant 16 ");
+    if ok == 1 {
+        print("passes both parts (with the full rows the observer finds it)\n");
+    } else {
+        print("does not pass both parts, or the file is not the rows without H1\n");
+    }
+    return ok;
+}
+
+// part_a_minus_<kk>.tbl for each code k: print the known-bad variants (found by Part A
+// with all rows) that pass Part A without row k. The count of codes with such a variant.
+fn vs_minus_a(tabs: i64, rt: i64, fx: i64) -> i64 {
+    let st: i64 = io_zalloc(16);
+    let full: i64 = io_zalloc(8 * 24);
+    let mut j0: i64 = 1;
+    while j0 <= 23 {
+        io_st(full, j0, io_ld(bf_run(io_ld(tabs, j0), rt), 10));
+        j0 = j0 + 1;
+    }
+    let mut held: i64 = 0;
+    let mut c: i64 = 0;
+    while c < rl_rows(rt) {
+        let k: i64 = io_ld(rl_row(rt, c), 0);
+        let mr: i64 = rr_read(fx, nm_minus(k), st);
+        print("M ");
+        io_out(nm_minus(k));
+        print(": known-bad variants that pass part A without row ");
+        vs_dec(k);
+        print(":");
+        let mut n: i64 = 0;
+        let mut j: i64 = 1;
+        while j <= 23 && mr != 0 {
+            let t: i64 = io_ld(tabs, j);
+            if io_ld(full, j) != 0 && io_ld(bf_run(t, mr), 10) == 0 {
+                print(" ");
+                vs_dec(j);
+                n = n + 1;
+            }
+            j = j + 1;
+        }
+        if mr == 0 {
+            print(" the file is not read");
+        }
+        if n == 0 {
+            print(" none");
+        } else {
+            held = held + 1;
+        }
+        print("\n");
+        c = c + 1;
+    }
+    return held;
+}
+
+// Graph variants 1 to 15: judge, print and compare each. Slot 0 of cnt: found by Part A,
+// slot 1: equal to the record; slot 6: equal to the control record of slot 7 (0: none).
+fn vs_graph(tabs: i64, b0: i64, rt: i64, ot: i64, rec: i64, cnt: i64) -> i64 {
+    let mut k: i64 = 1;
+    while k <= 15 {
+        let v: i64 = vr_judge(io_ld(tabs, k), io_ld(tabs, 0), b0, rt, ot);
+        vr_print(k, v, rt);
+        if vr_d(v) == 0 {
+            print("K ");
+            vs_dec(k);
+            print(" is an equivalent variant: 0 records differ from table 0\n");
+        }
+        io_st(cnt, 0, io_ld(cnt, 0) + vr_a(v));
+        io_st(cnt, 1, io_ld(cnt, 1) + vs_compare(k, v, rt, rec));
+        if io_ld(cnt, 7) != 0 {
+            io_st(cnt, 6, io_ld(cnt, 6) + vs_same(k, v, rt, io_ld(cnt, 7)))
+        }
+        k = k + 1;
+    }
+    print("G8 graph part: ");
+    vs_dec(io_ld(cnt, 0));
+    print(" of 15 found by part A with a property name and a trace; ");
+    vs_dec(io_ld(cnt, 1));
+    print(" of 15 equal the v0.4 record\n");
+    return 0;
+}
+
+// Variants 16 to 23 with both parts. Slots 2, 3, 4 of cnt: found by Part A, by the
+// observer, by a table difference. Returns the judgement of variant 16.
+fn vs_g8b(tabs: i64, b0: i64, rt: i64, ot: i64, cnt: i64) -> i64 {
+    let only: i64 = io_zalloc(8 * 24);
+    let mut v16: i64 = 0;
+    let mut k: i64 = 16;
+    while k <= 23 {
+        let v: i64 = vr_judge(io_ld(tabs, k), io_ld(tabs, 0), b0, rt, ot);
+        vr_print(k, v, rt);
+        if k == 16 {
+            v16 = v;
+        }
+        io_st(cnt, 2, io_ld(cnt, 2) + vr_a(v));
+        io_st(cnt, 3, io_ld(cnt, 3) + vr_b(v));
+        io_st(cnt, 4, io_ld(cnt, 4) + vr_d(v));
+        if vr_a(v) == 0 && vr_b(v) == 0 && vr_d(v) == 1 {
+            io_st(only, io_ld(only, 0) + 1, k);
+            io_st(only, 0, io_ld(only, 0) + 1)
+        }
+        k = k + 1;
+    }
+    print("G8b variants 16 to 23 (apart from the 42): part A ");
+    vs_dec(io_ld(cnt, 2));
+    print(" of 8, observer ");
+    vs_dec(io_ld(cnt, 3));
+    print(" of 8, table difference ");
+    vs_dec(io_ld(cnt, 4));
+    print(" of 8; found only as a table difference:");
+    let mut i: i64 = 1;
+    while i <= io_ld(only, 0) {
+        print(" ");
+        vs_dec(io_ld(only, i));
+        i = i + 1;
+    }
+    print("\n");
+    return v16;
+}
+
+// The red control: the record with one changed line gives 14 of 15. 1 when it does.
+fn vs_control(cnt: i64) -> i64 {
+    print("M v04_record_wrong.txt: ");
+    if io_ld(cnt, 7) == 0 {
+        print("the file is not read\n");
+        return 0;
+    }
+    vs_dec(io_ld(cnt, 6));
+    print(" of 15 equal the record with one changed line\n");
+    if io_ld(cnt, 6) == 14 {
+        return 1;
+    }
+    return 0;
+}
+
+// The variant set of the folder fd. Exit status: 0 when table 0 passes both parts, every
+// graph variant is found by Part A and equals the record, the H1 mutant holds and the
+// control record with one changed line gives 14 of 15; else 1.
+pub fn vs_run(fd: i64, rt: i64, ot: i64, ob: i64, fx: i64, rec: i64) -> i64 {
+    let tabs: i64 = io_zalloc(8 * 24);
+    let mut k: i64 = 0;
+    while k < 24 {
+        io_st(tabs, k, vs_table(fd, k));
+        if io_ld(tabs, k) == 0 {
+            return 1;
+        }
+        k = k + 1;
+    }
+    let b0: i64 = bf_run(io_ld(tabs, 0), rt);
+    let v0: i64 = vr_judge(io_ld(tabs, 0), io_ld(tabs, 0), b0, rt, ot);
+    vr_print(0, v0, rt);
+    let cnt: i64 = io_zalloc(8 * 8);
+    // "v04_record_wrong.txt": the record with one changed trace length (a red control)
+    let wn: i64 = io_add8(vs_w(118, 48, 52, 95, 114, 101, 99, 111), 114, 100, 95, 119, 114, 111, 110, 103);
+    io_add8(wn, 46, 116, 120, 116, 0, 0, 0, 0);
+    io_st(cnt, 7, io_read(fx, wn));
+    vs_graph(tabs, b0, rt, ot, rec, cnt);
+    let ctl: i64 = vs_control(cnt);
+    let v16: i64 = vs_g8b(tabs, b0, rt, ot, cnt);
+    let h1: i64 = vs_minus_h1(io_ld(tabs, 16), v16, ob, ot, fx);
+    let held: i64 = vs_minus_a(tabs, rt, fx);
+    print("M part A rows with a known-bad variant that passes without them: ");
+    vs_dec(held);
+    print(" of ");
+    vs_dec(rl_rows(rt));
+    print("\n");
+    if vr_a(v0) == 0 && vr_b(v0) == 0 && vr_d(v0) == 0 && io_ld(cnt, 0) == 15 && io_ld(cnt, 1) == 15 && h1 == 1 && ctl == 1 {
+        print("variants: pass\n");
+        return 0;
+    }
+    print("variants: fail\n");
+    return 1;
+}

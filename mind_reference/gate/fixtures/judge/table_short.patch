@@ -1,0 +1,2 @@
+# removes the last line: the table has 221,183 lines
+cut 221184 32764

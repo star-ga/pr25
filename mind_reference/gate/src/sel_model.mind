@@ -1,0 +1,26 @@
+// sel_model: the selftest step "a gate run with a fixture as the model". Native backend, i64 only.
+// selm_g10 runs gate G10 on the context with the project record `model` pointing at a built
+// fixture folder (folder fd, package name, ELF path), then puts the record back.
+// 1 PASS, 0 FAIL of G10 (the lines of G10 are printed).
+import io;
+import run;
+import g10;
+
+pub fn selm_g10(ctx: i64, fd: i64, name: i64, elf: i64) -> i64 {
+    let p: i64 = run_ctx_find(ctx, io_add8(io_new(53), 109, 111, 100, 101, 108, 0, 0, 0));
+    if p == 0 {
+        print("  no project model in PROJECTS.txt\n");
+        return 1;
+    }
+    let n0: i64 = io_ld(p, 1);
+    let f0: i64 = io_ld(p, 2);
+    let e0: i64 = io_ld(p, 3);
+    io_st(p, 1, name);
+    io_st(p, 2, fd);
+    io_st(p, 3, elf);
+    let r: i64 = g10_g10_run(ctx);
+    io_st(p, 1, n0);
+    io_st(p, 2, f0);
+    io_st(p, 3, e0);
+    return r;
+}

@@ -1,0 +1,38 @@
+// closed: the closed-form reachable set of mind_reference/INTERFACE.md part A, A8, as a
+// statement on the encoding s = flags + 1024 * permit + 4096 * binding. Native backend.
+import io;
+
+// 1 when s is in the closed-form set: permit NONE with binding 0; READY or CONSUMED with
+// binding 0 or the nine conditions (s % 512 == 511); ACTIVE with binding 1 and the nine.
+pub fn cf_reachable(s: i64) -> i64 {
+    if s < 0 || s > 8191 {
+        return 0;
+    }
+    let p: i64 = (s / 1024) % 4;
+    let b: i64 = s / 4096;
+    let mut nine: i64 = 0;
+    if s % 512 == 511 {
+        nine = 1;
+    }
+    if p == 0 && b == 0 {
+        return 1;
+    }
+    if (p == 1 || p == 3) && (b == 0 || nine == 1) {
+        return 1;
+    }
+    if p == 2 && b == 1 && nine == 1 {
+        return 1;
+    }
+    return 0;
+}
+
+// The closed-form set as a table of 8,192 slots (1 in the set, 0 not).
+pub fn cf_table() -> i64 {
+    let t: i64 = io_zalloc(8 * 8192);
+    let mut s: i64 = 0;
+    while s < 8192 {
+        io_st(t, s, cf_reachable(s));
+        s = s + 1;
+    }
+    return t;
+}

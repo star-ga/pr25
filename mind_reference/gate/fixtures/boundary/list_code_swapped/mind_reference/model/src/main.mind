@@ -1,0 +1,124 @@
+// Fixture model of the boundary gate: mode selfcheck (the five expected lines of the
+// runner fixture) and mode range in the line form of the model (192 F, 2 W and 6 M lines,
+// then the T line). The values are fixed: -1 for a call out of range (acc 0..7 and letter
+// 0..11 are in range), else 0. Any other argument list: no output, exit 2.
+
+// 1 when the argument a is the word w (n bytes, then a zero byte).
+fn fx_is(a: i64, w: i64, n: i64) -> i64 {
+    let mut i: i64 = 0;
+    while i <= n {
+        if __mind_load_i8(a + i) != __mind_load_i8(w + i) {
+            return 0;
+        }
+        i = i + 1;
+    }
+    return 1;
+}
+
+fn fx_word5(c0: i64, c1: i64, c2: i64, c3: i64, c4: i64) -> i64 {
+    let w: i64 = __mind_alloc(16);
+    __mind_store_i8(w, c0);
+    __mind_store_i8(w + 1, c1);
+    __mind_store_i8(w + 2, c2);
+    __mind_store_i8(w + 3, c3);
+    __mind_store_i8(w + 4, c4);
+    __mind_store_i8(w + 5, 0);
+    return w;
+}
+
+// Write the decimal of v (|v| < 10^9) at buf + p; returns the position after it.
+fn fx_dec(buf: i64, p: i64, v: i64) -> i64 {
+    let mut q: i64 = p;
+    let mut x: i64 = v;
+    if x < 0 {
+        __mind_store_i8(buf + q, 45);
+        q = q + 1;
+        x = 0 - x;
+    }
+    let mut d: i64 = 1;
+    while d <= x / 10 {
+        d = d * 10;
+    }
+    while d > 0 {
+        __mind_store_i8(buf + q, 48 + (x / d) % 10);
+        q = q + 1;
+        d = d / 10;
+    }
+    return q;
+}
+
+// One line: the letter c, then up to four numbers (n of them), then a line feed.
+fn fx_line(c: i64, n: i64, a: i64, b: i64, d: i64, e: i64) -> i64 {
+    let buf: i64 = __mind_alloc(96);
+    __mind_store_i8(buf, c);
+    let mut p: i64 = 1;
+    let mut k: i64 = 0;
+    while k < n {
+        __mind_store_i8(buf + p, 32);
+        let mut v: i64 = a;
+        if k == 1 {
+            v = b;
+        }
+        if k == 2 {
+            v = d;
+        }
+        if k == 3 {
+            v = e;
+        }
+        p = fx_dec(buf, p + 1, v);
+        k = k + 1;
+    }
+    __mind_store_i8(buf + p, 10);
+    __mind_write(1, buf, p + 1, 0 - 1);
+    return 0;
+}
+
+fn fx_range() -> i64 {
+    let mut out: i64 = 0;
+    let mut acc: i64 = 0 - 2;
+    while acc <= 9 {
+        let mut letter: i64 = 0 - 2;
+        while letter <= 13 {
+            let mut r: i64 = 0;
+            if acc < 0 || acc > 7 || letter < 0 || letter > 11 {
+                r = 0 - 1;
+                out = out + 1;
+            }
+            fx_line(70, 3, acc, letter, r, 0);
+            letter = letter + 1;
+        }
+        acc = acc + 1;
+    }
+    fx_line(87, 2, 0 - 1, 0, 0, 0);
+    fx_line(87, 2, 6, 0, 0, 0);
+    fx_line(77, 4, 0 - 1, 0, 0, 0 - 1);
+    fx_line(77, 4, 8192, 0, 0, 0 - 1);
+    fx_line(77, 4, 0, 0 - 1, 0, 0 - 1);
+    fx_line(77, 4, 0, 27, 0, 0 - 1);
+    fx_line(77, 4, 0, 0, 0 - 1, 0 - 1);
+    fx_line(77, 4, 0, 0, 24, 0 - 1);
+    out = out + 8;
+    fx_line(84, 2, out, out, 0, 0);
+    return 0;
+}
+
+fn main() -> i64 {
+    if __mind_argc() != 2 {
+        return 2;
+    }
+    let a: i64 = __mind_argv(1);
+    let sc: i64 = fx_word5(115, 101, 108, 102, 99);
+    __mind_store_i8(sc + 5, 104);
+    __mind_store_i8(sc + 6, 101);
+    __mind_store_i8(sc + 7, 99);
+    __mind_store_i8(sc + 8, 107);
+    __mind_store_i8(sc + 9, 0);
+    if fx_is(a, sc, 9) == 1 {
+        print("3078\n83106\n271453\n302\n42\n");
+        return 0;
+    }
+    if fx_is(a, fx_word5(114, 97, 110, 103, 101), 5) == 1 {
+        return fx_range();
+    }
+    return 2;
+}

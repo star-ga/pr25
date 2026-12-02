@@ -1,0 +1,6 @@
+[package]
+name = "fxmodel"
+version = "0.5.0"
+
+[build]
+backend = "native"

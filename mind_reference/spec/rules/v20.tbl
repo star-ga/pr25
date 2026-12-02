@@ -1,0 +1,2 @@
+# Variant 20 (added in v0.5, INTERFACE.md B4): an invalidation does not make the binding stale unless the permit is ACTIVE.
+-b10 P141

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Legacy: not run by any gate of v0.5. Replaced by G16 of mind_reference/gate.
 # PR-25 native exporter gate. Builds model/ with the public mindc 0.10.4 release on the
 # NATIVE backend (the compiler reports zero MLIR/LLVM/clang; see model/README.md), twice
 # from clean folders, runs it, pins the SHA-256 of its raw output, and compares every state,

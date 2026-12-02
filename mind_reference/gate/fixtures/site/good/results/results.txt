@@ -1,0 +1,11 @@
+g00.mindc_sha256 eb0b96d6f0f52c65199df22824e31a93b27119bff60dc239f530a36c28bc0502
+g09.coupled_states 3088
+g09.coupled_transitions 83376
+g05.table00.records 221184
+g07.census.active 2
+g07.census.consumed 1026
+g07.census.none 1024
+g07.census.ready 1026
+g07.states 3078
+g07.transitions 83106
+g08.graph_found 15

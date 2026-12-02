@@ -1,5 +1,6 @@
 // PR-25 v0.4 model rule: token-level copy of mind_reference/src/pr25_reference.mind for the native backend.
 // Changes: bool values are written as i64, ! as == 0, fn as pub fn, main as run_reference_checks; see ../TOKEN_COPY_RECEIPT.txt.
+// Additions after the copy (executed witness folds, variants 16..23, variant limit 23): ../../expected/model_additions.txt.
 // No Python, imports, or explicit FFI calls. Compiler/runtime dependencies remain unverified.
 // Language surface: i64, functions, let mut, if, while, return, print.
 // All normal inputs and intermediate encodings below are nonnegative i64.
@@ -14,6 +15,7 @@
 // Output: 0 NONE, 1 NORMAL, 2 PROTECTIVE, 3 NO_ASSURED_OUTPUT.
 // Mutants 1..6 preserve the original selected faulty variants (some are coupled).
 // Mutants 7..15 omit one normal condition only in the implementation helper.
+// Mutants 16..23 are added rule changes, one branch each in model_step (see the comments there).
 
 pub fn power_two(n: i64) -> i64 {
     let mut x: i64 = 1;
@@ -39,7 +41,7 @@ pub fn implementation_normal(s: i64, mutant: i64) -> i64 {
 }
 
 pub fn specification_normal(s: i64) -> i64 {
-    // Independent arithmetic statement; no call to implementation_normal.
+    // Separately written arithmetic statement; no call to implementation_normal.
     return s % 512 == 511;
 }
 
@@ -57,7 +59,7 @@ pub fn protection(s: i64, mutant: i64) -> i64 {
 }
 
 pub fn model_step(s: i64, event: i64, mutant: i64) -> i64 {
-    if s < 0 || s >= 8192 || event < 0 || event >= 27 || mutant < 0 || mutant > 15 {
+    if s < 0 || s >= 8192 || event < 0 || event >= 27 || mutant < 0 || mutant > 23 {
         return -1;
     }
     let mut flags: i64 = s % 1024;
@@ -66,6 +68,16 @@ pub fn model_step(s: i64, event: i64, mutant: i64) -> i64 {
     let mut output: i64 = 0;
     if event == 0 {
         if (permit == 0 || permit == 3) && implementation_normal(s, mutant) {
+            permit = 1;
+            binding = 1;
+        }
+        // Variant 17: issue does not test the nine conditions.
+        if mutant == 17 && (permit == 0 || permit == 3) {
+            permit = 1;
+            binding = 1;
+        }
+        // Variant 18: issue is accepted while a permit is READY or ACTIVE.
+        if mutant == 18 && implementation_normal(s, mutant) {
             permit = 1;
             binding = 1;
         }
@@ -110,9 +122,19 @@ pub fn model_step(s: i64, event: i64, mutant: i64) -> i64 {
                             }
                             binding = 0;
                             output = protection(s, mutant);
+                            // Variant 19: protect gives its output and does not withdraw the permit.
+                            if mutant == 19 {
+                                permit = (s / 1024) % 4;
+                                binding = s / 4096;
+                            }
                         } else {
                             if event == 6 {
                                 if permit == 1 {
+                                    permit = 0;
+                                    binding = 0;
+                                }
+                                // Variant 21: discard drops an ACTIVE permit with no output.
+                                if mutant == 21 && permit == 2 {
                                     permit = 0;
                                     binding = 0;
                                 }
@@ -124,6 +146,14 @@ pub fn model_step(s: i64, event: i64, mutant: i64) -> i64 {
                                 if value == 0 && field < 9 {
                                     binding = 0;
                                 }
+                                // Variant 20: an invalidation does not make the binding stale unless the permit is ACTIVE.
+                                if mutant == 20 && value == 0 && field < 9 && permit != 2 {
+                                    binding = s / 4096;
+                                }
+                                // Variant 22: loss of logging (flag 9) makes a READY binding stale.
+                                if mutant == 22 && value == 0 && field == 9 && permit == 1 {
+                                    binding = 0;
+                                }
                                 let changed: i64 = flags + 1024 * permit + 4096 * binding;
                                 if permit == 2 && (implementation_normal(changed, mutant) == 0) {
                                     // Original continuation mutant weakens both continuation and invalidation.
@@ -131,6 +161,15 @@ pub fn model_step(s: i64, event: i64, mutant: i64) -> i64 {
                                         permit = 3;
                                     }
                                     output = protection(changed, mutant);
+                                }
+                                // Variant 16: a restore makes a READY binding fresh when the nine conditions hold again.
+                                if mutant == 16 && value == 1 && field < 9 && permit == 1 && flags % 512 == 511 {
+                                    binding = 1;
+                                }
+                                // Variant 23: a restore gives a CONSUMED permit back as READY and fresh.
+                                if mutant == 23 && value == 1 && permit == 3 && flags % 512 == 511 {
+                                    permit = 1;
+                                    binding = 1;
                                 }
                             }
                         }
@@ -395,6 +434,44 @@ pub fn check_positional_cases() -> i64 {
     return count + 2;
 }
 
+// Faulty fold forms of the two witness variants (the omit-one-slot form is positional_fold with an omit index).
+// STALE counted as PASS: a STALE verdict (letter 3) is read as PASS (letter 0).
+pub fn stale_as_pass(letter: i64) -> i64 {
+    if letter % 4 == 3 {
+        return letter - 3;
+    }
+    return letter;
+}
+
+// Empty required set admitted: the fold accepts when resolved (bit 0) and all required pass (bit 2),
+// and does not need the "some required" bit (bit 1).
+pub fn vacuous_accepts(acc: i64) -> i64 {
+    return acc % 2 == 1 && (acc / 4) % 2 == 1;
+}
+
+// 1 when the STALE-as-PASS fold accepts the witness (slot 0 STALE, 24 slots PASS, all REQUIRED)
+// and the real fold rejects it; else 0.
+pub fn stale_witness_detected() -> i64 {
+    if positional_fold(0, 3, -1) == 0 && positional_fold(0, stale_as_pass(3), -1) == 1 {
+        return 1;
+    }
+    return 0;
+}
+
+// 1 when the vacuous fold accepts the witness (25 NOT_APPLICABLE slots) and the real fold rejects it; else 0.
+pub fn vacuous_witness_detected() -> i64 {
+    let mut acc: i64 = 5;
+    let mut i: i64 = 0;
+    while i < 25 {
+        acc = fold_step(acc, 4);
+        i = i + 1;
+    }
+    if acc != 7 && vacuous_accepts(acc) == 1 {
+        return 1;
+    }
+    return 0;
+}
+
 pub fn check_mutations() -> i64 {
     let mut found: i64 = 0;
     let mut mutant: i64 = 1;
@@ -427,20 +504,17 @@ pub fn check_mutations() -> i64 {
         found = found + 1;
         p = p + 1;
     }
-    // Selected STALE-as-PASS and vacuous-conjunction witnesses.
+    // STALE-as-PASS and vacuous-conjunction witnesses: each faulty fold runs, and counts only when
+    // it accepts an input that the real fold rejects.
     if positional_fold(0, 3, -1) || (positional_fold(0, 0, -1) == 0) {
         return -3;
     }
-    found = found + 1;
+    found = found + stale_witness_detected();
     if fold_word(0, 0) {
         return -4;
     }
-    // The faulty empty conjunction returns true, whereas the fold returns false.
-    let vacuous_mutant: i64 = 1;
-    if (vacuous_mutant == 0) {
-        return -5;
-    }
-    return found + 1;
+    found = found + vacuous_witness_detected();
+    return found;
 }
 
 pub fn run_reference_checks() -> i64 {

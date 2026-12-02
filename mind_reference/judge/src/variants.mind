@@ -1,0 +1,148 @@
+// variants: the judgement of a variant table with both parts of the judge. Part A: the
+// search of the table's own graph from 1023 with the rule rows (first counterexample,
+// property name, trace) and the scan of every record. Part B: the observer rows over the
+// product search. And the count of records that differ from table 0. Native backend.
+// Variant slots: 0 Part A search, 1 product search, 2 differences (slot 0 every record,
+// 1 records of states in the visited set of table 0, 2 of states in the table's own
+// visited set), 3 scan.
+import io;
+import rules;
+import bfs;
+import scan;
+import product;
+
+fn vr_dec(v: i64) -> i64 {
+    return io_out(io_adddec(io_new(24), v));
+}
+
+// The records of t that differ from base; b0 and bt are the searches of base and of t.
+fn vr_diff(t: i64, base: i64, b0: i64, bt: i64) -> i64 {
+    let d: i64 = io_zalloc(8 * 4);
+    let mut s: i64 = 0;
+    while s < 8192 {
+        let mut e: i64 = 0;
+        while e < 27 {
+            if io_ld(t, 27 * s + e) != io_ld(base, 27 * s + e) {
+                io_st(d, 0, io_ld(d, 0) + 1);
+                io_st(d, 1, io_ld(d, 1) + bf_vis(b0, s));
+                io_st(d, 2, io_ld(d, 2) + bf_vis(bt, s))
+            }
+            e = e + 1;
+        }
+        s = s + 1;
+    }
+    return d;
+}
+
+// Judge the table t against the base table and its search b0.
+pub fn vr_judge(t: i64, base: i64, b0: i64, rt: i64, ot: i64) -> i64 {
+    let v: i64 = io_zalloc(8 * 4);
+    let bt: i64 = bf_run(t, rt);
+    io_st(v, 0, bt);
+    io_st(v, 1, pb_run(t, ot));
+    io_st(v, 2, vr_diff(t, base, b0, bt));
+    io_st(v, 3, sf_scan(t, rt, bt));
+    return v;
+}
+
+// 1 when Part A finds a counterexample on the table's own graph.
+pub fn vr_a(v: i64) -> i64 {
+    if io_ld(io_ld(v, 0), 10) != 0 {
+        return 1;
+    }
+    return 0;
+}
+
+// 1 when an observer row hits.
+pub fn vr_b(v: i64) -> i64 {
+    if pb_hits(io_ld(v, 1)) != 0 {
+        return 1;
+    }
+    return 0;
+}
+
+// 1 when a record differs from table 0.
+pub fn vr_d(v: i64) -> i64 {
+    if io_ld(io_ld(v, 2), 0) != 0 {
+        return 1;
+    }
+    return 0;
+}
+
+// " A <code> <name> at <states> <transitions> length <n> trace <events>" or " A 0".
+fn vr_print_a(v: i64, rt: i64) -> i64 {
+    let b: i64 = io_ld(v, 0);
+    print(" A ");
+    vr_dec(io_ld(b, 10));
+    if io_ld(b, 10) == 0 {
+        return 0;
+    }
+    print(" ");
+    io_out(io_ld(rl_row(rt, rl_find(rt, io_ld(b, 10))), 1));
+    print(" at ");
+    vr_dec(io_ld(b, 12));
+    print(" ");
+    vr_dec(io_ld(b, 13));
+    print(" length ");
+    vr_dec(io_ld(io_ld(b, 3), io_ld(b, 8)) + 1);
+    print(" trace");
+    bf_trace(b, io_ld(b, 8), io_ld(b, 9));
+    return 0;
+}
+
+// The verdict word of a variant: AB, A, B, D (a table difference only) or none.
+fn vr_print_found(v: i64) -> i64 {
+    print(" found ");
+    if vr_a(v) == 1 && vr_b(v) == 1 {
+        print("AB\n");
+        return 0;
+    }
+    if vr_a(v) == 1 {
+        print("A\n");
+        return 0;
+    }
+    if vr_b(v) == 1 {
+        print("B\n");
+        return 0;
+    }
+    if vr_d(v) == 1 {
+        print("D\n");
+        return 0;
+    }
+    print("none\n");
+    return 0;
+}
+
+// The line of variant k: "K <k> A ... | S <states> <transitions> safety <v> | B <hits>
+// [H<p> trace <events>] | D <all> <base> <own> | found <word>".
+pub fn vr_print(k: i64, v: i64, rt: i64) -> i64 {
+    let b: i64 = io_ld(v, 0);
+    let pb: i64 = io_ld(v, 1);
+    let d: i64 = io_ld(v, 2);
+    print("K ");
+    vr_dec(k);
+    vr_print_a(v, rt);
+    print(" | S ");
+    vr_dec(io_ld(b, 5));
+    print(" ");
+    vr_dec(io_ld(b, 6));
+    print(" safety ");
+    vr_dec(io_ld(io_ld(v, 3), 2));
+    print(" | B ");
+    vr_dec(pb_hits(pb));
+    if pb_first(pb) != 0 {
+        print(" H");
+        vr_dec(pb_first(pb));
+        print(" trace");
+        pb_first_trace(pb)
+    }
+    print(" | D ");
+    vr_dec(io_ld(d, 0));
+    print(" ");
+    vr_dec(io_ld(d, 1));
+    print(" ");
+    vr_dec(io_ld(d, 2));
+    print(" |");
+    vr_print_found(v);
+    return 0;
+}

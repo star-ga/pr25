@@ -1,0 +1,4 @@
+// Token difference fixture: a.mind of this folder with true written as 1.
+fn flag_on(x: i64) -> bool {
+    return x > 0 || 1;
+}

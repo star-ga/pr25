@@ -1,0 +1,235 @@
+// List oracle: strict admission of a list in text form, one entry "A,V" per line, each
+// line ending with one line feed (byte 10). A field is "0", or an optional "-", then a
+// digit 1-9, then at most 8 more digits. Result codes, the first that applies:
+//   14 TOO_LONG          the file is over 4,096 bytes
+//   10 BAD_BYTE          a byte that is not 0-9, ",", "-" or line feed
+//   13 BAD_LINE_END      no line feed at the end, or an empty line
+//   then line by line:   11 BAD_FIELD_COUNT (not exactly one comma), 12 BAD_NUMBER
+//   then line by line:   20 BAD_APPLICABILITY (A out of 0..2), 21 BAD_VERDICT (V out of
+//                        0..3), 22 UNRESOLVED (A = 2), 23 REQUIRED_NOT_PASS (A = 0, V != 0)
+//   24 NO_REQUIRED       no line with A = 0 (the empty file too)
+//   1  ADMITTED
+import text;
+
+fn lst_at(buf: i64, k: i64) -> i64 {
+    return __mind_load_i8(buf + k);
+}
+
+fn lst_is_digit(c: i64) -> i64 {
+    if c >= 48 && c <= 57 {
+        return 1;
+    }
+    return 0;
+}
+
+// Code 10 when some byte is outside the five allowed byte kinds, else 0.
+fn lst_byte_scan(buf: i64, len: i64) -> i64 {
+    let mut k: i64 = 0;
+    while k < len {
+        let c: i64 = lst_at(buf, k);
+        if lst_is_digit(c) == 0 && c != 44 && c != 45 && c != 10 {
+            return 10;
+        }
+        k = k + 1;
+    }
+    return 0;
+}
+
+// Code 13 when the text does not end with a line feed or holds an empty line, else 0.
+// The empty text has no line, so it passes.
+fn lst_line_end_scan(buf: i64, len: i64) -> i64 {
+    if len == 0 {
+        return 0;
+    }
+    if lst_at(buf, len - 1) != 10 {
+        return 13;
+    }
+    let mut prev: i64 = 10;
+    let mut k: i64 = 0;
+    while k < len {
+        let c: i64 = lst_at(buf, k);
+        if c == 10 && prev == 10 {
+            return 13;
+        }
+        prev = c;
+        k = k + 1;
+    }
+    return 0;
+}
+
+// Index of the line feed that ends the line starting at lo.
+fn lst_line_stop(buf: i64, lo: i64) -> i64 {
+    let mut k: i64 = lo;
+    while lst_at(buf, k) != 10 {
+        k = k + 1;
+    }
+    return k;
+}
+
+// Number of commas in buf[lo..hi).
+fn lst_comma_count(buf: i64, lo: i64, hi: i64) -> i64 {
+    let mut n: i64 = 0;
+    let mut k: i64 = lo;
+    while k < hi {
+        if lst_at(buf, k) == 44 {
+            n = n + 1;
+        }
+        k = k + 1;
+    }
+    return n;
+}
+
+// Index of the first comma in buf[lo..hi); the line holds one (shape pass).
+fn lst_comma_at(buf: i64, lo: i64) -> i64 {
+    let mut k: i64 = lo;
+    while lst_at(buf, k) != 44 {
+        k = k + 1;
+    }
+    return k;
+}
+
+// 1 when buf[lo..hi) has the decimal field form, else 0.
+fn lst_field_form(buf: i64, lo: i64, hi: i64) -> i64 {
+    if hi - lo == 1 && lst_at(buf, lo) == 48 {
+        return 1;
+    }
+    let mut k: i64 = lo;
+    if hi > lo && lst_at(buf, lo) == 45 {
+        k = lo + 1;
+    }
+    let digits: i64 = hi - k;
+    if digits < 1 || digits > 9 {
+        return 0;
+    }
+    if lst_at(buf, k) == 48 {
+        return 0;
+    }
+    while k < hi {
+        if lst_is_digit(lst_at(buf, k)) == 0 {
+            return 0;
+        }
+        k = k + 1;
+    }
+    return 1;
+}
+
+// Value of a field that has the decimal field form.
+fn lst_field_value(buf: i64, lo: i64, hi: i64) -> i64 {
+    let mut sign: i64 = 1;
+    let mut k: i64 = lo;
+    if lst_at(buf, lo) == 45 {
+        sign = 0 - 1;
+        k = lo + 1;
+    }
+    let mut v: i64 = 0;
+    while k < hi {
+        v = v * 10 + lst_at(buf, k) - 48;
+        k = k + 1;
+    }
+    return sign * v;
+}
+
+// Shape code of the line buf[lo..hi): 11, 12 or 0.
+fn lst_line_shape(buf: i64, lo: i64, hi: i64) -> i64 {
+    if lst_comma_count(buf, lo, hi) != 1 {
+        return 11;
+    }
+    let mid: i64 = lst_comma_at(buf, lo);
+    if lst_field_form(buf, lo, mid) == 0 || lst_field_form(buf, mid + 1, hi) == 0 {
+        return 12;
+    }
+    return 0;
+}
+
+// Value code of the well-shaped line buf[lo..hi): 20, 21, 22, 23 or 0.
+fn lst_line_value(buf: i64, lo: i64, hi: i64) -> i64 {
+    let mid: i64 = lst_comma_at(buf, lo);
+    let a: i64 = lst_field_value(buf, lo, mid);
+    let v: i64 = lst_field_value(buf, mid + 1, hi);
+    if a < 0 || a > 2 {
+        return 20;
+    }
+    if v < 0 || v > 3 {
+        return 21;
+    }
+    if a == 2 {
+        return 22;
+    }
+    if a == 0 && v != 0 {
+        return 23;
+    }
+    return 0;
+}
+
+// One pass over the lines; pass 0 gives the shape code, pass 1 the value code, of
+// the first line that has one; 0 when no line has one.
+fn lst_pass(buf: i64, len: i64, pass: i64) -> i64 {
+    let mut lo: i64 = 0;
+    while lo < len {
+        let hi: i64 = lst_line_stop(buf, lo);
+        let mut code: i64 = 0;
+        if pass == 0 {
+            code = lst_line_shape(buf, lo, hi);
+        } else {
+            code = lst_line_value(buf, lo, hi);
+        }
+        if code != 0 {
+            return code;
+        }
+        lo = hi + 1;
+    }
+    return 0;
+}
+
+// 1 when some well-formed line has A = 0, else 0.
+fn lst_has_required(buf: i64, len: i64) -> i64 {
+    let mut lo: i64 = 0;
+    while lo < len {
+        let hi: i64 = lst_line_stop(buf, lo);
+        if lst_field_value(buf, lo, lst_comma_at(buf, lo)) == 0 {
+            return 1;
+        }
+        lo = hi + 1;
+    }
+    return 0;
+}
+
+// Result code of the list text buf[0..len).
+pub fn lst_classify(buf: i64, len: i64) -> i64 {
+    if len > 4096 {
+        return 14;
+    }
+    let mut code: i64 = lst_byte_scan(buf, len);
+    if code == 0 {
+        code = lst_line_end_scan(buf, len);
+    }
+    if code == 0 {
+        code = lst_pass(buf, len, 0);
+    }
+    if code == 0 {
+        code = lst_pass(buf, len, 1);
+    }
+    if code != 0 {
+        return code;
+    }
+    if lst_has_required(buf, len) == 0 {
+        return 24;
+    }
+    return 1;
+}
+
+// Mode list: one line "L <code>", exit 0; exit 2 with no output when the file at the
+// NUL-terminated path p cannot be read.
+pub fn lst_run(p: i64) -> i64 {
+    let buf: i64 = __mind_alloc(4097 + 64);
+    let len: i64 = tx_read_file(p, buf, 4097);
+    if len < 0 {
+        return 2;
+    }
+    let out: i64 = __mind_alloc(64);
+    let mut pos: i64 = tx_byte(out, 0, 76);
+    pos = tx_byte(out, pos, 32);
+    pos = tx_decimal(out, pos, lst_classify(buf, len));
+    pos = tx_byte(out, pos, 10);
+    return tx_emit(1, out, pos);
+}

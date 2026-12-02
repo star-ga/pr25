@@ -1,0 +1,15 @@
+// Lint fixture: bodies with a nested block; a body runs from its { to the } that matches it.
+// Expected: fix_early is reported (the same body in a.mind and b.mind; its first nested block
+// closes after 9 tokens). fix_tail is not (the same tokens up to the end of its first nested
+// block, then a different number in a.mind and b.mind).
+fn fix_early(x: i64) -> i64 {
+    if x > 0 { return 1; }
+    let mut t: i64 = 0;
+    t = t + x * 3;
+    return t;
+}
+
+fn fix_tail(x: i64) -> i64 {
+    if x > 0 { let y: i64 = x * 2; return y; }
+    return x + 7;
+}

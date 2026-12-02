@@ -1,0 +1,5 @@
+// Token difference fixture (token input only, it does not build): a.mind of this folder with
+// the ! written as ( == 0 ) in front of the group.
+fn not_up(x: i64) -> bool {
+    return ( == 0 )(x > 0);
+}

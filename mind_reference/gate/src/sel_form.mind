@@ -1,0 +1,317 @@
+// sel_form: the line form of mind_reference/gate/FIXTURES.txt (fields, words, paths) and
+// the text search of the selftest (selftest.mind). Native backend, i64 only; strings and
+// blobs as in io.mind.
+import io;
+import run;
+
+pub fn sel_w(c0: i64, c1: i64, c2: i64, c3: i64, c4: i64, c5: i64, c6: i64, c7: i64) -> i64 {
+    return io_add8(io_new(32), c0, c1, c2, c3, c4, c5, c6, c7);
+}
+
+pub fn sel_dec(v: i64) -> i64 {
+    return io_out(io_adddec(io_new(24), v));
+}
+
+// 1 when blob b holds a line equal to s (prefix 0) or a line that starts with s (prefix 1).
+pub fn sel_find(b: i64, s: i64, prefix: i64) -> i64 {
+    if b == 0 {
+        return 0;
+    }
+    let a: i64 = io_blob_addr(b);
+    let n: i64 = io_blob_len(b);
+    let m: i64 = io_len(s);
+    let mut i: i64 = 0;
+    while i < n {
+        let mut e: i64 = i;
+        while e < n && io_byte(a, e) != 10 {
+            e = e + 1;
+        }
+        if e - i >= m {
+            if io_first_diff(a + i, m, s, m) < 0 && (prefix == 1 || e - i == m) {
+                return 1;
+            }
+        }
+        i = e + 1;
+    }
+    return 0;
+}
+
+// "PASS G<g>" (pass 1) or "FAIL G<g>".
+pub fn sel_gline(pass: i64, g: i64) -> i64 {
+    if pass == 1 {
+        return io_adddec(sel_w(80, 65, 83, 83, 32, 71, 0, 0), g);
+    }
+    return io_adddec(sel_w(70, 65, 73, 76, 32, 71, 0, 0), g);
+}
+
+// The fields of a line split at single spaces: slot 0 the count (-1 when a field is empty
+// or there are more than 5), slots 1..5 the fields.
+pub fn sel_fields(a: i64, n: i64) -> i64 {
+    let f: i64 = io_zalloc(8 * 7);
+    let mut i: i64 = 0;
+    let mut k: i64 = 0;
+    while i <= n {
+        let mut e: i64 = i;
+        while e < n && io_byte(a, e) != 32 {
+            e = e + 1;
+        }
+        if e == i || k >= 5 {
+            io_st(f, 0, 0 - 1);
+            return f;
+        }
+        k = k + 1;
+        io_st(f, k, io_addn(io_new(e - i), a + i, e - i));
+        i = e + 1;
+    }
+    io_st(f, 0, k);
+    return f;
+}
+
+// 1 for a byte of [a-z0-9_].
+pub fn sel_word_byte(c: i64) -> i64 {
+    if (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c == 95 {
+        return 1;
+    }
+    return 0;
+}
+
+// 1 for a byte of a path word: [a-z0-9_] or [A-Z] (README.md, PAIRS.txt).
+pub fn sel_name_byte(c: i64) -> i64 {
+    if sel_word_byte(c) == 1 || (c >= 65 && c <= 90) {
+        return 1;
+    }
+    return 0;
+}
+
+// "mind_reference/gate/fixtures/"
+pub fn sel_fix_dir() -> i64 {
+    let p: i64 = run_add_mr(io_new(48));
+    io_add8(p, 103, 97, 116, 101, 47, 102, 105, 120);
+    return io_add8(p, 116, 117, 114, 101, 115, 47, 0, 0);
+}
+
+// A path: "mind_reference/gate/fixtures/", then words of [A-Za-z0-9_] joined by single '/',
+// at most 160 bytes in all; a '.' may stand between two bytes of a word (a file name).
+pub fn sel_path_ok(s: i64) -> i64 {
+    let p: i64 = sel_fix_dir();
+    let n: i64 = io_len(s);
+    let m: i64 = io_len(p);
+    if n <= m || n > 160 || io_first_diff(s, m, p, m) >= 0 {
+        return 0;
+    }
+    let mut prev: i64 = 47;
+    let mut i: i64 = m;
+    while i < n {
+        let c: i64 = io_byte(s, i);
+        if (c == 47 || c == 46) && sel_name_byte(prev) == 0 {
+            return 0;
+        }
+        if c != 47 && c != 46 && sel_name_byte(c) == 0 {
+            return 0;
+        }
+        prev = c;
+        i = i + 1;
+    }
+    return sel_name_byte(prev);
+}
+
+// Gate word: G0..G16 as 0..16 (no leading zero), all 100, exec 101, table 102, else -1.
+pub fn sel_gate_num(s: i64) -> i64 {
+    if io_eq(s, sel_w(97, 108, 108, 0, 0, 0, 0, 0)) == 1 {
+        return 100;
+    }
+    if io_eq(s, sel_w(101, 120, 101, 99, 0, 0, 0, 0)) == 1 {
+        return 101;
+    }
+    if io_eq(s, sel_w(116, 97, 98, 108, 101, 0, 0, 0)) == 1 {
+        return 102;
+    }
+    let n: i64 = io_len(s);
+    if n < 2 || n > 3 || io_byte(s, 0) != 71 {
+        return 0 - 1;
+    }
+    let mut v: i64 = 0;
+    let mut i: i64 = 1;
+    while i < n {
+        let c: i64 = io_byte(s, i);
+        if c < 48 || c > 57 || (i == 1 && n == 3 && c == 48) {
+            return 0 - 1;
+        }
+        v = v * 10 + c - 48;
+        i = i + 1;
+    }
+    if v > 16 {
+        return 0 - 1;
+    }
+    return v;
+}
+
+// 1 when s is "-" or 64 lower-case hex digits.
+pub fn sel_pin_ok(s: i64) -> i64 {
+    if io_eq(s, sel_w(45, 0, 0, 0, 0, 0, 0, 0)) == 1 {
+        return 1;
+    }
+    if io_len(s) != 64 {
+        return 0;
+    }
+    let mut i: i64 = 0;
+    while i < 64 {
+        let c: i64 = io_byte(s, i);
+        if (c < 48 || c > 57) && (c < 97 || c > 102) {
+            return 0;
+        }
+        i = i + 1;
+    }
+    return 1;
+}
+
+// 1 when s is "-" or 1..16 bytes of [a-z].
+pub fn sel_mode_ok(s: i64) -> i64 {
+    let n: i64 = io_len(s);
+    if io_eq(s, sel_w(45, 0, 0, 0, 0, 0, 0, 0)) == 1 {
+        return 1;
+    }
+    if n == 0 || n > 16 {
+        return 0;
+    }
+    let mut i: i64 = 0;
+    while i < n {
+        if io_byte(s, i) < 97 || io_byte(s, i) > 122 {
+            return 0;
+        }
+        i = i + 1;
+    }
+    return 1;
+}
+
+// expect word: pass 1, fail 0, wait 2, control 3, data 4, else -1.
+pub fn sel_expect(s: i64) -> i64 {
+    if io_eq(s, sel_w(119, 97, 105, 116, 0, 0, 0, 0)) == 1 {
+        return 2;
+    }
+    if io_eq(s, sel_w(112, 97, 115, 115, 0, 0, 0, 0)) == 1 {
+        return 1;
+    }
+    if io_eq(s, sel_w(102, 97, 105, 108, 0, 0, 0, 0)) == 1 {
+        return 0;
+    }
+    if io_eq(s, sel_w(99, 111, 110, 116, 114, 111, 108, 0)) == 1 {
+        return 3;
+    }
+    if io_eq(s, sel_w(100, 97, 116, 97, 0, 0, 0, 0)) == 1 {
+        return 4;
+    }
+    return 0 - 1;
+}
+
+// 1 when s is "-".
+pub fn sel_is_dash(s: i64) -> i64 {
+    return io_eq(s, sel_w(45, 0, 0, 0, 0, 0, 0, 0));
+}
+
+// 1 when the path field is "." (the repository root).
+pub fn sel_is_root(s: i64) -> i64 {
+    return io_eq(s, sel_w(46, 0, 0, 0, 0, 0, 0, 0));
+}
+
+// 1 when a[i..i+m) stands alone in a[0..n): before it the start, a space, a line feed or
+// '/'; after it the end or a byte outside [A-Za-z0-9_.-].
+fn sel_edge(a: i64, n: i64, i: i64, m: i64) -> i64 {
+    if i > 0 {
+        let c: i64 = io_byte(a, i - 1);
+        if c != 32 && c != 47 && c != 10 {
+            return 0;
+        }
+    }
+    if i + m < n {
+        let c: i64 = io_byte(a, i + m);
+        if sel_name_byte(c) == 1 || c == 46 || c == 45 {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+// 1 when a[0..n) names the text key (it stands alone, see sel_edge).
+pub fn sel_has_key(a: i64, n: i64, key: i64) -> i64 {
+    let m: i64 = io_len(key);
+    let mut i: i64 = 0;
+    while i + m <= n {
+        if io_first_diff(a + i, m, key, m) < 0 && sel_edge(a, n, i, m) == 1 {
+            return 1;
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+// 1 when a line of the section of gate g in the output blob b (from its line "== G<g>:"
+// to its line "PASS G<g>" or "FAIL G<g>") starts with "  PASS  " and names key.
+pub fn sel_section_names(b: i64, g: i64, key: i64) -> i64 {
+    if b == 0 {
+        return 0;
+    }
+    let a: i64 = io_blob_addr(b);
+    let n: i64 = io_blob_len(b);
+    let head: i64 = io_add8(io_adddec(sel_w(61, 61, 32, 71, 0, 0, 0, 0), g), 58, 0, 0, 0, 0, 0, 0, 0);
+    let hm: i64 = io_len(head);
+    let tag: i64 = sel_w(32, 32, 80, 65, 83, 83, 32, 32);
+    let mut inside: i64 = 0;
+    let mut i: i64 = 0;
+    while i < n {
+        let mut e: i64 = i;
+        while e < n && io_byte(a, e) != 10 {
+            e = e + 1;
+        }
+        let line: i64 = io_addn(io_new(e - i), a + i, e - i);
+        if inside == 1 {
+            if io_eq(line, sel_gline(1, g)) == 1 || io_eq(line, sel_gline(0, g)) == 1 {
+                return 0;
+            }
+            if e - i > 8 && io_first_diff(a + i, 8, tag, 8) < 0 && sel_has_key(a + i, e - i, key) == 1 {
+                return 1;
+            }
+        }
+        if e - i >= hm && io_first_diff(a + i, hm, head, hm) < 0 {
+            inside = 1;
+        }
+        i = e + 1;
+    }
+    return 0;
+}
+
+// The pair list of the area of key ("gate/fixtures/<area>/..."):
+// "gate/fixtures/<area>/PAIRS.txt", or 0 when key names an area itself.
+pub fn sel_pair_list(key: i64) -> i64 {
+    let n: i64 = io_len(key);
+    let mut i: i64 = 14;
+    while i < n && io_byte(key, i) != 47 {
+        i = i + 1;
+    }
+    if i >= n {
+        return 0;
+    }
+    let l: i64 = io_addn(io_new(i + 16), key, i + 1);
+    return io_add8(io_add8(l, 80, 65, 73, 82, 83, 46, 116, 120), 116, 0, 0, 0, 0, 0, 0, 0);
+}
+
+// 1 when a line of blob b that is not a comment ('#') names key.
+pub fn sel_blob_names(b: i64, key: i64) -> i64 {
+    if b == 0 {
+        return 0;
+    }
+    let a: i64 = io_blob_addr(b);
+    let n: i64 = io_blob_len(b);
+    let mut i: i64 = 0;
+    while i < n {
+        let mut e: i64 = i;
+        while e < n && io_byte(a, e) != 10 {
+            e = e + 1;
+        }
+        if e > i && io_byte(a, i) != 35 && sel_has_key(a + i, e - i, key) == 1 {
+            return 1;
+        }
+        i = e + 1;
+    }
+    return 0;
+}

@@ -1,0 +1,358 @@
+// Token difference of two sources under a declared change list.
+// The list form is documented at the top of mind_reference/expected/port_declared_changes.txt:
+// comment lines start with the token #; a rule line is R <count> <a> <b> <a tokens> <b tokens>;
+// the token $ stands for one operand (an identifier, then one balanced ( ... ) group when a (
+// follows it) and is on both sides once or on no side.
+// Walk: equal tokens are passed. Where the streams differ, the first rule in list order whose
+// side A matches at the side A position and whose side B matches at the side B position is used.
+// No match there is the first undeclared difference. The sources are equal under the list when
+// both streams end together and each rule was used exactly <count> times.
+// The walk does not search other alignments: it can refuse a pair that another alignment would
+// pass, and it never passes a difference that no rule declares.
+// Rule table (i64 slots): 0 rule count (-1: a bad list line), 1 line of the bad list line,
+// 2 list source, then 5 slots per rule: count, a, b, first token of side A, first token of side B.
+// Result (i64 slots): 0 status (1 equal, 0 undeclared difference, 2 a use count differs,
+// 3 bad list), 1 source a, 2 source b, 3 rule table, 4 position in a, 5 position in b,
+// 6 rule of the differing count, then the use count of each rule.
+// Match state (i64 slots): 0 source a, 1 source b, 2 position in a, 3 position in b,
+// 4 first operand token in a, 5 operand length, 6 tokens used in a, 7 tokens used in b.
+import tok;
+
+pub fn td_rule_count(rules: i64) -> i64 {
+    return tok_get(rules, 0);
+}
+
+// Field f (0 count, 1 a, 2 b, 3 first token of side A, 4 of side B) of rule k.
+pub fn td_rule(rules: i64, k: i64, f: i64) -> i64 {
+    return tok_get(rules, 3 + 5 * k + f);
+}
+
+// First token index after the line of token i.
+fn td_line_end(ls: i64, i: i64) -> i64 {
+    let line: i64 = tok_line(ls, i);
+    let mut e: i64 = i;
+    while tok_in(ls, e) == 1 && tok_line(ls, e) == line {
+        e = e + 1;
+    }
+    return e;
+}
+
+// Number of $ tokens among the n tokens from token p.
+fn td_holes(ls: i64, p: i64, n: i64) -> i64 {
+    let mut h: i64 = 0;
+    let mut k: i64 = 0;
+    while k < n {
+        if tok_is1(ls, p + k, 36) == 1 {
+            h = h + 1;
+        }
+        k = k + 1;
+    }
+    return h;
+}
+
+// Checks the rule line of tokens i .. e-1 and stores it as rule k; 1 when it is well formed.
+fn td_parse_rule(rules: i64, i: i64, e: i64) -> i64 {
+    let ls: i64 = tok_get(rules, 2);
+    let count: i64 = tok_value(ls, i + 1);
+    let a: i64 = tok_value(ls, i + 2);
+    let b: i64 = tok_value(ls, i + 3);
+    if tok_is1(ls, i, 82) == 0 || e - i < 5 || count < 0 || a < 0 || b < 0 {
+        return 0;
+    }
+    if e - i != 4 + a + b || a + b < 1 {
+        return 0;
+    }
+    let ha: i64 = td_holes(ls, i + 4, a);
+    if ha > 1 || ha != td_holes(ls, i + 4 + a, b) {
+        return 0;
+    }
+    let k: i64 = td_rule_count(rules);
+    tok_put(rules, 3 + 5 * k, count);
+    tok_put(rules, 4 + 5 * k, a);
+    tok_put(rules, 5 + 5 * k, b);
+    tok_put(rules, 6 + 5 * k, i + 4);
+    tok_put(rules, 7 + 5 * k, i + 4 + a);
+    tok_put(rules, 0, k + 1);
+    return 1;
+}
+
+// The rule table of a tokenized change list.
+pub fn td_rules(ls: i64) -> i64 {
+    let n: i64 = tok_count(ls);
+    let rules: i64 = __mind_alloc(8 * (5 * n + 3) + 16);
+    tok_put(rules, 0, 0);
+    tok_put(rules, 1, 0);
+    tok_put(rules, 2, ls);
+    let mut i: i64 = 0;
+    while i < n {
+        let e: i64 = td_line_end(ls, i);
+        if tok_is1(ls, i, 35) == 0 {
+            if td_parse_rule(rules, i, e) == 0 {
+                tok_put(rules, 0, 0 - 1);
+                tok_put(rules, 1, tok_line(ls, i));
+                return rules;
+            }
+        }
+        i = e;
+    }
+    return rules;
+}
+
+// Token count of the operand at token q: an identifier, then its balanced ( ... ) group when a
+// ( follows; 0 when there is no operand there.
+fn td_operand(s: i64, q: i64) -> i64 {
+    if tok_kind(s, q) != 1 {
+        return 0;
+    }
+    if tok_is1(s, q + 1, 40) == 0 {
+        return 1;
+    }
+    let mut depth: i64 = 0;
+    let mut r: i64 = q + 1;
+    while tok_in(s, r) == 1 {
+        if tok_is1(s, r, 40) == 1 {
+            depth = depth + 1;
+        }
+        if tok_is1(s, r, 41) == 1 {
+            depth = depth - 1;
+            if depth == 0 {
+                return r - q + 1;
+            }
+        }
+        r = r + 1;
+    }
+    return 0;
+}
+
+// Tokens of a used by side A of the pattern (n tokens from token p of ls); -1: no match.
+// Stores the operand of a $ in the match state.
+fn td_match_a(ls: i64, p: i64, n: i64, m: i64) -> i64 {
+    let sa: i64 = tok_get(m, 0);
+    let mut q: i64 = tok_get(m, 2);
+    let mut k: i64 = 0;
+    while k < n {
+        if tok_is1(ls, p + k, 36) == 1 {
+            let w: i64 = td_operand(sa, q);
+            if w == 0 {
+                return 0 - 1;
+            }
+            tok_put(m, 4, q);
+            tok_put(m, 5, w);
+            q = q + w;
+        } else {
+            if tok_same(ls, p + k, sa, q) == 0 {
+                return 0 - 1;
+            }
+            q = q + 1;
+        }
+        k = k + 1;
+    }
+    return q - tok_get(m, 2);
+}
+
+// 1 when the w tokens of sa from token i equal the w tokens of sb from token j.
+fn td_same_run(m: i64, i: i64, j: i64) -> i64 {
+    let w: i64 = tok_get(m, 5);
+    let mut k: i64 = 0;
+    while k < w {
+        if tok_same(tok_get(m, 0), i + k, tok_get(m, 1), j + k) == 0 {
+            return 0;
+        }
+        k = k + 1;
+    }
+    return 1;
+}
+
+// Tokens of b used by side B of the pattern; a $ must equal the operand found on side A.
+fn td_match_b(ls: i64, p: i64, n: i64, m: i64) -> i64 {
+    let sb: i64 = tok_get(m, 1);
+    let mut q: i64 = tok_get(m, 3);
+    let mut k: i64 = 0;
+    while k < n {
+        if tok_is1(ls, p + k, 36) == 1 {
+            if td_same_run(m, tok_get(m, 4), q) == 0 {
+                return 0 - 1;
+            }
+            q = q + tok_get(m, 5);
+        } else {
+            if tok_same(ls, p + k, sb, q) == 0 {
+                return 0 - 1;
+            }
+            q = q + 1;
+        }
+        k = k + 1;
+    }
+    return q - tok_get(m, 3);
+}
+
+// First rule that matches at the positions of the match state; -1 when none does.
+fn td_first_rule(rules: i64, m: i64) -> i64 {
+    let ls: i64 = tok_get(rules, 2);
+    let mut k: i64 = 0;
+    while k < td_rule_count(rules) {
+        let ua: i64 = td_match_a(ls, td_rule(rules, k, 3), td_rule(rules, k, 1), m);
+        if ua >= 0 {
+            let ub: i64 = td_match_b(ls, td_rule(rules, k, 4), td_rule(rules, k, 2), m);
+            if ub >= 0 {
+                tok_put(m, 6, ua);
+                tok_put(m, 7, ub);
+                return k;
+            }
+        }
+        k = k + 1;
+    }
+    return 0 - 1;
+}
+
+// Walks both streams; returns the status (1 when both ended, 0 at an undeclared difference).
+fn td_walk(res: i64, m: i64) -> i64 {
+    let sa: i64 = tok_get(m, 0);
+    let sb: i64 = tok_get(m, 1);
+    let rules: i64 = tok_get(res, 3);
+    while tok_in(sa, tok_get(m, 2)) == 1 || tok_in(sb, tok_get(m, 3)) == 1 {
+        let i: i64 = tok_get(m, 2);
+        let j: i64 = tok_get(m, 3);
+        tok_put(res, 4, i);
+        tok_put(res, 5, j);
+        if tok_same(sa, i, sb, j) == 1 {
+            tok_put(m, 2, i + 1);
+            tok_put(m, 3, j + 1)
+        } else {
+            let k: i64 = td_first_rule(rules, m);
+            if k < 0 {
+                return 0;
+            }
+            tok_put(res, 7 + k, tok_get(res, 7 + k) + 1);
+            tok_put(m, 2, i + tok_get(m, 6));
+            tok_put(m, 3, j + tok_get(m, 7))
+        }
+    }
+    tok_put(res, 4, tok_get(m, 2));
+    tok_put(res, 5, tok_get(m, 3));
+    return 1;
+}
+
+// Token difference of sa and sb under the rule table.
+pub fn td_diff(sa: i64, sb: i64, rules: i64) -> i64 {
+    let n: i64 = td_rule_count(rules);
+    let res: i64 = __mind_alloc(8 * (n + 8) + 16);
+    tok_put(res, 1, sa);
+    tok_put(res, 2, sb);
+    tok_put(res, 3, rules);
+    tok_put(res, 4, 0);
+    tok_put(res, 5, 0);
+    tok_put(res, 6, 0 - 1);
+    if n < 0 {
+        tok_put(res, 0, 3);
+        return res;
+    }
+    let mut k: i64 = 0;
+    while k < n {
+        tok_put(res, 7 + k, 0);
+        k = k + 1;
+    }
+    let m: i64 = __mind_alloc(64);
+    tok_put(m, 0, sa);
+    tok_put(m, 1, sb);
+    tok_put(m, 2, 0);
+    tok_put(m, 3, 0);
+    tok_put(res, 0, td_walk(res, m));
+    if tok_get(res, 0) == 0 {
+        return res;
+    }
+    k = 0;
+    while k < n {
+        if tok_get(res, 7 + k) != td_rule(rules, k, 0) {
+            tok_put(res, 0, 2);
+            tok_put(res, 6, k);
+            return res;
+        }
+        k = k + 1;
+    }
+    return res;
+}
+
+pub fn td_status(res: i64) -> i64 {
+    return tok_get(res, 0);
+}
+
+// Position in a (side 0) or b (side 1) of the first undeclared difference.
+pub fn td_where(res: i64, side: i64) -> i64 {
+    return tok_get(res, 4 + side);
+}
+
+pub fn td_uses(res: i64, k: i64) -> i64 {
+    return tok_get(res, 7 + k);
+}
+
+// Appends " <line> <token>" of token i of s; past the end: " 0 EOF".
+fn td_add_place(t: i64, s: i64, i: i64) -> i64 {
+    tok_add(t, 32);
+    if tok_in(s, i) == 0 {
+        tok_add(t, 48);
+        tok_add(t, 32);
+        tok_add(t, 69);
+        tok_add(t, 79);
+        tok_add(t, 70);
+        return 0;
+    }
+    tok_add_dec(t, tok_line(s, i));
+    tok_add(t, 32);
+    tok_add_tok(t, s, i);
+    return 0;
+}
+
+// Appends "<tag> <k+1> <declared count> <uses>" and a line feed.
+fn td_add_use(t: i64, res: i64, k: i64) -> i64 {
+    tok_add(t, 32);
+    tok_add_dec(t, k + 1);
+    tok_add(t, 32);
+    tok_add_dec(t, td_rule(tok_get(res, 3), k, 0));
+    tok_add(t, 32);
+    tok_add_dec(t, td_uses(res, k));
+    tok_add(t, 10);
+    return 0;
+}
+
+// Text of a result:
+//   L <line>                               the change list line that is not well formed
+//   D <line a> <token a> <line b> <token b> the first undeclared difference (0 EOF: past the end)
+//   C <rule> <declared count> <uses>       the first rule used a different number of times
+//   E <tokens a> <tokens b>, then U <rule> <declared count> <uses> for each rule: equal
+pub fn td_text(res: i64) -> i64 {
+    let t: i64 = tok_buf(256);
+    let status: i64 = td_status(res);
+    let rules: i64 = tok_get(res, 3);
+    if status == 3 {
+        tok_add(t, 76);
+        tok_add(t, 32);
+        tok_add_dec(t, tok_get(rules, 1));
+        tok_add(t, 10);
+        return t;
+    }
+    if status == 0 {
+        tok_add(t, 68);
+        td_add_place(t, tok_get(res, 1), td_where(res, 0));
+        td_add_place(t, tok_get(res, 2), td_where(res, 1));
+        tok_add(t, 10);
+        return t;
+    }
+    if status == 2 {
+        tok_add(t, 67);
+        td_add_use(t, res, tok_get(res, 6));
+        return t;
+    }
+    tok_add(t, 69);
+    tok_add(t, 32);
+    tok_add_dec(t, tok_count(tok_get(res, 1)));
+    tok_add(t, 32);
+    tok_add_dec(t, tok_count(tok_get(res, 2)));
+    tok_add(t, 10);
+    let mut k: i64 = 0;
+    while k < td_rule_count(rules) {
+        tok_add(t, 85);
+        td_add_use(t, res, k);
+        k = k + 1;
+    }
+    return t;
+}

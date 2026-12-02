@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Legacy: not run by any gate of v0.5. Replaced by G16 of mind_reference/gate.
 # PR-25 artifact gate. Builds model/artifact/pr25.mic3 with the public mindc 0.10.4 release: the
 # model rule (model/src/model.mind) as a mic@3 artifact whose evidence MAP carries the compiler's
 # own entries and one string entry per line of model/artifact/records.txt (the five tables of the

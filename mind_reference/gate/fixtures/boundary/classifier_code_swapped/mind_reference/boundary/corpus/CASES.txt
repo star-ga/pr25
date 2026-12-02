@@ -1,0 +1,11 @@
+c03 11 [(0,)]
+c06 20 [(-1,0)]
+c07 21 [(0,-1)]
+c09 10 [(0.0,0)]
+c14 13 structural
+c21 12 structural
+c26 14 structural
+c29 1 structural
+c51 22 structural
+c53 23 structural
+c55 24 structural

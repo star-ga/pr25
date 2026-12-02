@@ -1,0 +1,44 @@
+PR-25 rule rows: the row language of base.tbl and v01.tbl to v23.tbl in this folder.
+The rows of base.tbl and v01.tbl to v15.tbl are derived from the model source mind_reference/src/pr25_reference.mind and name its lines; the rows of v16.tbl to v23.tbl name the definition P141.
+FILES
+base.tbl holds the rules of the baseline model (variant 0).
+vKK.tbl (KK = 01 to 23) holds the row changes of variant KK.
+The rule set of variant 0 is base.tbl. The rule set of variant K is base.tbl after the change lines of vKK.tbl.
+LINES
+A file is ASCII text. Each line ends with one line feed (byte 10). No line is empty.
+A line that starts with # is a comment line. A reader skips it.
+Every other line is a row line (base.tbl) or a change line (vKK.tbl).
+In a row line or a change line, one space (byte 32) separates two fields.
+No such line starts or ends with a space, and no line holds a tab.
+ROW LINE (base.tbl, and the body of a + or = change line): nine fields, in this order.
+1 id: a lowercase letter, then lowercase letters or digits. An id occurs once in a rule set.
+2 events: * (all events 0..26) or a comma list of event codes 0..26, strictly ascending, no space.
+3 permit guard: * (all permit codes 0..3) or a comma list of permit codes 0..3, strictly ascending.
+4 condition guard: * (no test), N<m> or !N<m>; <m> is a decimal flag mask from 1 to 1023.
+N<m> holds when each flag i with bit i set in <m> is 1. !N<m> holds when one or more of those flags is 0.
+N511 tests the nine normal conditions (flags 0 to 8).
+5 binding guard: * (no test), 0 or 1.
+6 permit effect: = (unchanged) or the next permit code 0..3.
+7 binding effect: = (unchanged) or the next binding 0 or 1.
+8 output: an output code 0..3, or P<m>; <m> is a decimal flag mask from 1 to 1023.
+P<m> gives 2 (PROTECTIVE) when each flag in <m> is 1, and 3 (NO_ASSURED_OUTPUT) when one of them is 0.
+P256 tests flag 8 (recovery readiness).
+9 source: R<a> or R<a>-<b> (line a, or lines a to b with a < b, of mind_reference/src/pr25_reference.mind),
+or P141 (a definition of the variants 16 to 23, listed in mind_reference/INTERFACE.md part B, section B4).
+CHANGE LINE (vKK.tbl only). The first byte is the operation; the line has no space after it.
+-<id> <source> drops the row with that id. The line has two fields.
++<row> adds the row (nine fields) after the last row. Its id must not exist yet.
+=<row> replaces the row that has the same id, at the same place. That id must exist.
+The change lines apply in file order. A variant file holds one or more change lines.
+MEANING OF A RULE SET
+The input is a valid state s and a valid event e (mind_reference/INTERFACE.md part A, A1 and A4).
+Step 1. Split s into flags, permit and binding (A1). Apply the flag action of e (A4) to the flags. The result is F.
+Step 2. Read the rows in file order. A row matches when e is in its events, permit is in its permit guard,
+binding agrees with its binding guard, and its condition guard holds for F.
+Step 3. The first row that matches gives the output and next = F + 1024 * P + 4096 * B,
+where P and B come from its permit effect and binding effect.
+Its guards and its P<m> read F, permit and binding (before the effects).
+Step 4. When no row matches, next = F + 1024 * permit + 4096 * binding and the output is 0.
+The step result is 4 * next + output (A6). Out of range inputs give -1 (A6); a reader then reads no row.
+In base.tbl and in the rule set of each variant 1 to 23, one row at most matches each pair (state, event).
+The row order thus does not change the result. A reader keeps the first-match rule of step 3.

@@ -1,0 +1,166 @@
+// judge: the Part A judgement of one table: the search, the closed-form compare, the
+// scan of every record (grant safety) and the two progress counts. Native backend.
+// Result slots: 0 rows, 1 states, 2 transitions, 3 longest witness, 4..7 census,
+// 8 encodings compared, 9 encodings that differ, 10 the first of them, 11 violations,
+// 12 NORMAL records from encodings outside the visited set, 13 progress NORMAL,
+// 14 progress PROTECTIVE, 15 counterexample code, 16 search, 17 scan.
+import io;
+import rules;
+import bfs;
+import scan;
+
+fn jd_dec(v: i64) -> i64 {
+    return io_out(io_adddec(io_new(24), v));
+}
+
+// Judge table t with the rules rt against the set table cft (normally cf_table()).
+pub fn jd_judge(t: i64, rt: i64, cft: i64) -> i64 {
+    let j: i64 = io_zalloc(8 * 20);
+    let b: i64 = bf_run(t, rt);
+    let cmp: i64 = io_zalloc(16);
+    bf_cmp(b, cft, cmp);
+    let sc: i64 = sf_scan(t, rt, b);
+    io_st(j, 0, rl_rows(rt));
+    io_st(j, 1, io_ld(b, 5));
+    io_st(j, 2, io_ld(b, 6));
+    io_st(j, 3, io_ld(b, 7));
+    let mut p: i64 = 0;
+    while p < 4 {
+        io_st(j, 4 + p, io_ld(io_ld(b, 11), p));
+        p = p + 1;
+    }
+    io_st(j, 8, 8192);
+    io_st(j, 9, io_ld(cmp, 0));
+    io_st(j, 10, io_ld(cmp, 1));
+    io_st(j, 11, io_ld(sc, 2));
+    io_st(j, 12, io_ld(sc, 3));
+    io_st(j, 13, sf_progress(t, b, 1));
+    io_st(j, 14, sf_progress(t, b, 2));
+    io_st(j, 15, io_ld(b, 10));
+    io_st(j, 16, b);
+    io_st(j, 17, sc);
+    return j;
+}
+
+// 1 when the judgement holds: no counterexample, the visited set equals the set table,
+// no violation, no NORMAL from outside the visited set, both progress counts = states.
+pub fn jd_pass(j: i64) -> i64 {
+    if io_ld(j, 15) != 0 || io_ld(j, 9) != 0 || io_ld(j, 11) != 0 || io_ld(j, 12) != 0 {
+        return 0;
+    }
+    if io_ld(j, 13) != io_ld(j, 1) || io_ld(j, 14) != io_ld(j, 1) {
+        return 0;
+    }
+    return 1;
+}
+
+// The lines that say why a judgement fails.
+fn jd_why(j: i64, rt: i64) -> i64 {
+    let b: i64 = io_ld(j, 16);
+    if io_ld(j, 15) != 0 {
+        print("judge: counterexample property ");
+        jd_dec(io_ld(j, 15));
+        print(" ");
+        io_out(io_ld(rl_row(rt, rl_find(rt, io_ld(j, 15))), 1));
+        print(" at state ");
+        jd_dec(io_ld(b, 8));
+        print(" event ");
+        jd_dec(io_ld(b, 9));
+        print(", trace");
+        bf_trace(b, io_ld(b, 8), io_ld(b, 9));
+        print("\n");
+    }
+    if io_ld(j, 9) != 0 {
+        print("judge: the visited set and the closed form differ on ");
+        jd_dec(io_ld(j, 9));
+        print(" encodings, first ");
+        jd_dec(io_ld(j, 10));
+        print("\n");
+    }
+    let mut i: i64 = 0;
+    while i < rl_rows(rt) {
+        if sf_viol(io_ld(j, 17), i) != 0 {
+            print("judge: property ");
+            jd_dec(io_ld(rl_row(rt, i), 0));
+            print(" ");
+            io_out(io_ld(rl_row(rt, i), 1));
+            print(": ");
+            jd_dec(sf_viol(io_ld(j, 17), i));
+            print(" violations\n");
+        }
+        i = i + 1;
+    }
+    if io_ld(j, 11) != 0 {
+        print("judge: first violation at table line ");
+        jd_dec(io_ld(io_ld(j, 17), 4));
+        print("\n");
+    }
+    if io_ld(j, 12) != 0 {
+        print("judge: NORMAL from encodings outside the visited set: ");
+        jd_dec(io_ld(j, 12));
+        print(" records, first at table line ");
+        jd_dec(io_ld(io_ld(j, 17), 5));
+        print("\n");
+    }
+    if io_ld(j, 13) != io_ld(j, 1) || io_ld(j, 14) != io_ld(j, 1) {
+        print("judge: progress NORMAL ");
+        jd_dec(io_ld(j, 13));
+        print(" PROTECTIVE ");
+        jd_dec(io_ld(j, 14));
+        print(" of ");
+        jd_dec(io_ld(j, 1));
+        print(" states\n");
+    }
+    return 0;
+}
+
+// Print the reasons (when it fails), then the result line:
+// "J rules R states S transitions T witness W census a b c d closed 8192 mismatch M
+// safety V unnormal U progress N P cex C", then " p<code> <hits>" for each row of scope
+// reach (hits on encodings outside the visited set).
+pub fn jd_print(j: i64, rt: i64) -> i64 {
+    if jd_pass(j) == 0 {
+        jd_why(j, rt)
+    }
+    print("J rules ");
+    jd_dec(io_ld(j, 0));
+    print(" states ");
+    jd_dec(io_ld(j, 1));
+    print(" transitions ");
+    jd_dec(io_ld(j, 2));
+    print(" witness ");
+    jd_dec(io_ld(j, 3));
+    print(" census");
+    let mut p: i64 = 0;
+    while p < 4 {
+        print(" ");
+        jd_dec(io_ld(j, 4 + p));
+        p = p + 1;
+    }
+    print(" closed ");
+    jd_dec(io_ld(j, 8));
+    print(" mismatch ");
+    jd_dec(io_ld(j, 9));
+    print(" safety ");
+    jd_dec(io_ld(j, 11));
+    print(" unnormal ");
+    jd_dec(io_ld(j, 12));
+    print(" progress ");
+    jd_dec(io_ld(j, 13));
+    print(" ");
+    jd_dec(io_ld(j, 14));
+    print(" cex ");
+    jd_dec(io_ld(j, 15));
+    let mut i: i64 = 0;
+    while i < rl_rows(rt) {
+        if io_ld(rl_row(rt, i), 2) == 1 {
+            print(" p");
+            jd_dec(io_ld(rl_row(rt, i), 0));
+            print(" ");
+            jd_dec(sf_outside(io_ld(j, 17), i))
+        }
+        i = i + 1;
+    }
+    print("\n");
+    return 0;
+}

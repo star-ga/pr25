@@ -1,0 +1,117 @@
+// pr25judge foldbfs: the search of the admission fold over its states. Native backend, i64 only.
+// The input is a file of lines `F <acc> <letter> <next>` (the F lines of the model mode
+// `range`); every other line is skipped. The search starts at the initial fold state of
+// ../../INTERFACE.md part A9 (state 5) and takes the letters 0 to 11. A transition counts
+// when the next state lies in 0..7. Output: one line `B <states> <transitions>`.
+import io;
+
+fn fb_start() -> i64 {
+    return 5;
+}
+
+// The decimal at the position stored in slot 0 of st (spaces first, an optional minus).
+// Slot 1 of st becomes 1 when no digit is there. The position moves past the number.
+fn fb_num(a: i64, n: i64, st: i64) -> i64 {
+    let mut p: i64 = io_ld(st, 0);
+    while p < n && io_byte(a, p) == 32 {
+        p = p + 1;
+    }
+    let mut neg: i64 = 0;
+    if p < n && io_byte(a, p) == 45 {
+        neg = 1;
+        p = p + 1;
+    }
+    let q: i64 = p;
+    let mut v: i64 = 0;
+    while p < n && io_byte(a, p) >= 48 && io_byte(a, p) <= 57 && p < q + 9 {
+        v = v * 10 + io_byte(a, p) - 48;
+        p = p + 1;
+    }
+    if p == q {
+        io_st(st, 1, 1)
+    }
+    io_st(st, 0, p);
+    if neg == 1 {
+        return 0 - v;
+    }
+    return v;
+}
+
+// Read the F lines into the table t (slot acc * 12 + letter holds next + 2; 0 = no line).
+// 1 when every F line is well formed, else 0.
+fn fb_fill(a: i64, n: i64, t: i64) -> i64 {
+    let st: i64 = io_zalloc(16);
+    let mut i: i64 = 0;
+    while i < n {
+        if i + 2 < n && io_byte(a, i) == 70 && io_byte(a, i + 1) == 32 {
+            io_st(st, 0, i + 1);
+            let acc: i64 = fb_num(a, n, st);
+            let letter: i64 = fb_num(a, n, st);
+            let next: i64 = fb_num(a, n, st);
+            let p: i64 = io_ld(st, 0);
+            if io_ld(st, 1) != 0 || (p < n && io_byte(a, p) != 10) {
+                return 0;
+            }
+            if acc >= 0 && acc <= 7 && letter >= 0 && letter <= 11 {
+                io_st(t, acc * 12 + letter, next + 2)
+            }
+        }
+        while i < n && io_byte(a, i) != 10 {
+            i = i + 1;
+        }
+        i = i + 1;
+    }
+    return 1;
+}
+
+// The search: slot 0 of the result holds the states, slot 1 the transitions.
+fn fb_search(t: i64, r: i64) -> i64 {
+    let seen: i64 = io_zalloc(8 * 8);
+    let queue: i64 = io_zalloc(8 * 8);
+    io_st(seen, fb_start(), 1);
+    io_st(queue, 0, fb_start());
+    let mut head: i64 = 0;
+    let mut tail: i64 = 1;
+    let mut moves: i64 = 0;
+    while head < tail {
+        let s: i64 = io_ld(queue, head);
+        head = head + 1;
+        let mut l: i64 = 0;
+        while l < 12 {
+            let nx: i64 = io_ld(t, s * 12 + l) - 2;
+            if nx >= 0 && nx <= 7 {
+                moves = moves + 1;
+                if io_ld(seen, nx) == 0 {
+                    io_st(seen, nx, 1);
+                    io_st(queue, tail, nx);
+                    tail = tail + 1;
+                }
+            }
+            l = l + 1;
+        }
+    }
+    io_st(r, 0, tail);
+    io_st(r, 1, moves);
+    return 0;
+}
+
+pub fn fb_run(path: i64) -> i64 {
+    let b: i64 = io_read(0 - 100, path);
+    if b == 0 {
+        print("foldbfs: cannot read the file\n");
+        return 1;
+    }
+    let t: i64 = io_zalloc(8 * 96);
+    if fb_fill(io_blob_addr(b), io_blob_len(b), t) == 0 {
+        print("foldbfs: an F line is malformed\n");
+        return 1;
+    }
+    let r: i64 = io_zalloc(16);
+    fb_search(t, r);
+    print("B ");
+    io_out(io_adddec(io_new(24), io_ld(r, 0)));
+    print(" ");
+    io_out(io_adddec(io_new(24), io_ld(r, 1)));
+    print("\n");
+    return 0;
+}

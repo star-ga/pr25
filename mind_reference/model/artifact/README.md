@@ -91,17 +91,17 @@ hash.
 ## Facts (`ARTIFACT_FACTS.txt`)
 
 ```
-artifact_bytes 101641
-body_bytes 9461
-map_offset 9461
+artifact_bytes 103903
+body_bytes 11723
+map_offset 11723
 map_bytes 92180
 map_entries 1254
 compiler_map_entries 6
 namespace_entries 1248
-trace_hash 993a9ac50b9c71339b10f41f81e37ef72285ce07319c9e7c9e1f6b6c2abd6436
+trace_hash 580a9a5ef7c4a6c5da30336cdf02c41d7bb907136013a56881373f8ff3b3989b
 ```
 
-The MAP starts at byte offset 9461 (the end of the plain body) with the byte 0x4D. Of its
+The MAP starts at byte offset 11723 (the end of the plain body) with the byte 0x4D. Of its
 1,254 entries, 6 are the compiler's and 1,248 are under `ga.star.pr25.`. The trace hash is
 the SHA-256 of the plain body (kind `mic3-bytes`).
 
@@ -129,3 +129,5 @@ The `manifest` document names the source of each file (its `source` fields).
 These are results of a logical reference model only: not simulation, not hardware
 validation, not certification, and not a physical robot safety proof. The 25 families are
 candidate requirement families; 25 is not claimed to be complete or minimal.
+
+The trace hash covers the IR body only. The MAP records of an unsigned artifact are pinned by the SHA-256 of the file. The artifact is not signed.

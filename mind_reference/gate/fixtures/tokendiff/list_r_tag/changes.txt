@@ -1,0 +1,3 @@
+# A bad change list: a rule line starts with R; this one starts with X. Expected: refused at line 3.
+# Form: see mind_reference/expected/port_declared_changes.txt.
+X 1 1 1 true 1

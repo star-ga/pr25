@@ -1,0 +1,301 @@
+// PR-25 list-level strict admission over the list text form. No model logic.
+// Rules: strict_admission of reference_model/pr25_verify.py; the text form, the codes and their
+// order are given in mind_reference/boundary/README.md. Every line of the file is one entry `A,V`
+// that ends with one line feed; A and V are decimal fields: `0`, or an optional `-`, a digit 1-9
+// and at most 8 more digits. The first code that applies is the result.
+const LA_ADMITTED: i64 = 1
+const LA_BAD_BYTE: i64 = 10
+const LA_BAD_FIELD_COUNT: i64 = 11
+const LA_BAD_NUMBER: i64 = 12
+const LA_BAD_LINE_END: i64 = 13
+const LA_TOO_LONG: i64 = 14
+const LA_BAD_APPLICABILITY: i64 = 20
+const LA_BAD_VERDICT: i64 = 21
+const LA_UNRESOLVED: i64 = 22
+const LA_REQUIRED_NOT_PASS: i64 = 23
+const LA_NO_REQUIRED: i64 = 24
+const LA_MAX_BYTES: i64 = 4096
+const LA_MAX_DIGITS: i64 = 9
+
+fn la_byte(buf: i64, i: i64) -> i64 {
+    return (__mind_load_i8(buf + i) + 256) % 256;
+}
+
+// 1 when c is a digit, `,`, `-` or a line feed.
+fn la_allowed(c: i64) -> i64 {
+    if c >= 48 && c <= 57 {
+        return 1;
+    }
+    if c == 44 || c == 45 || c == 10 {
+        return 1;
+    }
+    return 0;
+}
+
+fn la_check_bytes(buf: i64, n: i64) -> i64 {
+    let mut i: i64 = 0;
+    while i < n {
+        if la_allowed(la_byte(buf, i)) == 0 {
+            return LA_BAD_BYTE;
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+// A file that is not empty must end with a line feed and hold no empty line.
+fn la_check_line_ends(buf: i64, n: i64) -> i64 {
+    if n == 0 {
+        return 0;
+    }
+    if la_byte(buf, n - 1) != 10 {
+        return LA_BAD_LINE_END;
+    }
+    let mut i: i64 = 0;
+    while i < n {
+        if la_byte(buf, i) == 10 {
+            if i == 0 {
+                return LA_BAD_LINE_END;
+            }
+            if la_byte(buf, i - 1) == 10 {
+                return LA_BAD_LINE_END;
+            }
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+// 1 when the bytes [p, q) are `0`, or an optional `-`, a digit 1-9 and at most 8 more digits.
+fn la_field_ok(buf: i64, p: i64, q: i64) -> i64 {
+    let mut d: i64 = p;
+    if d < q {
+        if la_byte(buf, d) == 45 {
+            d = d + 1;
+        }
+    }
+    let len: i64 = q - d;
+    if len < 1 || len > LA_MAX_DIGITS {
+        return 0;
+    }
+    if la_byte(buf, d) == 48 {
+        if len == 1 && d == p {
+            return 1;
+        }
+        return 0;
+    }
+    let mut i: i64 = d;
+    while i < q {
+        let c: i64 = la_byte(buf, i);
+        if c < 48 || c > 57 {
+            return 0;
+        }
+        i = i + 1;
+    }
+    return 1;
+}
+
+// Index of the line feed that ends the line at p (every line ends with one: checked first).
+fn la_line_end(buf: i64, p: i64) -> i64 {
+    let mut e: i64 = p;
+    while la_byte(buf, e) != 10 {
+        e = e + 1;
+    }
+    return e;
+}
+
+// Code 11 or 12 of the line [p, e), else 0.
+fn la_line_syntax(buf: i64, p: i64, e: i64) -> i64 {
+    let mut commas: i64 = 0;
+    let mut comma: i64 = p;
+    let mut i: i64 = p;
+    while i < e {
+        if la_byte(buf, i) == 44 {
+            commas = commas + 1;
+            comma = i;
+        }
+        i = i + 1;
+    }
+    if commas != 1 {
+        return LA_BAD_FIELD_COUNT;
+    }
+    if la_field_ok(buf, p, comma) == 0 {
+        return LA_BAD_NUMBER;
+    }
+    if la_field_ok(buf, comma + 1, e) == 0 {
+        return LA_BAD_NUMBER;
+    }
+    return 0;
+}
+
+// Codes 11 and 12, line by line in file order.
+fn la_check_syntax(buf: i64, n: i64) -> i64 {
+    let mut p: i64 = 0;
+    while p < n {
+        let e: i64 = la_line_end(buf, p);
+        let r: i64 = la_line_syntax(buf, p, e);
+        if r != 0 {
+            return r;
+        }
+        p = e + 1;
+    }
+    return 0;
+}
+
+// Value of the field [p, q); its form was checked.
+fn la_field_value(buf: i64, p: i64, q: i64) -> i64 {
+    let mut sign: i64 = 1;
+    let mut i: i64 = p;
+    if la_byte(buf, i) == 45 {
+        sign = 0 - 1;
+        i = i + 1;
+    }
+    let mut v: i64 = 0;
+    while i < q {
+        v = v * 10 + la_byte(buf, i) - 48;
+        i = i + 1;
+    }
+    return sign * v;
+}
+
+fn la_comma(buf: i64, p: i64) -> i64 {
+    let mut i: i64 = p;
+    while la_byte(buf, i) != 44 {
+        i = i + 1;
+    }
+    return i;
+}
+
+// Code 20 to 23 of the entry (a, v), else 0.
+fn la_entry_code(a: i64, v: i64) -> i64 {
+    if a < 0 || a > 2 {
+        return LA_BAD_APPLICABILITY;
+    }
+    if v < 0 || v > 3 {
+        return LA_BAD_VERDICT;
+    }
+    if a == 2 {
+        return LA_UNRESOLVED;
+    }
+    if a == 0 && v != 0 {
+        return LA_REQUIRED_NOT_PASS;
+    }
+    return 0;
+}
+
+// Codes 20 to 23 line by line in file order, then 24 when no line has A = 0, else 1.
+fn la_check_entries(buf: i64, n: i64) -> i64 {
+    let mut seen: i64 = 0;
+    let mut p: i64 = 0;
+    while p < n {
+        let e: i64 = la_line_end(buf, p);
+        let c: i64 = la_comma(buf, p);
+        let a: i64 = la_field_value(buf, p, c);
+        let r: i64 = la_entry_code(a, la_field_value(buf, c + 1, e));
+        if r != 0 {
+            return r;
+        }
+        if a == 0 {
+            seen = 1;
+        }
+        p = e + 1;
+    }
+    if seen == 0 {
+        return LA_NO_REQUIRED;
+    }
+    return LA_ADMITTED;
+}
+
+// The admission code of the n bytes at buf (n is at most LA_MAX_BYTES + 1).
+pub fn list_code(buf: i64, n: i64) -> i64 {
+    if n > LA_MAX_BYTES {
+        return LA_TOO_LONG;
+    }
+    let mut r: i64 = la_check_bytes(buf, n);
+    if r == 0 {
+        r = la_check_line_ends(buf, n);
+    }
+    if r == 0 {
+        r = la_check_syntax(buf, n);
+    }
+    if r == 0 {
+        r = la_check_entries(buf, n);
+    }
+    return r;
+}
+
+// Reads at most LA_MAX_BYTES + 1 bytes of the file at path into buf: the count, or -1.
+fn la_read_file(path: i64, buf: i64) -> i64 {
+    let fd: i64 = __mind_open(path);
+    if fd < 0 {
+        return 0 - 1;
+    }
+    let mut total: i64 = 0;
+    let mut got: i64 = 1;
+    while got > 0 && total <= LA_MAX_BYTES {
+        got = __mind_read(fd, buf + total, LA_MAX_BYTES + 1 - total, 0 - 1);
+        if got > 0 {
+            total = total + got;
+        }
+    }
+    __mind_sys_close(fd);
+    if got < 0 {
+        return 0 - 1;
+    }
+    return total;
+}
+
+// 1 when the C string s is `list`.
+fn la_is_list_word(s: i64) -> i64 {
+    if la_byte(s, 0) != 108 {
+        return 0;
+    }
+    if la_byte(s, 1) != 105 {
+        return 0;
+    }
+    if la_byte(s, 2) != 115 {
+        return 0;
+    }
+    if la_byte(s, 3) != 116 {
+        return 0;
+    }
+    if la_byte(s, 4) != 0 {
+        return 0;
+    }
+    return 1;
+}
+
+// Writes the line `L <code>`: 0, or 3 when the write fails.
+fn la_say(code: i64) -> i64 {
+    let o: i64 = __mind_alloc(8);
+    __mind_store_i8(o, 76);
+    __mind_store_i8(o + 1, 32);
+    let mut p: i64 = 2;
+    if code >= 10 {
+        __mind_store_i8(o + p, 48 + code / 10);
+        p = p + 1;
+    }
+    __mind_store_i8(o + p, 48 + code % 10);
+    __mind_store_i8(o + p + 1, 10);
+    if __mind_write(1, o, p + 2, 0 - 1) != p + 2 {
+        return 3;
+    }
+    return 0;
+}
+
+// Mode `list <file>`: one line `L <code>`, exit 0. A bad argument or a file that cannot be
+// read: no output, exit 2.
+pub fn list_main() -> i64 {
+    if __mind_argc() != 3 {
+        return 2;
+    }
+    if la_is_list_word(__mind_argv(1)) == 0 {
+        return 2;
+    }
+    let buf: i64 = __mind_alloc(LA_MAX_BYTES + 2);
+    let n: i64 = la_read_file(__mind_argv(2), buf);
+    if n < 0 {
+        return 2;
+    }
+    return la_say(list_code(buf, n));
+}

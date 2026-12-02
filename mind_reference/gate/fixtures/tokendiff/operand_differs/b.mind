@@ -1,0 +1,7 @@
+// Token difference fixture: a.mind of this folder with ! x as ( x == 0 ), the second operand changed.
+fn pick(go: i64, ready: i64, done: i64) -> i64 {
+    let mut r: i64 = 0;
+    if (go == 0) { r = 1; }
+    if (done == 0) { r = r + 2; }
+    return r + done;
+}

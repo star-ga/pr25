@@ -1,0 +1,334 @@
+// Modes `sums-write <root>` and `sums <root>` of the gate runner (prefix sums_), and the list
+// of listed names that the modes `links` and `claims` read. Native backend, i64 only.
+// <root> is a folder (relative to the working folder or absolute) that holds SHA256SUMS.txt.
+// A line of that file is 64 lower-case hex digits, two spaces, "./" and a path below <root>.
+// The names of the present file are the file list. A name is refused when it is empty, starts
+// with '/', holds a component "..", or holds a zero byte.
+// sums-write: hashes each listed file (the SHA-256 of io.mind) and writes the lines
+// "<hex>  ./<path>" in byte order of the path into SHA256SUMS.txt; one line per file.
+// sums: exits 0 only when the committed file equals the text that sums-write would write
+// (right hashes, byte order, one line per file, line feed at the end of each line).
+// Exit status: 0 holds, 1 a check failed, 2 a bad argument or a folder that cannot be opened.
+import io;
+
+pub fn sums_file_name() -> i64 {
+    let s: i64 = io_new(16);
+    io_add8(s, 83, 72, 65, 50, 53, 54, 83, 85);
+    io_add8(s, 77, 83, 46, 116, 120, 116, 0, 0);
+    return s;
+}
+
+// Byte order of two byte strings: -1, 0 or 1 (the end of a string sorts before any byte).
+pub fn sums_cmp(a: i64, b: i64) -> i64 {
+    let mut i: i64 = 0;
+    while io_byte(a, i) == io_byte(b, i) {
+        if io_byte(a, i) == 0 {
+            return 0;
+        }
+        i = i + 1;
+    }
+    if io_byte(a, i) < io_byte(b, i) {
+        return 0 - 1;
+    }
+    return 1;
+}
+
+// 1 when the path ends with '.' and the bytes e0 to e3 (a 0 ends the extension early).
+pub fn sums_ext_is(p: i64, e0: i64, e1: i64, e2: i64, e3: i64) -> i64 {
+    let ext: i64 = io_zalloc(8);
+    __mind_store_i8(ext, e0);
+    __mind_store_i8(ext + 1, e1);
+    __mind_store_i8(ext + 2, e2);
+    __mind_store_i8(ext + 3, e3);
+    let n: i64 = io_len(p);
+    let m: i64 = io_len(ext);
+    if n <= m || io_byte(p, n - m - 1) != 46 {
+        return 0;
+    }
+    return io_eq(p + n - m, ext);
+}
+
+// 1 when p starts with the bytes of q.
+pub fn sums_starts(p: i64, q: i64) -> i64 {
+    let mut i: i64 = 0;
+    while io_byte(q, i) != 0 {
+        if io_byte(p, i) != io_byte(q, i) {
+            return 0;
+        }
+        i = i + 1;
+    }
+    return 1;
+}
+
+// 1 when the path is a name that the modes may open: not empty, no leading '/', no
+// component "..".
+fn sums_path_ok(p: i64) -> i64 {
+    if io_byte(p, 0) == 0 || io_byte(p, 0) == 47 {
+        return 0;
+    }
+    let mut i: i64 = 0;
+    while io_byte(p, i) != 0 {
+        let mut at_start: i64 = 0;
+        if i == 0 || io_byte(p, i - 1) == 47 {
+            at_start = 1;
+        }
+        if at_start == 1 && io_byte(p, i) == 46 && io_byte(p, i + 1) == 46 {
+            if io_byte(p, i + 2) == 0 || io_byte(p, i + 2) == 47 {
+                return 0;
+            }
+        }
+        i = i + 1;
+    }
+    return 1;
+}
+
+// Print the refusal of line k; why 1 the shape, 2 the "./", 3 the path, 4 no line feed. Returns 0.
+fn sums_say(why: i64, k: i64) -> i64 {
+    print("  refused: SHA256SUMS.txt line ");
+    io_out(io_adddec(io_new(24), k));
+    if why == 1 {
+        print(": not a hash, two spaces and a path\n");
+    }
+    if why == 2 {
+        print(": the path does not start with ./\n");
+    }
+    if why == 3 {
+        print(": the path is not a name below the folder\n");
+    }
+    if why == 4 {
+        print(": the last line has no line feed\n");
+    }
+    return 0;
+}
+
+// The shape of line [s, e) of a: 64 bytes, two spaces, "./", and a path that sums_path_ok
+// accepts. 0 when it is refused (the reason is printed); else a copy of the path.
+fn sums_line_path(a: i64, s: i64, e: i64, k: i64) -> i64 {
+    if e - s < 69 || io_byte(a, s + 64) != 32 || io_byte(a, s + 65) != 32 {
+        return sums_say(1, k);
+    }
+    if io_byte(a, s + 66) != 46 || io_byte(a, s + 67) != 47 {
+        return sums_say(2, k);
+    }
+    let p: i64 = io_zalloc(e - s - 67);
+    io_copy_bytes(p, a + s + 68, e - s - 68);
+    if io_len(p) != e - s - 68 || sums_path_ok(p) == 0 {
+        return sums_say(3, k);
+    }
+    return p;
+}
+
+// The names of a blob: table slot 0 the count, slots 1..n the path strings in file order.
+// 0 when a line is refused or the file lists no name (the reason is printed).
+pub fn sums_parse(b: i64) -> i64 {
+    let a: i64 = io_blob_addr(b);
+    let n: i64 = io_blob_len(b);
+    let mut lines: i64 = 0;
+    let mut i: i64 = 0;
+    while i < n {
+        if io_byte(a, i) == 10 {
+            lines = lines + 1;
+        }
+        i = i + 1;
+    }
+    let t: i64 = io_zalloc(8 * (lines + 2));
+    let mut s: i64 = 0;
+    let mut k: i64 = 0;
+    while s < n {
+        let mut e: i64 = s;
+        while e < n && io_byte(a, e) != 10 {
+            e = e + 1;
+        }
+        k = k + 1;
+        if k > lines {
+            return sums_say(4, k);
+        }
+        let p: i64 = sums_line_path(a, s, e, k);
+        if p == 0 {
+            return 0;
+        }
+        io_st(t, k, p);
+        s = e + 1;
+    }
+    if k == 0 {
+        print("  refused: SHA256SUMS.txt lists no file\n");
+        return 0;
+    }
+    io_st(t, 0, k);
+    return t;
+}
+
+// The names of <root>/SHA256SUMS.txt (see sums_parse); 0 when it cannot be read or parsed.
+pub fn sums_list(rootfd: i64) -> i64 {
+    let b: i64 = io_read(rootfd, sums_file_name());
+    if b == 0 {
+        print("  cannot read SHA256SUMS.txt\n");
+        return 0;
+    }
+    return sums_parse(b);
+}
+
+// A copy of the name table with the names in byte order (insertion sort).
+fn sums_sorted(t: i64) -> i64 {
+    let n: i64 = io_ld(t, 0);
+    let s: i64 = io_zalloc(8 * (n + 2));
+    io_copy_bytes(s, t, 8 * (n + 1));
+    let mut i: i64 = 2;
+    while i <= n {
+        let v: i64 = io_ld(s, i);
+        let mut j: i64 = i - 1;
+        while j >= 1 && sums_cmp(io_ld(s, j), v) > 0 {
+            io_st(s, j + 1, io_ld(s, j));
+            j = j - 1;
+        }
+        io_st(s, j + 1, v);
+        i = i + 1;
+    }
+    return s;
+}
+
+// The size of the text of n sorted names, or -1 when a name is there twice.
+fn sums_size(s: i64) -> i64 {
+    let mut size: i64 = 0;
+    let mut k: i64 = 1;
+    while k <= io_ld(s, 0) {
+        if k > 1 && sums_cmp(io_ld(s, k - 1), io_ld(s, k)) == 0 {
+            print("  refused: a name is listed twice: ");
+            io_line(io_ld(s, k));
+            return 0 - 1;
+        }
+        size = size + io_len(io_ld(s, k)) + 69;
+        k = k + 1;
+    }
+    return size;
+}
+
+// The text that sums-write writes for the names of t, as a blob; 0 when a listed file
+// cannot be read or a name is listed twice (the reason is printed).
+pub fn sums_text(rootfd: i64, t: i64) -> i64 {
+    let s: i64 = sums_sorted(t);
+    let size: i64 = sums_size(s);
+    if size < 0 {
+        return 0;
+    }
+    let buf: i64 = io_zalloc(size + 1);
+    let hex: i64 = io_new(64);
+    let mut pos: i64 = 0;
+    let mut k: i64 = 1;
+    while k <= io_ld(s, 0) {
+        let p: i64 = io_ld(s, k);
+        if io_sha_file(rootfd, p, hex) != 0 {
+            print("  cannot read ");
+            io_line(p);
+            return 0;
+        }
+        io_copy_bytes(buf + pos, hex, 64);
+        __mind_store_i8(buf + pos + 64, 32);
+        __mind_store_i8(buf + pos + 65, 32);
+        __mind_store_i8(buf + pos + 66, 46);
+        __mind_store_i8(buf + pos + 67, 47);
+        io_copy_bytes(buf + pos + 68, p, io_len(p));
+        pos = pos + 68 + io_len(p);
+        __mind_store_i8(buf + pos, 10);
+        pos = pos + 1;
+        k = k + 1;
+    }
+    let b: i64 = io_zalloc(16);
+    io_st(b, 0, buf);
+    io_st(b, 1, pos);
+    return b;
+}
+
+// Print "  committed " (tag 1) or "  expected  " (tag 2) and the line of a that holds offset off
+// (at most 200 bytes).
+fn sums_show(tag: i64, a: i64, an: i64, off: i64) -> i64 {
+    let mut st: i64 = off;
+    while st > 0 && io_byte(a, st - 1) != 10 {
+        st = st - 1;
+    }
+    if tag == 1 {
+        print("  committed ");
+    }
+    if tag == 2 {
+        print("  expected  ");
+    }
+    let mut e: i64 = st;
+    while e < an && e - st < 200 && io_byte(a, e) != 10 {
+        e = e + 1;
+    }
+    io_outn(a + st, e - st);
+    print("\n");
+    return 0;
+}
+
+// sums: the committed file against the text of sums-write. 0 equal, 1 differs.
+fn sums_check(rootfd: i64, committed: i64, want: i64) -> i64 {
+    let a: i64 = io_blob_addr(committed);
+    let an: i64 = io_blob_len(committed);
+    let b: i64 = io_blob_addr(want);
+    let bn: i64 = io_blob_len(want);
+    let off: i64 = io_first_diff(a, an, b, bn);
+    if off < 0 {
+        print("  PASS  sums: ");
+        io_out(io_adddec(io_new(24), io_line_no(a, an) - 1));
+        print(" lines, hashes and byte order equal\n");
+        return 0;
+    }
+    print("  FAIL  sums: SHA256SUMS.txt line ");
+    io_out(io_adddec(io_new(24), io_line_no(a, off)));
+    print(" differs from the text of sums-write\n");
+    sums_show(1, a, an, off);
+    sums_show(2, b, bn, off);
+    return 1;
+}
+
+// sums-write (write 1) or sums (write 0) on the folder at path.
+fn sums_run(path: i64, write: i64) -> i64 {
+    let rootfd: i64 = io_open_dir(0 - 100, path);
+    if rootfd < 0 {
+        print("  cannot open the folder\n");
+        return 2;
+    }
+    let b: i64 = io_read(rootfd, sums_file_name());
+    if b == 0 {
+        print("  cannot read SHA256SUMS.txt\n");
+        return 1;
+    }
+    let t: i64 = sums_parse(b);
+    if t == 0 {
+        return 1;
+    }
+    let text: i64 = sums_text(rootfd, t);
+    if text == 0 {
+        return 1;
+    }
+    if write == 0 {
+        return sums_check(rootfd, b, text);
+    }
+    if io_write(rootfd, sums_file_name(), io_blob_addr(text), io_blob_len(text)) != 0 {
+        print("  cannot write SHA256SUMS.txt\n");
+        return 1;
+    }
+    print("  PASS  sums-write: ");
+    io_out(io_adddec(io_new(24), io_ld(t, 0)));
+    print(" lines written\n");
+    return 0;
+}
+
+// The modes of this file. -1 when argv[2] is neither of them; else the exit status.
+// n is the argument count: the mode needs exactly one folder argument.
+pub fn sums_mode(n: i64) -> i64 {
+    let mode: i64 = io_arg(2);
+    let w: i64 = io_add8(io_new(16), 115, 117, 109, 115, 45, 119, 114, 105);
+    io_add8(w, 116, 101, 0, 0, 0, 0, 0, 0);
+    let s: i64 = io_add8(io_new(8), 115, 117, 109, 115, 0, 0, 0, 0);
+    let is_w: i64 = io_eq(mode, w);
+    if is_w == 0 && io_eq(mode, s) == 0 {
+        return 0 - 1;
+    }
+    if n != 4 {
+        print("usage: pr25gate <mindc> sums <root> | sums-write <root>\n");
+        return 2;
+    }
+    return sums_run(io_arg(3), is_w);
+}

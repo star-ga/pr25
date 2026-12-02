@@ -1,0 +1,81 @@
+// Byte helpers of the boundary oracle: decimal numbers into a byte buffer, one write
+// at the end, and a whole-file read by path. No boundary rule lives here.
+// Each writer takes the buffer and the next free position and returns the new position.
+
+pub fn tx_byte(buf: i64, pos: i64, c: i64) -> i64 {
+    __mind_store_i8(buf + pos, c);
+    return pos + 1;
+}
+
+// Decimal form of v (v >= 0: records, codes and counts are never negative).
+pub fn tx_decimal(buf: i64, pos: i64, v: i64) -> i64 {
+    let mut width: i64 = 1;
+    let mut rest: i64 = v / 10;
+    while rest > 0 {
+        width = width + 1;
+        rest = rest / 10;
+    }
+    let mut k: i64 = width - 1;
+    rest = v;
+    while k >= 0 {
+        __mind_store_i8(buf + pos + k, 48 + rest % 10);
+        rest = rest / 10;
+        k = k - 1;
+    }
+    return pos + width;
+}
+
+// Writes len bytes of buf to fd. Returns 0, or 1 when the descriptor refuses bytes.
+pub fn tx_emit(fd: i64, buf: i64, len: i64) -> i64 {
+    let mut sent: i64 = 0;
+    while sent < len {
+        let n: i64 = __mind_write(fd, buf + sent, len - sent, 0 - 1);
+        if n <= 0 {
+            return 1;
+        }
+        sent = sent + n;
+    }
+    return 0;
+}
+
+// 1 when the NUL-terminated argument at p is exactly the word "list", else 0.
+pub fn tx_arg_is_list(p: i64) -> i64 {
+    if __mind_load_i8(p) != 108 {
+        return 0;
+    }
+    if __mind_load_i8(p + 1) != 105 {
+        return 0;
+    }
+    if __mind_load_i8(p + 2) != 115 {
+        return 0;
+    }
+    if __mind_load_i8(p + 3) != 116 {
+        return 0;
+    }
+    if __mind_load_i8(p + 4) != 0 {
+        return 0;
+    }
+    return 1;
+}
+
+// Reads the file at the NUL-terminated path p into buf, at most cap bytes.
+// Returns the byte count (cap when the file holds cap bytes or more), or -1 when the
+// file cannot be opened or read.
+pub fn tx_read_file(p: i64, buf: i64, cap: i64) -> i64 {
+    let fd: i64 = __mind_open(p);
+    if fd < 0 {
+        return 0 - 1;
+    }
+    let mut got: i64 = 0;
+    while got < cap {
+        let n: i64 = __mind_read(fd, buf + got, cap - got, 0 - 1);
+        if n < 0 {
+            return 0 - 1;
+        }
+        if n == 0 {
+            return got;
+        }
+        got = got + n;
+    }
+    return got;
+}

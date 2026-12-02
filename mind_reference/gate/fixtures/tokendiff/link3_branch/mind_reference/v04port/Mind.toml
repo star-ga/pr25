@@ -1,0 +1,6 @@
+[package]
+name = "pr25v04port"
+version = "0.5.0"
+
+[build]
+backend = "native"

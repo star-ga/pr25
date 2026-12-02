@@ -1,0 +1,325 @@
+// Tokenizer of MIND source text held in a byte buffer (address, length). No file access here.
+// Token kinds:
+//   1 identifier  [A-Za-z_][A-Za-z0-9_]* (keywords are identifiers too)
+//   2 number      [0-9]+ (a letter or _ right after the digits starts a new identifier token)
+//   3 punctuation any other single byte, a byte of 128..255 included
+//   4 operator    one of the two-byte operators == != <= >= && || -> => :: << >> += -= *= /= %=
+// Dropped, and nothing else: the white-space bytes 9, 10, 11, 12, 13 and 32, and each line
+// comment from // to the end of its line (the line feed ends it). /* is the two tokens / and *.
+// A " is punctuation: no string literal is recognized, so // inside quotes starts a comment.
+// Lines are numbered from 1; only the line feed (byte 10) starts a new line.
+// Source handle (i64 slots): 0 buffer, 1 length, 2 token table, 3 token count.
+// Token record (4 i64 slots): kind, byte offset, byte length, line.
+// Text handle (i64 slots): 0 address, 1 length, 2 capacity (the text grows as needed).
+
+pub fn tok_get(t: i64, i: i64) -> i64 {
+    return __mind_load_i64(t + 8 * i);
+}
+
+pub fn tok_put(t: i64, i: i64, v: i64) -> i64 {
+    __mind_store_i64(t + 8 * i, v);
+    return 0;
+}
+
+// Byte k of the buffer as 0..255, or -1 when k is outside 0..len-1.
+fn tok_peek(buf: i64, len: i64, k: i64) -> i64 {
+    if k < 0 || k >= len {
+        return 0 - 1;
+    }
+    return (__mind_load_i8(buf + k) + 256) % 256;
+}
+
+fn tok_is_alpha(c: i64) -> i64 {
+    if c >= 65 && c <= 90 {
+        return 1;
+    }
+    if c >= 97 && c <= 122 {
+        return 1;
+    }
+    if c == 95 {
+        return 1;
+    }
+    return 0;
+}
+
+fn tok_is_digit(c: i64) -> i64 {
+    if c >= 48 && c <= 57 {
+        return 1;
+    }
+    return 0;
+}
+
+fn tok_is_space(c: i64) -> i64 {
+    if c == 32 || (c >= 9 && c <= 13) {
+        return 1;
+    }
+    return 0;
+}
+
+// 1 when the bytes c0 c1 form one of the two-byte operators of the header.
+fn tok_is_pair(c0: i64, c1: i64) -> i64 {
+    if c1 == 61 {
+        if c0 == 61 || c0 == 33 || c0 == 60 || c0 == 62 || c0 == 43 || c0 == 45 || c0 == 42 || c0 == 47 || c0 == 37 {
+            return 1;
+        }
+    }
+    if c0 == c1 {
+        if c0 == 38 || c0 == 124 || c0 == 58 || c0 == 60 || c0 == 62 {
+            return 1;
+        }
+    }
+    if c1 == 62 {
+        if c0 == 45 || c0 == 61 {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// Kind of the item at offset p: 0 for a dropped byte or the start of a line comment.
+fn tok_kind_at(buf: i64, len: i64, p: i64) -> i64 {
+    let c: i64 = tok_peek(buf, len, p);
+    let d: i64 = tok_peek(buf, len, p + 1);
+    if tok_is_space(c) == 1 {
+        return 0;
+    }
+    if c == 47 && d == 47 {
+        return 0;
+    }
+    if tok_is_alpha(c) == 1 {
+        return 1;
+    }
+    if tok_is_digit(c) == 1 {
+        return 2;
+    }
+    if tok_is_pair(c, d) == 1 {
+        return 4;
+    }
+    return 3;
+}
+
+// Byte width of the item of kind k at offset p (a comment ends before its line feed).
+fn tok_width(buf: i64, len: i64, p: i64, k: i64) -> i64 {
+    let mut q: i64 = p + 1;
+    if k == 0 && tok_peek(buf, len, p) == 47 {
+        while q < len && tok_peek(buf, len, q) != 10 {
+            q = q + 1;
+        }
+    }
+    if k == 1 {
+        while tok_is_alpha(tok_peek(buf, len, q)) == 1 || tok_is_digit(tok_peek(buf, len, q)) == 1 {
+            q = q + 1;
+        }
+    }
+    if k == 2 {
+        while tok_is_digit(tok_peek(buf, len, q)) == 1 {
+            q = q + 1;
+        }
+    }
+    if k == 4 {
+        q = p + 2;
+    }
+    return q - p;
+}
+
+// Tokenizes the buffer; returns a source handle.
+pub fn tok_scan(buf: i64, len: i64) -> i64 {
+    let toks: i64 = __mind_alloc(32 * len + 32);
+    let mut n: i64 = 0;
+    let mut line: i64 = 1;
+    let mut p: i64 = 0;
+    while p < len {
+        let k: i64 = tok_kind_at(buf, len, p);
+        let w: i64 = tok_width(buf, len, p, k);
+        if k > 0 {
+            tok_put(toks, 4 * n, k);
+            tok_put(toks, 4 * n + 1, p);
+            tok_put(toks, 4 * n + 2, w);
+            tok_put(toks, 4 * n + 3, line);
+            n = n + 1;
+        }
+        if tok_peek(buf, len, p) == 10 {
+            line = line + 1;
+        }
+        p = p + w;
+    }
+    let src: i64 = __mind_alloc(32);
+    tok_put(src, 0, buf);
+    tok_put(src, 1, len);
+    tok_put(src, 2, toks);
+    tok_put(src, 3, n);
+    return src;
+}
+
+pub fn tok_count(src: i64) -> i64 {
+    return tok_get(src, 3);
+}
+
+// 1 when i is the index of a token of the source.
+pub fn tok_in(src: i64, i: i64) -> i64 {
+    if i >= 0 && i < tok_count(src) {
+        return 1;
+    }
+    return 0;
+}
+
+// Field f (0 kind, 1 offset, 2 length, 3 line) of token i; 0 when i is not a token index.
+fn tok_field(src: i64, i: i64, f: i64) -> i64 {
+    if tok_in(src, i) == 0 {
+        return 0;
+    }
+    return tok_get(tok_get(src, 2), 4 * i + f);
+}
+
+pub fn tok_kind(src: i64, i: i64) -> i64 {
+    return tok_field(src, i, 0);
+}
+
+pub fn tok_start(src: i64, i: i64) -> i64 {
+    return tok_field(src, i, 1);
+}
+
+pub fn tok_len(src: i64, i: i64) -> i64 {
+    return tok_field(src, i, 2);
+}
+
+pub fn tok_line(src: i64, i: i64) -> i64 {
+    return tok_field(src, i, 3);
+}
+
+// Byte k (0..255) of token i.
+pub fn tok_byte(src: i64, i: i64, k: i64) -> i64 {
+    return (__mind_load_i8(tok_get(src, 0) + tok_start(src, i) + k) + 256) % 256;
+}
+
+// 1 when token i of sa and token j of sb have the same bytes. Past the end is one end token:
+// two end tokens are the same, an end token and a token are not.
+pub fn tok_same(sa: i64, i: i64, sb: i64, j: i64) -> i64 {
+    let ina: i64 = tok_in(sa, i);
+    let inb: i64 = tok_in(sb, j);
+    if ina == 0 || inb == 0 {
+        if ina == inb {
+            return 1;
+        }
+        return 0;
+    }
+    let n: i64 = tok_len(sa, i);
+    if n != tok_len(sb, j) {
+        return 0;
+    }
+    let mut k: i64 = 0;
+    while k < n {
+        if tok_byte(sa, i, k) != tok_byte(sb, j, k) {
+            return 0;
+        }
+        k = k + 1;
+    }
+    return 1;
+}
+
+// 1 when token i is the single byte c.
+pub fn tok_is1(src: i64, i: i64, c: i64) -> i64 {
+    if tok_len(src, i) == 1 && tok_byte(src, i, 0) == c {
+        return 1;
+    }
+    return 0;
+}
+
+// 1 when token i is the two bytes c0 c1.
+pub fn tok_is2(src: i64, i: i64, c0: i64, c1: i64) -> i64 {
+    if tok_len(src, i) == 2 && tok_byte(src, i, 0) == c0 && tok_byte(src, i, 1) == c1 {
+        return 1;
+    }
+    return 0;
+}
+
+// Value of a number token of at most 18 digits; -1 for any other token.
+pub fn tok_value(src: i64, i: i64) -> i64 {
+    let n: i64 = tok_len(src, i);
+    if tok_kind(src, i) != 2 || n > 18 {
+        return 0 - 1;
+    }
+    let mut v: i64 = 0;
+    let mut k: i64 = 0;
+    while k < n {
+        v = 10 * v + tok_byte(src, i, k) - 48;
+        k = k + 1;
+    }
+    return v;
+}
+
+// A new empty text handle.
+pub fn tok_buf(cap: i64) -> i64 {
+    let t: i64 = __mind_alloc(24);
+    tok_put(t, 0, __mind_alloc(cap + 8));
+    tok_put(t, 1, 0);
+    tok_put(t, 2, cap);
+    return t;
+}
+
+// Appends byte c; the text moves to a buffer of twice the capacity when it is full.
+pub fn tok_add(t: i64, c: i64) -> i64 {
+    let n: i64 = tok_get(t, 1);
+    let cap: i64 = tok_get(t, 2);
+    if n >= cap {
+        let old: i64 = tok_get(t, 0);
+        let fresh: i64 = __mind_alloc(2 * cap + 8);
+        let mut k: i64 = 0;
+        while k < n {
+            __mind_store_i8(fresh + k, __mind_load_i8(old + k));
+            k = k + 1;
+        }
+        tok_put(t, 0, fresh);
+        tok_put(t, 2, 2 * cap)
+    }
+    __mind_store_i8(tok_get(t, 0) + n, c);
+    tok_put(t, 1, n + 1);
+    return 0;
+}
+
+// Appends the decimal form of v (every i64 value: the digits are taken with the sign of v and
+// then made positive, so -9223372036854775808 is never negated).
+pub fn tok_add_dec(t: i64, v: i64) -> i64 {
+    let mut sign: i64 = 1;
+    if v < 0 {
+        tok_add(t, 45);
+        sign = 0 - 1;
+    }
+    let mut d: i64 = 1;
+    while d <= (v / 10) * sign {
+        d = d * 10;
+    }
+    while d > 0 {
+        tok_add(t, 48 + ((v / d) % 10) * sign);
+        d = d / 10;
+    }
+    return 0;
+}
+
+// Appends the bytes of token i of the source.
+pub fn tok_add_tok(t: i64, src: i64, i: i64) -> i64 {
+    let n: i64 = tok_len(src, i);
+    let mut k: i64 = 0;
+    while k < n {
+        tok_add(t, tok_byte(src, i, k));
+        k = k + 1;
+    }
+    return 0;
+}
+
+// Text of the token list: one line "<line> <kind> <token>" per token.
+pub fn tok_text(src: i64) -> i64 {
+    let t: i64 = tok_buf(4096);
+    let n: i64 = tok_count(src);
+    let mut i: i64 = 0;
+    while i < n {
+        tok_add_dec(t, tok_line(src, i));
+        tok_add(t, 32);
+        tok_add_dec(t, tok_kind(src, i));
+        tok_add(t, 32);
+        tok_add_tok(t, src, i);
+        tok_add(t, 10);
+        i = i + 1;
+    }
+    return t;
+}

@@ -1,0 +1,186 @@
+# Pinned fixture list of `pr25gate <mindc> selftest` (see README.md, "Selftest").
+# Line form: <path> <gate> <expect> <mode> <pin>, one space between fields.
+# path: "." (the repository root) or a folder or a data file below
+# mind_reference/gate/fixtures/, relative to the repository root. gate: all, G0 to G16,
+# exec or table. expect: pass, fail, wait, control or data. mode: - (path is a tree laid
+# out like the repository root) or one argument word (path is a project folder).
+# pin: - or a compiler SHA-256; under another digest on line 2 of
+# mind_reference/expected/compiler.txt, expect is the other result.
+# . all pass: the full gate table on the repository root passes (it runs once; the
+# control lines read its output).
+# control: a red control that G<n> runs in every run of itself; the path is there, G<n>
+# passes on the repository root and a PASS line of G<n> names the path or the PAIRS.txt
+# of its area that names it. Counts as the red coverage of G<n>.
+# data: a file that a gate of the table reads (or the description of an area) and that is
+# not a red control; the path is there, no gate runs, the line counts for no gate.
+# wait: G<n> NOT in the gate table, mode and pin -: the path is there, no gate runs.
+. all pass - -
+mind_reference/gate/fixtures/runner/good G1 pass - -
+mind_reference/gate/fixtures/runner/good G2 pass - -
+mind_reference/gate/fixtures/runner/good G3 pass - -
+mind_reference/gate/fixtures/runner/good G4 pass - -
+mind_reference/gate/fixtures/runner/good G0 fail - -
+mind_reference/gate/fixtures/runner/build_refused G1 fail - -
+mind_reference/gate/fixtures/runner/refused G1 fail - eb0b96d6f0f52c65199df22824e31a93b27119bff60dc239f530a36c28bc0502
+mind_reference/gate/fixtures/runner/wrong_output G2 fail - -
+mind_reference/gate/fixtures/runner/nondeterministic G3 fail - -
+mind_reference/gate/fixtures/runner/tampered_pair G4 fail - -
+mind_reference/gate/fixtures/runner/exec_mkdir exec fail - -
+mind_reference/gate/fixtures/runner/gate_removed table fail - -
+mind_reference/gate/fixtures/runner/judge_red G7 fail - -
+mind_reference/gate/fixtures/model/skip_witness G2 fail selfcheck -
+mind_reference/gate/fixtures/model/skip_witness_empty G2 fail selfcheck -
+mind_reference/gate/fixtures/model/guard_eight_conditions G2 fail selfcheck -
+mind_reference/gate/fixtures/model/invalidation_keeps_binding G2 fail selfcheck -
+mind_reference/gate/fixtures/model/start_accepts_consumed G2 fail selfcheck -
+mind_reference/gate/fixtures/model/fold_accepts_empty G2 fail selfcheck -
+mind_reference/gate/fixtures/model/fold_stale_as_pass G2 fail selfcheck -
+mind_reference/gate/fixtures/model/no_range_fold G11 fail range -
+# G12: the lint core pairs of lint/PAIRS.txt (controls) and red trees.
+mind_reference/gate/fixtures/lint/PAIRS.txt G12 control - -
+mind_reference/gate/fixtures/lint/copy G12 control - -
+mind_reference/gate/fixtures/lint/different G12 control - -
+mind_reference/gate/fixtures/lint/nested G12 control - -
+mind_reference/gate/fixtures/lint/renamed G12 control - -
+mind_reference/gate/fixtures/lint/byte_copy G12 fail - -
+mind_reference/gate/fixtures/lint/renamed_copy G12 fail - -
+mind_reference/gate/fixtures/lint/symlink G12 fail - -
+mind_reference/gate/fixtures/lint/io_added G12 fail - -
+# G13: the red pairs of tokendiff/PAIRS.txt (controls), their change list, and a red tree.
+mind_reference/gate/fixtures/tokendiff/PAIRS.txt G13 control - -
+mind_reference/gate/fixtures/tokendiff/count_differs G13 control - -
+mind_reference/gate/fixtures/tokendiff/empty_operand G13 control - -
+mind_reference/gate/fixtures/tokendiff/end_extra_a G13 control - -
+mind_reference/gate/fixtures/tokendiff/end_extra_b G13 control - -
+mind_reference/gate/fixtures/tokendiff/link1_changes.txt G13 control - -
+mind_reference/gate/fixtures/tokendiff/link1_extra_token G13 control - -
+mind_reference/gate/fixtures/tokendiff/link2_extra_token G13 control - -
+mind_reference/gate/fixtures/tokendiff/list_one_sided_operand G13 control - -
+mind_reference/gate/fixtures/tokendiff/list_r_tag G13 control - -
+mind_reference/gate/fixtures/tokendiff/list_short_rule G13 control - -
+mind_reference/gate/fixtures/tokendiff/operand_differs G13 control - -
+mind_reference/gate/fixtures/tokendiff/side_a_differs G13 control - -
+mind_reference/gate/fixtures/tokendiff/link3_branch G13 fail - -
+# G5 and G6: the one-row rules folder, the negative control of both gates.
+mind_reference/gate/fixtures/spec/one_row G5 control - -
+mind_reference/gate/fixtures/spec/one_row G6 control - -
+# G7: the judge fixtures, read by `pr25judge test` in every run of G7. The PASS line of G7
+# names them by count only ("red and green fixtures 42 of 42"), so they are data lines;
+# the red tree runner/judge_red holds the red coverage of G7.
+mind_reference/gate/fixtures/judge/README.txt G7 data - -
+mind_reference/gate/fixtures/judge/closed_minus_one.txt G7 data - -
+mind_reference/gate/fixtures/judge/consumed_no_issue.patch G7 data - -
+mind_reference/gate/fixtures/judge/observer_bad_1.tbl G7 data - -
+mind_reference/gate/fixtures/judge/observer_bad_2.tbl G7 data - -
+mind_reference/gate/fixtures/judge/observer_bad_3.tbl G7 data - -
+mind_reference/gate/fixtures/judge/observer_bad_4.tbl G7 data - -
+mind_reference/gate/fixtures/judge/observer_bad_5.tbl G7 data - -
+mind_reference/gate/fixtures/judge/observer_bad_6.tbl G7 data - -
+mind_reference/gate/fixtures/judge/observer_bad_7.tbl G7 data - -
+mind_reference/gate/fixtures/judge/observer_bad_8.tbl G7 data - -
+mind_reference/gate/fixtures/judge/observer_bad_9.tbl G7 data - -
+mind_reference/gate/fixtures/judge/observer_good.tbl G7 data - -
+mind_reference/gate/fixtures/judge/part_a_minus_01.tbl G7 data - -
+mind_reference/gate/fixtures/judge/part_a_minus_02.tbl G7 data - -
+mind_reference/gate/fixtures/judge/part_a_minus_03.tbl G7 data - -
+mind_reference/gate/fixtures/judge/part_a_minus_04.tbl G7 data - -
+mind_reference/gate/fixtures/judge/part_a_minus_05.tbl G7 data - -
+mind_reference/gate/fixtures/judge/part_a_minus_06.tbl G7 data - -
+mind_reference/gate/fixtures/judge/part_a_minus_07.tbl G7 data - -
+mind_reference/gate/fixtures/judge/part_a_minus_08.tbl G7 data - -
+mind_reference/gate/fixtures/judge/part_a_minus_09.tbl G7 data - -
+mind_reference/gate/fixtures/judge/part_a_minus_10.tbl G7 data - -
+mind_reference/gate/fixtures/judge/part_a_minus_11.tbl G7 data - -
+mind_reference/gate/fixtures/judge/planted_01.patch G7 data - -
+mind_reference/gate/fixtures/judge/planted_02.patch G7 data - -
+mind_reference/gate/fixtures/judge/planted_03.patch G7 data - -
+mind_reference/gate/fixtures/judge/planted_04.patch G7 data - -
+mind_reference/gate/fixtures/judge/planted_05.patch G7 data - -
+mind_reference/gate/fixtures/judge/planted_06.patch G7 data - -
+mind_reference/gate/fixtures/judge/planted_07.patch G7 data - -
+mind_reference/gate/fixtures/judge/planted_08.patch G7 data - -
+mind_reference/gate/fixtures/judge/planted_09.patch G7 data - -
+mind_reference/gate/fixtures/judge/planted_10.patch G7 data - -
+mind_reference/gate/fixtures/judge/planted_11.patch G7 data - -
+mind_reference/gate/fixtures/judge/rules_bad.tbl G7 data - -
+mind_reference/gate/fixtures/judge/table_long.patch G7 data - -
+mind_reference/gate/fixtures/judge/table_short.patch G7 data - -
+mind_reference/gate/fixtures/judge/table_xbyte.patch G7 data - -
+mind_reference/gate/fixtures/judge/unreach_normal.patch G7 data - -
+mind_reference/gate/fixtures/boundary/README.md G11 data - -
+mind_reference/gate/fixtures/boundary/classifier_code_swapped G11 fail - -
+mind_reference/gate/fixtures/boundary/list_code_swapped G11 fail - -
+mind_reference/gate/fixtures/evidence/good G14 pass - -
+mind_reference/gate/fixtures/evidence/flipped_epilogue G14 fail - -
+mind_reference/gate/fixtures/evidence/unlisted_file G14 fail - -
+mind_reference/gate/fixtures/evidence/listed_missing G14 fail - -
+mind_reference/gate/fixtures/evidence/trace_hash_differs G14 fail - -
+mind_reference/gate/fixtures/evidence/class_d_listed_n G14 fail - -
+mind_reference/gate/fixtures/evidence/class_n_listed_d G14 fail - -
+mind_reference/gate/fixtures/evidence/import_pair G14 fail - -
+# G15: the controls of results/PAIRS.txt, run in every run of G15 (one folder per line).
+mind_reference/gate/fixtures/results/PAIRS.txt G15 control - -
+mind_reference/gate/fixtures/results/good G15 control - -
+mind_reference/gate/fixtures/results/wrong_number G15 control - -
+mind_reference/gate/fixtures/results/marker_no_key G15 control - -
+mind_reference/gate/fixtures/results/banned_word G15 control - -
+mind_reference/gate/fixtures/results/independent_spec G15 control - -
+mind_reference/gate/fixtures/results/no_bound_sentence G15 control - -
+mind_reference/gate/fixtures/results/map_no_bound G15 control - -
+mind_reference/gate/fixtures/results/changed_number G15 control - -
+# fold-to-flag mapping with flags 2 and 9 exchanged; foldcheck of the model must fail.
+mind_reference/gate/fixtures/model/e2e_swap G2 fail foldcheck -
+# G10 reads the printed text of the model; the model with the fold-to-flag mapping swapped (e2e_swap) prints a
+# wrong e2e text, the model with the write branch inverted (write_inverted) prints no words lines. Mode asmodel:
+# the selftest builds the folder and runs G10 with it as the model; G10 must fail (the real model passes G10).
+mind_reference/gate/fixtures/model/e2e_swap G10 fail asmodel -
+mind_reference/gate/fixtures/model/write_inverted G10 fail asmodel -
+# G10: the red controls that G10 runs in every run of itself.
+mind_reference/gate/fixtures/judge/fold_hand3.txt G10 control - -
+mind_reference/gate/fixtures/judge/fold_hand3_out.txt G10 control - -
+mind_reference/gate/fixtures/judge/e2e_changed.patch G10 control - -
+mind_reference/gate/fixtures/judge/wordlist_flipped.patch G10 control - -
+# G7 Part B: read by pr25judge ptest in every run of G7 (the PASS line names counts only).
+mind_reference/gate/fixtures/judge/planted_h1.patch G7 data - -
+mind_reference/gate/fixtures/judge/planted_h2.patch G7 data - -
+mind_reference/gate/fixtures/judge/planted_h3.patch G7 data - -
+mind_reference/gate/fixtures/judge/planted_h4.patch G7 data - -
+mind_reference/gate/fixtures/judge/observer_minus_h3b.tbl G7 data - -
+mind_reference/gate/fixtures/judge/observer_minus_h1.tbl G8 control - -
+mind_reference/gate/fixtures/judge/v04_record_wrong.txt G8 control - -
+mind_reference/gate/fixtures/judge/coupled_fail.txt G9 control - -
+mind_reference/gate/fixtures/judge/g09_nothing.patch G9 control - -
+# G16 (page data): the red controls that G16 runs in every run of itself, and the fixture files
+# that the export and artifact checks (modes of pr25gate) read for their own red controls.
+mind_reference/gate/fixtures/pagedata/records_logging_normal.txt G16 control - -
+mind_reference/gate/fixtures/pagedata/states_one_entry.u16le.bin G16 control - -
+mind_reference/gate/fixtures/pagedata/depth_one_byte.u8.bin G16 control - -
+mind_reference/gate/fixtures/pagedata/export_pin_changed.txt G16 data - -
+mind_reference/gate/fixtures/pagedata/pins_changed.txt G16 data - -
+mind_reference/gate/fixtures/pagedata/records_one_changed.txt G16 data - -
+# pr25gate site (a mode, not a gate of the table): good is a small out tree with its results
+# folder (results.txt, site_pins.txt and numbers.txt written by site-write); each other tree is
+# the good tree with one change and is run against good/results: one flipped PDF byte, one
+# changed count, one banned word, one brand SVG with 24 ring marks.
+mind_reference/gate/fixtures/site/good G16 data - -
+mind_reference/gate/fixtures/site/pdf_flipped G16 data - -
+mind_reference/gate/fixtures/site/count_changed G16 data - -
+mind_reference/gate/fixtures/site/banned_word G16 data - -
+mind_reference/gate/fixtures/site/mark_24 G16 data - -
+# Modes sums, sums-write, links and claims (src/sums.mind, links.mind, claims.mind) are modes, not
+# gates: no line form runs them. Each folder below is run by hand as its README.txt says; the
+# lines name the entries so that the fixture set stays pinned (the label G15 is the public-text gate).
+mind_reference/gate/fixtures/sums/README.txt G15 data - -
+mind_reference/gate/fixtures/sums/good G15 data - -
+mind_reference/gate/fixtures/sums/bad_hash G15 data - -
+mind_reference/gate/fixtures/sums/bad_order G15 data - -
+mind_reference/gate/fixtures/sums/bad_missing G15 data - -
+mind_reference/gate/fixtures/sums/bad_dotdot G15 data - -
+mind_reference/gate/fixtures/links/README.txt G15 data - -
+mind_reference/gate/fixtures/links/good G15 data - -
+mind_reference/gate/fixtures/links/bad G15 data - -
+mind_reference/gate/fixtures/links/bad_up G15 data - -
+mind_reference/gate/fixtures/claims/README.txt G15 data - -
+mind_reference/gate/fixtures/claims/words.txt G15 data - -
+mind_reference/gate/fixtures/claims/good G15 data - -
+mind_reference/gate/fixtures/claims/bad G15 data - -

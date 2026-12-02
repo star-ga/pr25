@@ -1,0 +1,8 @@
+// Lint fixture: the renamed copy of a.mind (names and layout changed, tokens otherwise equal).
+fn alt_total_of(limit: i64) -> i64 {
+    let mut acc: i64 = 0; let mut k: i64 = 1;
+    while k <= limit { acc = acc + k; k = k + 1; }
+    return acc;
+}
+
+fn alt_hold(q: i64) -> i64 { let r: i64 = q; return r; }

@@ -1,3 +1,6 @@
 [package]
 name = "pr25pack"
 version = "0.4.0"
+
+[build]
+backend = "native"

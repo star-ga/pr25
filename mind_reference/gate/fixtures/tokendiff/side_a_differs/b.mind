@@ -1,0 +1,4 @@
+// Token difference fixture: a.mind of this folder with x written as 1.
+fn side_a_value(x: i64) -> i64 {
+    return 1;
+}

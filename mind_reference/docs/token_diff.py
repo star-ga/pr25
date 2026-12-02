@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Legacy: not run by any gate of v0.5. Replaced by G13 of mind_reference/gate.
 """Prove src/pr25_reference.mind is a formatting-only change from the received original."""
 import re, difflib, pathlib, sys
 R = pathlib.Path(__file__).resolve().parent.parent

@@ -88,20 +88,8 @@ pub fn prop_old(s: i64, e: i64, r: i64, m: i64) -> i64 {
     return 0;
 }
 
-// Faulty fold forms of the two witness variants (the omit-one-slot form is positional_fold with an omit index).
-// STALE counted as PASS: a STALE verdict (letter 3) is read as PASS (letter 0).
-pub fn stale_as_pass(letter: i64) -> i64 {
-    if letter % 4 == 3 {
-        return letter - 3;
-    }
-    return letter;
-}
-
-// Empty required set admitted: the fold accepts when resolved (bit 0) and all required pass (bit 2),
-// and does not need the "some required" bit (bit 1).
-pub fn vacuous_accepts(acc: i64) -> i64 {
-    return acc % 2 == 1 && (acc / 4) % 2 == 1;
-}
+// stale_as_pass and vacuous_accepts (the faulty folds of fold variants 26 and 27) are in model.mind,
+// where the self-check runs them.
 
 // Digest of the whole transition table of one mutant (0 = baseline) over all 8192 x 27 pairs.
 // h = (h * 1000003 + record + 2) mod 4294967291, state and event ascending. A change of one record always changes h.

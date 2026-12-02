@@ -1,0 +1,9 @@
+// G14 fixture project: an entry file that calls one module. Native backend, i64 only.
+import m;
+
+fn main() -> i64 {
+    if ev_m_value(4) < 0 {
+        return 1;
+    }
+    return 0;
+}

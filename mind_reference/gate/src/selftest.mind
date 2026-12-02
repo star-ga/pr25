@@ -1,0 +1,795 @@
+// selftest: `pr25gate <mindc> selftest`. Each line of the pinned fixture list
+// mind_reference/gate/FIXTURES.txt of the repository must give its expected result, and each
+// gate of the gate table must have gone red on a fixture tree of its own or have run a
+// control of its own. Native backend, i64 only; strings and blobs as in io.mind.
+// Line form: <path> <gate> <expect> <mode> <pin>, one space between fields, a line feed at
+// the end; a line that starts with '#' is a comment. path: "." (the repository root), or a
+// folder or a data file below mind_reference/gate/fixtures/, relative to the repository
+// root. The line form is in sel_form.mind. The gate and expect words and when a line
+// holds: README.md "Selftest", and the comment of each sel_<kind> below (all, root, g0,
+// exec, table, gate, mode, present, control, data).
+// The selftest runs G0 first. Exit 0 only when every line held, G0, `all` and each gate
+// of the table have a held line of their own that ran the gate (a tree with mode -, or a
+// control), and each entry of mind_reference/gate/fixtures/<area>/ is the path of a line.
+// State st slots: 0 ctx, 1 gate table, 2 gate project record, 3 compiler digest (0 when
+// unread), 4 coverage (slot n: held red lines of gate n, slot 17: held `all` lines), 5 line,
+// 6 the list blob, 7 the result table of the run on the repository root (0 before it ran).
+import io;
+import run;
+import g00_04;
+import sel_form;
+import sel_model;
+
+// 1 when b holds the line "PASS G<id>" (pass 1) or "FAIL G<id>" for each id of the table.
+fn sel_each(st: i64, b: i64, pass: i64) -> i64 {
+    let ids: i64 = io_ld(st, 1);
+    let mut k: i64 = 1;
+    while k <= io_ld(ids, 0) {
+        if sel_find(b, sel_gline(pass, io_ld(ids, k)), 0) == 0 {
+            return 0;
+        }
+        k = k + 1;
+    }
+    return 1;
+}
+
+// 1 when g is an id of the gate table.
+fn sel_has_id(st: i64, g: i64) -> i64 {
+    let ids: i64 = io_ld(st, 1);
+    let mut k: i64 = 1;
+    while k <= io_ld(ids, 0) {
+        if io_ld(ids, k) == g {
+            return 1;
+        }
+        k = k + 1;
+    }
+    return 0;
+}
+
+// "sel_<line>.txt" (build 0) or "sel_<line>_build.txt": a file of the output folder.
+fn sel_out(st: i64, build: i64) -> i64 {
+    let s: i64 = io_adddec(sel_w(115, 101, 108, 95, 0, 0, 0, 0), io_ld(st, 5));
+    if build == 1 {
+        return io_add8(io_add8(s, 95, 98, 117, 105, 108, 100, 46, 116), 120, 116, 0, 0, 0, 0, 0, 0);
+    }
+    return io_add8(s, 46, 116, 120, 116, 0, 0, 0, 0);
+}
+
+// Print " exit <rc>" as the start of the result of a line.
+fn sel_rc(what: i64, rc: i64) -> i64 {
+    print("  ");
+    io_out(what);
+    print(" exit ");
+    sel_dec(rc);
+    print("\n");
+    return rc;
+}
+
+// mindc build --backend native
+fn sel_build_argv(m: i64) -> i64 {
+    let be: i64 = io_add8(sel_w(45, 45, 98, 97, 99, 107, 101, 110), 100, 0, 0, 0, 0, 0, 0, 0);
+    return run_argv(m, sel_w(98, 117, 105, 108, 100, 0, 0, 0), be, sel_w(110, 97, 116, 105, 118, 101, 0, 0), 0, 0);
+}
+
+// Run the gate program itself as `pr25gate <m> <word> <path>` in mind_reference/gate.
+// Result table: slot 0 the exit status, slot 1 the output blob (0 when unread).
+fn sel_self(st: i64, m: i64, word: i64, path: i64) -> i64 {
+    let ctx: i64 = io_ld(st, 0);
+    let g: i64 = io_ld(st, 2);
+    let e: i64 = run_proj_elf(g);
+    let name: i64 = sel_out(st, 0);
+    let r: i64 = io_zalloc(16);
+    io_st(r, 0, run_spawn(ctx, e, run_argv(e, m, word, path, 0, 0), run_proj_fd(g), name));
+    io_st(r, 1, io_read(run_ctx_out(ctx), name));
+    sel_rc(word, io_ld(r, 0));
+    return r;
+}
+
+// "tree"
+fn sel_tree_word() -> i64 {
+    return sel_w(116, 114, 101, 101, 0, 0, 0, 0);
+}
+
+// all: the tree passes every gate of the table.
+fn sel_all(st: i64, path: i64) -> i64 {
+    let r: i64 = sel_self(st, run_ctx_mindc(io_ld(st, 0)), sel_tree_word(), path);
+    if io_ld(r, 0) != 0 {
+        return 0;
+    }
+    return sel_each(st, io_ld(r, 1), 1);
+}
+
+// G0: with a wrong mindc file, G0 fails and so does each gate of the table.
+fn sel_g0(st: i64, path: i64) -> i64 {
+    let w: i64 = sel_w(47, 112, 114, 111, 99, 47, 115, 101);
+    // "/proc/self/exe"
+    io_add8(w, 108, 102, 47, 101, 120, 101, 0, 0);
+    let r: i64 = sel_self(st, w, sel_tree_word(), path);
+    let s: i64 = sel_w(32, 32, 70, 65, 73, 76, 32, 32);
+    // "  FAIL  sha256 "
+    io_add8(s, 115, 104, 97, 50, 53, 54, 32, 0);
+    if io_ld(r, 0) != 1 || sel_find(io_ld(r, 1), s, 1) == 0 {
+        return 0;
+    }
+    return sel_each(st, io_ld(r, 1), 0);
+}
+
+// exec: `exec-table <path>` refuses the project list of the tree.
+fn sel_exec(st: i64, path: i64) -> i64 {
+    let w: i64 = sel_w(101, 120, 101, 99, 45, 116, 97, 98);
+    // "exec-table"
+    io_add8(w, 108, 101, 0, 0, 0, 0, 0, 0);
+    let r: i64 = sel_self(st, run_ctx_mindc(io_ld(st, 0)), w, path);
+    let s: i64 = io_new(32);
+    // "  refused: PROJECTS.txt line "
+    io_add8(s, 32, 32, 114, 101, 102, 117, 115, 101);
+    io_add8(s, 100, 58, 32, 80, 82, 79, 74, 69);
+    io_add8(s, 67, 84, 83, 46, 116, 120, 116, 32);
+    io_add8(s, 108, 105, 110, 101, 32, 0, 0, 0);
+    if io_ld(r, 0) != 1 {
+        return 0;
+    }
+    return sel_find(io_ld(r, 1), s, 1);
+}
+
+// table: the gate project of the tree is built, then run on its own root; one gate of its
+// table has no call, so it prints "  FAIL  no result" and exits 1.
+fn sel_table(st: i64, path: i64) -> i64 {
+    let m: i64 = run_ctx_mindc(io_ld(st, 0));
+    let cm: i64 = run_ctx_open(m, path);
+    if cm == 0 {
+        return 0;
+    }
+    let g: i64 = run_ctx_find(cm, sel_w(103, 97, 116, 101, 0, 0, 0, 0));
+    if g == 0 || run_ctx_projects_ok(cm) == 0 {
+        print("  the tree names no project gate\n");
+        return 0;
+    }
+    let rb: i64 = sel_rc(sel_w(98, 117, 105, 108, 100, 0, 0, 0), run_spawn(cm, m, sel_build_argv(m), run_proj_fd(g), sel_out(st, 1)));
+    if rb != 0 {
+        return 0;
+    }
+    let e: i64 = run_proj_elf(g);
+    let name: i64 = sel_out(st, 0);
+    let rc: i64 = sel_rc(e, run_spawn(cm, e, run_argv(e, m, 0, 0, 0, 0), run_proj_fd(g), name));
+    let s: i64 = sel_w(32, 32, 70, 65, 73, 76, 32, 32);
+    // "  FAIL  no result"
+    io_add8(s, 110, 111, 32, 114, 101, 115, 117, 108);
+    io_add8(s, 116, 0, 0, 0, 0, 0, 0, 0);
+    if rc != 1 {
+        return 0;
+    }
+    return sel_find(io_read(run_ctx_out(cm), name), s, 0);
+}
+
+// G<n> with mode -: the tree is run; gate g gives the wanted result (want 1 PASS, 0 FAIL
+// with exit 1); for g > 1 the tree was built (PASS G1).
+fn sel_gate(st: i64, path: i64, g: i64, want: i64) -> i64 {
+    let r: i64 = sel_self(st, run_ctx_mindc(io_ld(st, 0)), sel_tree_word(), path);
+    let b: i64 = io_ld(r, 1);
+    if g > 1 && sel_find(b, sel_gline(1, 1), 0) == 0 {
+        print("  the tree did not build (no PASS G1)\n");
+        return 0;
+    }
+    if want == 0 && io_ld(r, 0) != 1 {
+        return 0;
+    }
+    return sel_find(b, sel_gline(want, g), 0);
+}
+
+// The exec table entry of a project fixture: <root name>/<path>/target/debug/<name>.
+fn sel_elf(ctx: i64, path: i64, name: i64) -> i64 {
+    let e: i64 = io_new(io_len(run_ctx_root_name(ctx)) + io_len(path) + 160);
+    io_addz(e, run_ctx_root_name(ctx));
+    io_add8(e, 47, 0, 0, 0, 0, 0, 0, 0);
+    io_addz(e, path);
+    io_add8(e, 47, 0, 0, 0, 0, 0, 0, 0);
+    return io_addz(e, run_elf_rel(name));
+}
+
+// G<n> with a mode word: build the project fixture, run its ELF with that one argument.
+fn sel_mode(st: i64, path: i64, mode: i64, want: i64) -> i64 {
+    let ctx: i64 = io_ld(st, 0);
+    let m: i64 = run_ctx_mindc(ctx);
+    let fd: i64 = io_open_dir(run_ctx_repo(ctx), path);
+    if fd < 0 || run_toml_name(fd) == 0 {
+        print("  cannot open the folder or read the package name of its Mind.toml\n");
+        return 0;
+    }
+    let e: i64 = sel_elf(ctx, path, run_toml_name(fd));
+    if run_table_has(run_ctx_table(ctx), e) == 0 {
+        run_table_add(run_ctx_table(ctx), e)
+    }
+    let rb: i64 = sel_rc(sel_w(98, 117, 105, 108, 100, 0, 0, 0), run_spawn(ctx, m, sel_build_argv(m), fd, sel_out(st, 1)));
+    if rb != 0 {
+        return 0;
+    }
+    let rc: i64 = sel_rc(mode, run_spawn(ctx, e, run_argv(e, mode, 0, 0, 0, 0), fd, sel_out(st, 0)));
+    if want == 1 && rc == 0 {
+        return 1;
+    }
+    if want == 0 && rc >= 1 && rc <= 125 {
+        return 1;
+    }
+    return 0;
+}
+
+// G10, mode asmodel: build the fixture folder (a model that is wrong); G10 run with it as the
+// model must fail (its FAIL lines are printed), while the real model passes G10 in the run
+// on the repository root (the positive control of this line).
+fn sel_asmodel(st: i64, path: i64, g: i64, want: i64) -> i64 {
+    let ctx: i64 = io_ld(st, 0);
+    let m: i64 = run_ctx_mindc(ctx);
+    let fd: i64 = io_open_dir(run_ctx_repo(ctx), path);
+    if g != 10 || want != 0 || fd < 0 || run_toml_name(fd) == 0 {
+        print("  asmodel holds for G10 with expect fail and a project folder\n");
+        return 0;
+    }
+    let e: i64 = sel_elf(ctx, path, run_toml_name(fd));
+    if run_table_has(run_ctx_table(ctx), e) == 0 {
+        run_table_add(run_ctx_table(ctx), e)
+    }
+    if sel_rc(sel_w(98, 117, 105, 108, 100, 0, 0, 0), run_spawn(ctx, m, sel_build_argv(m), fd, sel_out(st, 1))) != 0 {
+        return 0;
+    }
+    if sel_find(io_ld(sel_root(st), 1), sel_gline(1, 10), 0) == 0 {
+        print("  no PASS G10 on the repository root with the real model (positive control)\n");
+        return 0;
+    }
+    if selm_g10(ctx, fd, run_toml_name(fd), e) == 1 {
+        print("  G10 passed with the fixture as the model\n");
+        return 0;
+    }
+    print("  G10 failed with the fixture as the model, as expected\n");
+    return 1;
+}
+
+// Kind of a line: 1 all, 2 G0, 3 exec, 4 table, 5 G<n> tree, 6 G<n> mode, 7 wait, 9
+// control, 10 data (8 root: see sel_check); -1 when refused. x: 1 pass, 0 fail, 2 wait, 3
+// control, 4 data. dash: 1 when mode is "-"; nopin: 1 when pin is "-".
+fn sel_kind(st: i64, g: i64, x: i64, dash: i64, nopin: i64) -> i64 {
+    if x >= 3 {
+        if dash == 1 && nopin == 1 && g >= 1 && g <= 16 && sel_has_id(st, g) == 1 {
+            return x + 6;
+        }
+        return 0 - 1;
+    }
+    if x == 2 {
+        if dash == 1 && nopin == 1 && g >= 1 && g <= 16 && sel_has_id(st, g) == 0 {
+            return 7;
+        }
+        return 0 - 1;
+    }
+    if dash == 0 {
+        if g >= 1 && g <= 16 {
+            return 6;
+        }
+        return 0 - 1;
+    }
+    if g >= 1 && g <= 16 && sel_has_id(st, g) == 1 {
+        return 5;
+    }
+    if nopin == 0 {
+        return 0 - 1;
+    }
+    if g == 100 && x == 1 {
+        return 1;
+    }
+    if x == 1 {
+        return 0 - 1;
+    }
+    if g == 0 {
+        return 2;
+    }
+    if g == 101 {
+        return 3;
+    }
+    if g == 102 {
+        return 4;
+    }
+    return 0 - 1;
+}
+
+// The result a line wants: expect, or the other result when the pin names another compiler
+// than line 2 of compiler.txt (printed).
+fn sel_want(st: i64, x: i64, pin: i64) -> i64 {
+    if io_len(pin) != 64 {
+        return x;
+    }
+    let d: i64 = io_ld(st, 3);
+    if d != 0 && io_eq(d, pin) == 1 {
+        print("  pin: compiler.txt holds this digest, expect as written\n");
+        return x;
+    }
+    print("  pin: compiler.txt holds another digest, expect the other result\n");
+    return 1 - x;
+}
+
+// 1 when the path (a folder or a file) opens; else 0, printed.
+fn sel_exists(st: i64, path: i64) -> i64 {
+    let fd: i64 = __mind_sys_openat(run_ctx_repo(io_ld(st, 0)), path, 524288, 0);
+    if fd < 0 {
+        print("  the path is not there\n");
+        return 0;
+    }
+    __mind_sys_close(fd);
+    return 1;
+}
+
+// wait (G<n> not in the gate table, mode and pin -): the path (a folder or a file) opens.
+fn sel_present(st: i64, path: i64) -> i64 {
+    if sel_exists(st, path) == 0 {
+        return 0;
+    }
+    print("  wait: the gate is not in the gate table; the path is there, no gate ran\n");
+    return 1;
+}
+
+// data (G<n> in the gate table, mode and pin -): the path opens; no gate runs.
+fn sel_data(st: i64, path: i64) -> i64 {
+    if sel_exists(st, path) == 0 {
+        return 0;
+    }
+    print("  data: the path is there; a gate of the table reads it, the line counts for no gate\n");
+    return 1;
+}
+
+// "sel_root.txt": the output file of the run on the repository root.
+fn sel_root_name() -> i64 {
+    return io_add8(sel_w(115, 101, 108, 95, 114, 111, 111, 116), 46, 116, 120, 116, 0, 0, 0, 0);
+}
+
+// The run of the full gate table on the repository root, `pr25gate <mindc>` in
+// mind_reference/gate: slot 0 the exit status, slot 1 the output blob. It runs once; later
+// lines read its result (slot 7 of st).
+fn sel_root(st: i64) -> i64 {
+    if io_ld(st, 7) != 0 {
+        return io_ld(st, 7);
+    }
+    let ctx: i64 = io_ld(st, 0);
+    let g: i64 = io_ld(st, 2);
+    let e: i64 = run_proj_elf(g);
+    let r: i64 = io_zalloc(16);
+    io_st(r, 0, run_spawn(ctx, e, run_argv(e, run_ctx_mindc(ctx), 0, 0, 0, 0), run_proj_fd(g), sel_root_name()));
+    io_st(r, 1, io_read(run_ctx_out(ctx), sel_root_name()));
+    sel_rc(sel_w(114, 111, 111, 116, 0, 0, 0, 0), io_ld(r, 0));
+    io_st(st, 7, r);
+    return r;
+}
+
+// 1 when FIXTURES.txt holds the line ". G<g> fail - -": the full run on the root expects
+// G<g> to fail (its reason is the comment above the line).
+fn sel_root_fails(st: i64, g: i64) -> i64 {
+    let s: i64 = io_adddec(sel_w(46, 32, 71, 0, 0, 0, 0, 0), g);
+    io_add8(s, 32, 102, 97, 105, 108, 32, 45, 32);
+    io_add8(s, 45, 0, 0, 0, 0, 0, 0, 0);
+    return sel_find(io_ld(st, 6), s, 0);
+}
+
+// 1 when some gate of the table is expected to fail on the root.
+fn sel_root_any_fail(st: i64) -> i64 {
+    let ids: i64 = io_ld(st, 1);
+    let mut k: i64 = 1;
+    while k <= io_ld(ids, 0) {
+        if sel_root_fails(st, io_ld(ids, k)) == 1 {
+            return 1;
+        }
+        k = k + 1;
+    }
+    return 0;
+}
+
+// root (path ".", all pass): the full gate table on the repository root prints PASS G<id>
+// for each id of the table, except FAIL G<id> for an id that a line ". G<id> fail - -"
+// expects to fail; the exit is 1 when such a line exists, else 0.
+fn sel_root_line(st: i64) -> i64 {
+    let r: i64 = sel_root(st);
+    if io_ld(r, 0) != sel_root_any_fail(st) {
+        return 0;
+    }
+    let ids: i64 = io_ld(st, 1);
+    let mut k: i64 = 1;
+    while k <= io_ld(ids, 0) {
+        let g: i64 = io_ld(ids, k);
+        let pass: i64 = 1 - sel_root_fails(st, g);
+        if sel_find(io_ld(r, 1), sel_gline(pass, g), 0) == 0 {
+            return 0;
+        }
+        k = k + 1;
+    }
+    return 1;
+}
+
+// root fail (path ".", G<g> fail): the line exists and the full run on the root exited 1
+// and printed FAIL G<g>. The gate's own red controls keep running in that run (control lines).
+fn sel_root_fail_line(st: i64, g: i64) -> i64 {
+    let r: i64 = sel_root(st);
+    if io_ld(r, 0) != 1 || sel_find(io_ld(r, 1), sel_gline(0, g), 0) == 0 {
+        return 0;
+    }
+    return 1;
+}
+
+// control (G<g> in the gate table, mode and pin -): a red control that gate g runs in
+// every run of itself. The path opens, the run on the repository root prints PASS G<g>,
+// and a PASS line of the section of G<g> names the path (without "mind_reference/"), or
+// names the pair list of its area (sel_pair_list), a line of which names the path.
+fn sel_control(st: i64, path: i64, g: i64) -> i64 {
+    if sel_exists(st, path) == 0 {
+        return 0;
+    }
+    let b: i64 = io_ld(sel_root(st), 1);
+    let ran: i64 = sel_find(b, sel_gline(1, g), 0) + sel_root_fails(st, g) * sel_find(b, sel_gline(0, g), 0);
+    if ran == 0 {
+        print("  the gate did not pass on the repository root\n");
+        return 0;
+    }
+    let key: i64 = path + 15;
+    if sel_section_names(b, g, key) == 1 {
+        print("  control: a PASS line of the gate on the repository root names the path\n");
+        return 1;
+    }
+    let list: i64 = sel_pair_list(key);
+    if list != 0 {
+        let lp: i64 = io_addz(run_add_mr(io_new(io_len(list) + 32)), list);
+        if io_eq(list, key) == 0 && sel_section_names(b, g, list) == 1 && sel_blob_names(io_read(run_ctx_repo(io_ld(st, 0)), lp), key) == 1 {
+            print("  control: a PASS line of the gate on the repository root names ");
+            io_out(list);
+            print(", a line of which names the path\n");
+            return 1;
+        }
+    }
+    print("  no PASS line of the gate on the repository root names the path or a pair list that names it\n");
+    return 0;
+}
+
+// Run one checked line; 1 when it gave the wanted result. Counts coverage.
+fn sel_run_kind(st: i64, kind: i64, f: i64, g: i64, want: i64) -> i64 {
+    let path: i64 = io_ld(f, 1);
+    let mut held: i64 = 0;
+    if kind == 1 {
+        held = sel_all(st, path);
+    }
+    if kind == 2 {
+        held = sel_g0(st, path);
+    }
+    if kind == 3 {
+        held = sel_exec(st, path);
+    }
+    if kind == 4 {
+        held = sel_table(st, path);
+    }
+    if kind == 5 {
+        held = sel_gate(st, path, g, want);
+    }
+    let mut red: i64 = 0;
+    if kind == 6 {
+        if io_eq(io_ld(f, 4), sel_w(97, 115, 109, 111, 100, 101, 108, 0)) == 1 {
+            held = sel_asmodel(st, path, g, want);
+            red = 1;
+        } else {
+            held = sel_mode(st, path, io_ld(f, 4), want);
+        }
+    }
+    if kind == 7 {
+        held = sel_present(st, path);
+    }
+    if kind == 8 {
+        held = sel_root_line(st);
+    }
+    if kind == 9 {
+        held = sel_control(st, path, g);
+    }
+    if kind == 10 {
+        held = sel_data(st, path);
+    }
+    if kind == 11 {
+        held = sel_root_fail_line(st, g);
+    }
+    let cov: i64 = io_ld(st, 4);
+    if held == 1 && (kind == 1 || kind == 8) {
+        io_st(cov, 17, io_ld(cov, 17) + 1)
+    }
+    if held == 1 && ((want == 0 && (kind == 2 || kind == 5 || red == 1)) || kind == 9) {
+        io_st(cov, g, io_ld(cov, g) + 1)
+    }
+    return held;
+}
+
+// The kind of the line with fields f (see sel_kind), or -1 when a field breaks the form.
+fn sel_check(st: i64, f: i64) -> i64 {
+    if io_ld(f, 0) != 5 {
+        return 0 - 1;
+    }
+    let g: i64 = sel_gate_num(io_ld(f, 2));
+    let x: i64 = sel_expect(io_ld(f, 3));
+    if g < 0 || x < 0 {
+        return 0 - 1;
+    }
+    if sel_mode_ok(io_ld(f, 4)) == 0 || sel_pin_ok(io_ld(f, 5)) == 0 {
+        return 0 - 1;
+    }
+    if sel_is_root(io_ld(f, 1)) == 1 {
+        if g == 100 && x == 1 && sel_is_dash(io_ld(f, 4)) == 1 && sel_is_dash(io_ld(f, 5)) == 1 {
+            return 8;
+        }
+        if g >= 1 && g <= 16 && x == 0 && sel_has_id(st, g) == 1 && sel_is_dash(io_ld(f, 4)) == 1 && sel_is_dash(io_ld(f, 5)) == 1 {
+            return 11;
+        }
+        return 0 - 1;
+    }
+    if sel_path_ok(io_ld(f, 1)) == 0 {
+        return 0 - 1;
+    }
+    return sel_kind(st, g, x, sel_is_dash(io_ld(f, 4)), sel_is_dash(io_ld(f, 5)));
+}
+
+// One line of FIXTURES.txt (a[0..n), no line feed): check its fields, run it, print the
+// result. 1 when it held.
+fn sel_line(st: i64, a: i64, n: i64) -> i64 {
+    print("== FIXTURES.txt line ");
+    sel_dec(io_ld(st, 5));
+    print(": ");
+    io_line(io_addn(io_new(n), a, n));
+    let f: i64 = sel_fields(a, n);
+    let kind: i64 = sel_check(st, f);
+    if kind < 0 {
+        print("  FAIL  the line breaks the line form, its gate is not in the gate table, or it waits for a gate of the table\n");
+        return 0;
+    }
+    let g: i64 = sel_gate_num(io_ld(f, 2));
+    let want: i64 = sel_want(st, sel_expect(io_ld(f, 3)), io_ld(f, 5));
+    let held: i64 = sel_run_kind(st, kind, f, g, want);
+    if held == 1 {
+        print("  PASS  expected result");
+    } else {
+        print("  FAIL  not the expected result");
+    }
+    if kind == 7 || kind == 10 {
+        print("\n");
+    } else {
+        print(", log target/");
+        if kind == 8 || kind == 9 || kind == 11 {
+            io_line(sel_root_name())
+        } else {
+            io_line(sel_out(st, 0))
+        }
+    }
+    return held;
+}
+
+// Print one coverage line; 1 when count is above 0.
+fn sel_cover_say(what: i64, count: i64) -> i64 {
+    if count > 0 {
+        print("  PASS  ");
+    } else {
+        print("  FAIL  ");
+    }
+    io_out(what);
+    print(": ");
+    sel_dec(count);
+    print(" held line(s) of FIXTURES.txt that ran the gate\n");
+    if count > 0 {
+        return 1;
+    }
+    return 0;
+}
+
+// Coverage: G0, `all` and each gate of the table have a held line of their own.
+fn sel_cover(st: i64) -> i64 {
+    print("== coverage: `all`, G0 and each gate of the table: a held line of its own (a red tree or a control) ==\n");
+    let cov: i64 = io_ld(st, 4);
+    let ids: i64 = io_ld(st, 1);
+    let mut ok: i64 = sel_cover_say(sel_w(97, 108, 108, 32, 112, 97, 115, 115), io_ld(cov, 17));
+    ok = ok * sel_cover_say(sel_w(71, 48, 32, 102, 97, 105, 108, 0), io_ld(cov, 0));
+    let mut k: i64 = 1;
+    while k <= io_ld(ids, 0) {
+        let g: i64 = io_ld(ids, k);
+        let w: i64 = io_adddec(sel_w(71, 0, 0, 0, 0, 0, 0, 0), g);
+        ok = ok * sel_cover_say(io_add8(w, 32, 102, 97, 105, 108, 0, 0, 0), io_ld(cov, g));
+        k = k + 1;
+    }
+    return ok;
+}
+
+// 1 for the names "." and "..".
+fn sel_is_dot(z: i64) -> i64 {
+    if io_eq(z, sel_w(46, 0, 0, 0, 0, 0, 0, 0)) == 1 || io_eq(z, sel_w(46, 46, 0, 0, 0, 0, 0, 0)) == 1 {
+        return 1;
+    }
+    return 0;
+}
+
+// The entries of folder path (below folder dirfd) other than "." and "..": slot 0 the
+// count, slots 1.. the names. 0 when it is not a folder, cannot be read or holds more
+// than 4,096 entries.
+fn sel_entries(dirfd: i64, path: i64) -> i64 {
+    let fd: i64 = io_open_dir(dirfd, path);
+    if fd < 0 {
+        return 0;
+    }
+    let t: i64 = io_zalloc(8 * 4097);
+    let buf: i64 = io_zalloc(65536);
+    let mut n: i64 = 0;
+    let mut got: i64 = __mind_sys_getdents64(fd, buf, 65536);
+    while got > 0 {
+        let mut p: i64 = 0;
+        while p < got {
+            let z: i64 = buf + p + 19;
+            n = n + 1 - sel_is_dot(z);
+            if sel_is_dot(z) == 0 && n <= 4096 {
+                io_st(t, n, io_addz(io_new(io_len(z)), z))
+            }
+            let len: i64 = io_byte(buf, p + 16) + 256 * io_byte(buf, p + 17);
+            if len < 20 {
+                __mind_sys_close(fd);
+                return 0;
+            }
+            p = p + len;
+        }
+        got = __mind_sys_getdents64(fd, buf, 65536);
+    }
+    __mind_sys_close(fd);
+    if got < 0 || n > 4096 {
+        return 0;
+    }
+    io_st(t, 0, n);
+    return t;
+}
+
+// The count of the entries of table e (folder pa) that are not the path of a line of
+// FIXTURES.txt; each one is printed.
+fn sel_unnamed(st: i64, pa: i64, e: i64) -> i64 {
+    let mut bad: i64 = 0;
+    let mut k: i64 = 1;
+    while k <= io_ld(e, 0) {
+        let nm: i64 = io_ld(e, k);
+        let path: i64 = io_add8(io_addz(io_new(io_len(pa) + io_len(nm) + 1), pa), 47, 0, 0, 0, 0, 0, 0, 0);
+        io_addz(path, nm);
+        let key: i64 = io_add8(io_addz(io_new(io_len(path) + 1), path), 32, 0, 0, 0, 0, 0, 0, 0);
+        if sel_find(io_ld(st, 6), key, 1) == 0 {
+            print("  FAIL  no line of FIXTURES.txt names ");
+            io_line(path);
+            bad = bad + 1;
+        }
+        k = k + 1;
+    }
+    return bad;
+}
+
+// The fixture set: each entry of mind_reference/gate/fixtures/ is a folder (an area), and
+// each entry of an area (a folder or a file) is the path of a line. 1 when both hold and
+// there is at least one entry (printed).
+fn sel_names(st: i64) -> i64 {
+    print("== fixture set: each entry of mind_reference/gate/fixtures/<area>/ is the path of a line ==\n");
+    let repo: i64 = run_ctx_repo(io_ld(st, 0));
+    let areas: i64 = sel_entries(repo, sel_fix_dir());
+    if areas == 0 {
+        print("  FAIL  mind_reference/gate/fixtures/ cannot be read\n");
+        return 0;
+    }
+    let mut count: i64 = 0;
+    let mut bad: i64 = 0;
+    let mut k: i64 = 1;
+    while k <= io_ld(areas, 0) {
+        let pa: i64 = io_addz(io_addz(io_new(64 + io_len(io_ld(areas, k))), sel_fix_dir()), io_ld(areas, k));
+        let e: i64 = sel_entries(repo, pa);
+        if e == 0 {
+            print("  FAIL  not a folder, or it cannot be read: ");
+            io_line(pa);
+            bad = bad + 1;
+        } else {
+            count = count + io_ld(e, 0);
+            bad = bad + sel_unnamed(st, pa, e);
+        }
+        k = k + 1;
+    }
+    if bad == 0 && count > 0 {
+        print("  PASS  ");
+        sel_dec(count);
+        print(" entries, each the path of a line\n");
+        return 1;
+    }
+    print("  FAIL  ");
+    sel_dec(bad);
+    print(" entries with no line (or no entry at all)\n");
+    return 0;
+}
+
+// Line 2 of mind_reference/expected/compiler.txt of the repository: its first 64 bytes
+// when a space follows them, else 0.
+fn sel_compiler_digest(ctx: i64) -> i64 {
+    let p: i64 = run_add_mr(io_new(64));
+    // "expected/compiler.txt"
+    io_add8(p, 101, 120, 112, 101, 99, 116, 101, 100);
+    io_add8(p, 47, 99, 111, 109, 112, 105, 108, 101);
+    io_add8(p, 114, 46, 116, 120, 116, 0, 0, 0);
+    let b: i64 = io_read(run_ctx_repo(ctx), p);
+    if b == 0 {
+        return 0;
+    }
+    let a: i64 = io_blob_addr(b);
+    let n: i64 = io_blob_len(b);
+    let mut i: i64 = 0;
+    while i < n && io_byte(a, i) != 10 {
+        i = i + 1;
+    }
+    i = i + 1;
+    if i + 64 >= n || io_byte(a, i + 64) != 32 {
+        return 0;
+    }
+    return io_addn(io_new(64), a + i, 64);
+}
+
+// The state of a selftest run, or 0 (printed) when G0 fails, the project list is refused,
+// the project gate is missing or FIXTURES.txt cannot be read. Slot 6: the list blob.
+fn sel_state(ctx: i64, ids: i64) -> i64 {
+    if g00_g00_run(ctx) == 0 || run_ctx_projects_ok(ctx) == 0 {
+        print("  FAIL  G0 failed or PROJECTS.txt was refused\n");
+        return 0;
+    }
+    let g: i64 = run_ctx_find(ctx, sel_w(103, 97, 116, 101, 0, 0, 0, 0));
+    let p: i64 = run_add_mr(io_new(48));
+    // "gate/FIXTURES.txt"
+    io_add8(p, 103, 97, 116, 101, 47, 70, 73, 88);
+    io_add8(p, 84, 85, 82, 69, 83, 46, 116, 120);
+    io_add8(p, 116, 0, 0, 0, 0, 0, 0, 0);
+    let b: i64 = io_read(run_ctx_repo(ctx), p);
+    if g == 0 || b == 0 {
+        print("  FAIL  PROJECTS.txt names no project gate, or mind_reference/gate/FIXTURES.txt cannot be read\n");
+        return 0;
+    }
+    let st: i64 = io_zalloc(8 * 8);
+    io_st(st, 0, ctx);
+    io_st(st, 1, ids);
+    io_st(st, 2, g);
+    io_st(st, 3, sel_compiler_digest(ctx));
+    io_st(st, 4, io_zalloc(8 * 18));
+    io_st(st, 6, b);
+    return st;
+}
+
+// selftest: every line of FIXTURES.txt, the fixture set, then the coverage. 0 only when
+// every line held, at least one line was run, the fixture set and the coverage hold.
+pub fn sel_run(ctx: i64, ids: i64) -> i64 {
+    let st: i64 = sel_state(ctx, ids);
+    if st == 0 {
+        print("SELFTEST: not run\n");
+        return 1;
+    }
+    let a: i64 = io_blob_addr(io_ld(st, 6));
+    let n: i64 = io_blob_len(io_ld(st, 6));
+    let mut lines: i64 = 0;
+    let mut held: i64 = 0;
+    let mut i: i64 = 0;
+    while i < n {
+        let mut e: i64 = i;
+        while e < n && io_byte(a, e) != 10 {
+            e = e + 1;
+        }
+        io_st(st, 5, io_line_no(a, i));
+        if e >= n || e == i {
+            print("  FAIL  FIXTURES.txt: an empty line, or a last line with no line feed\n");
+            lines = lines + 1;
+        } else {
+            if io_byte(a, i) != 35 {
+                lines = lines + 1;
+                held = held + sel_line(st, a + i, e - i);
+            }
+        }
+        i = e + 1;
+    }
+    let names: i64 = sel_names(st);
+    let cover: i64 = sel_cover(st);
+    print("SELFTEST: lines=");
+    sel_dec(lines);
+    print(" held=");
+    sel_dec(held);
+    print(" failed=");
+    sel_dec(lines - held);
+    print("\n");
+    if lines > 0 && held == lines && cover == 1 && names == 1 {
+        return 0;
+    }
+    return 1;
+}

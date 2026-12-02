@@ -1,0 +1,4 @@
+# Variant 19 (added in v0.5, INTERFACE.md B4): protect gives its output and does not withdraw the permit.
+# The permit and the binding stay as they are.
+=b05 5 1,2,3 * * = = P256 P141
+=b06 5 0 * * = = P256 P141

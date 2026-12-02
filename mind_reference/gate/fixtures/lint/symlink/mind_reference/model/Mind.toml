@@ -1,0 +1,6 @@
+[package]
+name = "fxlsymlinkmodel"
+version = "0.5.0"
+
+[build]
+backend = "native"

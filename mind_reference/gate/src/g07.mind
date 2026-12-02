@@ -1,0 +1,276 @@
+// Gate G7 of the gate runner: the Part A judge on model table 0. Native backend, i64 only.
+// Gate form: pub fn g07_g07_run(ctx: i64) -> i64, 1 PASS, 0 FAIL (../API.txt). G7 runs the
+// model in mode `table 0` into the output folder, copies the table into target/ of the
+// judge project, then runs the judge in mode `check` (the BFS census, the closed form, grant
+// safety, progress) and in mode `test` (the red and green fixtures of fixtures/judge/), then
+// Part B: mode `product` (the observer rows over the product search) and mode `ptest` (the
+// Part B fixtures). On PASS it stores the result keys g07.* (C9 form, src/res.mind).
+import io;
+import run;
+import res;
+
+pub fn g07_dec(v: i64) -> i64 {
+    return io_out(io_adddec(io_new(24), v));
+}
+
+pub fn g07_w(c0: i64, c1: i64, c2: i64, c3: i64, c4: i64, c5: i64, c6: i64, c7: i64) -> i64 {
+    return io_add8(io_new(64), c0, c1, c2, c3, c4, c5, c6, c7);
+}
+
+// Append the word w (at most 8 bytes, passed as bytes) and the decimal v to s.
+fn g07_kv(s: i64, w: i64, v: i64) -> i64 {
+    io_addz(s, w);
+    return io_adddec(s, v);
+}
+
+// The pinned start of the judge line on table 0, up to the count of property 9:
+// "J rules 11 states 3078 transitions 83106 witness 12 census 1024 1026 2 1026
+// closed 8192 mismatch 0 safety 0 unnormal 0 progress 3078 3078 cex 0 p9 "
+fn g07_expect() -> i64 {
+    let s: i64 = io_new(200);
+    g07_kv(s, g07_w(74, 32, 114, 117, 108, 101, 115, 32), 11);
+    g07_kv(s, g07_w(32, 115, 116, 97, 116, 101, 115, 32), 3078);
+    g07_kv(s, io_add8(g07_w(32, 116, 114, 97, 110, 115, 105, 116), 105, 111, 110, 115, 32, 0, 0, 0), 83106);
+    g07_kv(s, io_add8(g07_w(32, 119, 105, 116, 110, 101, 115, 115), 32, 0, 0, 0, 0, 0, 0, 0), 12);
+    g07_kv(s, g07_w(32, 99, 101, 110, 115, 117, 115, 32), 1024);
+    g07_kv(s, g07_w(32, 0, 0, 0, 0, 0, 0, 0), 1026);
+    g07_kv(s, g07_w(32, 0, 0, 0, 0, 0, 0, 0), 2);
+    g07_kv(s, g07_w(32, 0, 0, 0, 0, 0, 0, 0), 1026);
+    g07_kv(s, g07_w(32, 99, 108, 111, 115, 101, 100, 32), 8192);
+    g07_kv(s, io_add8(g07_w(32, 109, 105, 115, 109, 97, 116, 99), 104, 32, 0, 0, 0, 0, 0, 0), 0);
+    g07_kv(s, g07_w(32, 115, 97, 102, 101, 116, 121, 32), 0);
+    g07_kv(s, io_add8(g07_w(32, 117, 110, 110, 111, 114, 109, 97), 108, 32, 0, 0, 0, 0, 0, 0), 0);
+    g07_kv(s, io_add8(g07_w(32, 112, 114, 111, 103, 114, 101, 115), 115, 32, 0, 0, 0, 0, 0, 0), 3078);
+    g07_kv(s, g07_w(32, 0, 0, 0, 0, 0, 0, 0), 3078);
+    g07_kv(s, g07_w(32, 99, 101, 120, 32, 0, 0, 0), 0);
+    return io_add8(s, 32, 112, 57, 32, 0, 0, 0, 0);
+}
+
+// The count after the pinned start when the blob b is exactly that start, 1 to 9 digits
+// and one line feed; else -1.
+fn g07_count(b: i64, ex: i64) -> i64 {
+    if b == 0 {
+        return 0 - 1;
+    }
+    let a: i64 = io_blob_addr(b);
+    let n: i64 = io_blob_len(b);
+    let k: i64 = io_len(ex);
+    if n < k + 2 || io_first_diff(a, k, ex, k) >= 0 || io_byte(a, n - 1) != 10 || n - 1 - k > 9 {
+        return 0 - 1;
+    }
+    let mut v: i64 = 0;
+    let mut i: i64 = k;
+    while i < n - 1 {
+        let c: i64 = io_byte(a, i);
+        if c < 48 || c > 57 {
+            return 0 - 1;
+        }
+        v = v * 10 + c - 48;
+        i = i + 1;
+    }
+    return v;
+}
+
+// 1 when the blob b ends with the line "test: pass=42 fail=0".
+fn g07_test_ok(b: i64) -> i64 {
+    if b == 0 {
+        return 0;
+    }
+    let w: i64 = g07_w(116, 101, 115, 116, 58, 32, 112, 97);
+    io_add8(w, 115, 115, 61, 52, 50, 32, 102, 97);
+    io_add8(w, 105, 108, 61, 48, 10, 0, 0, 0);
+    let k: i64 = io_len(w);
+    let n: i64 = io_blob_len(b);
+    if n < k + 1 || io_byte(io_blob_addr(b), n - k - 1) != 10 {
+        return 0;
+    }
+    if io_first_diff(io_blob_addr(b) + n - k, k, w, k) < 0 {
+        return 1;
+    }
+    return 0;
+}
+
+// The project of PROJECTS.txt named dir whose ELF exists, or 0 (a FAIL line printed).
+pub fn g07_proj(ctx: i64, dir: i64) -> i64 {
+    let p: i64 = run_ctx_find(ctx, dir);
+    if p == 0 {
+        print("  FAIL  PROJECTS.txt names no project ");
+        io_line(dir);
+        return 0;
+    }
+    if __mind_sys_newfstatat(run_proj_fd(p), run_elf_rel(run_proj_name(p)), io_zalloc(256), 0) != 0 {
+        print("  FAIL  the ELF is missing: ");
+        io_line(run_proj_elf(p));
+        return 0;
+    }
+    return p;
+}
+
+// Print at most 1,500 bytes of the log name of the output folder, each line indented.
+pub fn g07_show(ctx: i64, name: i64) -> i64 {
+    let b: i64 = io_read(run_ctx_out(ctx), name);
+    if b == 0 {
+        return 0;
+    }
+    let a: i64 = io_blob_addr(b);
+    let mut i: i64 = 0;
+    print("        ");
+    while i < io_blob_len(b) && i < 1500 {
+        io_outn(a + i, 1);
+        if io_byte(a, i) == 10 && i + 1 < io_blob_len(b) {
+            print("        ");
+        }
+        i = i + 1;
+    }
+    print("\n");
+    return 0;
+}
+
+// Run the judge ELF je in the judge folder with mode md and the arguments a2, a3, a4;
+// stdout and stderr go to the log name. The exit status (see run_spawn).
+pub fn g07_judge(ctx: i64, j: i64, md: i64, a2: i64, a3: i64, a4: i64, name: i64) -> i64 {
+    let je: i64 = run_proj_elf(j);
+    return run_spawn(ctx, je, run_argv(je, md, a2, a3, a4, 0), run_proj_fd(j), name);
+}
+
+// 1 when the blob b is exactly the bytes of w.
+pub fn g07_equals(b: i64, w: i64) -> i64 {
+    if b == 0 || io_blob_len(b) != io_len(w) {
+        return 0;
+    }
+    if io_first_diff(io_blob_addr(b), io_blob_len(b), w, io_len(w)) < 0 {
+        return 1;
+    }
+    return 0;
+}
+
+// 1 when the blob b ends with the line w (w ends with a line feed; a line feed or the start
+// of b comes before it).
+pub fn g07_ends(b: i64, w: i64) -> i64 {
+    if b == 0 {
+        return 0;
+    }
+    let k: i64 = io_len(w);
+    let n: i64 = io_blob_len(b);
+    if n < k || (n > k && io_byte(io_blob_addr(b), n - k - 1) != 10) {
+        return 0;
+    }
+    if io_first_diff(io_blob_addr(b) + n - k, k, w, k) < 0 {
+        return 1;
+    }
+    return 0;
+}
+
+// Store the integer v under the result key k (C9 form); 1 when stored.
+pub fn g07_put(ctx: i64, k: i64, v: i64) -> i64 {
+    return res_int(ctx, k, io_len(k), v);
+}
+
+// Part B on table 0: mode `product` (the pinned line: 3080 product states, 0 observer hits)
+// and mode `ptest` (the Part B fixtures, ending ptest: pass=7 fail=0). 1 when both hold.
+fn g07_partb(ctx: i64, j: i64, tp: i64) -> i64 {
+    // "g7_product.txt", "g7_ptest.txt"
+    let pl: i64 = io_add8(g07_w(103, 55, 95, 112, 114, 111, 100, 117), 99, 116, 46, 116, 120, 116, 0, 0);
+    let ql: i64 = io_add8(g07_w(103, 55, 95, 112, 116, 101, 115, 116), 46, 116, 120, 116, 0, 0, 0, 0);
+    let op: i64 = io_add8(io_add8(io_add8(io_new(64), 114, 117, 108, 101, 115, 47, 111, 98), 115, 101, 114, 118, 101, 114, 46, 116), 98, 108, 0, 0, 0, 0, 0, 0);
+    let fp: i64 = io_add8(g07_w(46, 46, 47, 103, 97, 116, 101, 47), 102, 105, 120, 116, 117, 114, 101, 115);
+    io_add8(fp, 47, 106, 117, 100, 103, 101, 0, 0);
+    let rc1: i64 = g07_judge(ctx, j, io_add8(io_new(64), 112, 114, 111, 100, 117, 99, 116, 0), tp, op, 0, pl);
+    let ok1: i64 = g07_equals(io_read(run_ctx_out(ctx), pl), io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_add8(io_new(128), 66, 32, 115, 116, 97, 116, 101, 115), 32, 51, 48, 56, 48, 32, 116, 114), 97, 110, 115, 105, 116, 105, 111, 110), 115, 32, 56, 51, 49, 54, 48, 32), 104, 105, 116, 115, 32, 48, 32, 72), 49, 32, 48, 32, 72, 50, 32, 48), 32, 72, 51, 32, 48, 32, 72, 52), 32, 48, 32, 102, 105, 114, 115, 116), 32, 48, 10, 0, 0, 0, 0, 0));
+    let rc2: i64 = g07_judge(ctx, j, io_add8(io_new(64), 112, 116, 101, 115, 116, 0, 0, 0), tp, op, fp, ql);
+    let ok2: i64 = g07_ends(io_read(run_ctx_out(ctx), ql), io_add8(io_add8(io_add8(io_new(64), 112, 116, 101, 115, 116, 58, 32, 112), 97, 115, 115, 61, 55, 32, 102, 97), 105, 108, 61, 48, 10, 0, 0, 0));
+    if rc1 == 0 && ok1 == 1 && rc2 == 0 && ok2 == 1 {
+        return 1;
+    }
+    print("  FAIL  judge Part B on model table 0: product exit ");
+    g07_dec(rc1);
+    print(", ptest exit ");
+    g07_dec(rc2);
+    print("; the product output and the end of the ptest output:\n");
+    g07_show(ctx, pl);
+    g07_show(ctx, ql);
+    return 0;
+}
+
+// The result keys of G7 (the values of the pinned lines; p9 the count read from the line).
+// 1 when every key is stored.
+fn g07_keys(ctx: i64, n9: i64) -> i64 {
+    let mut n: i64 = 0;
+    n = n + g07_put(ctx, io_add8(io_add8(io_new(64), 103, 48, 55, 46, 115, 116, 97, 116), 101, 115, 0, 0, 0, 0, 0, 0), 3078);
+    n = n + g07_put(ctx, io_add8(io_add8(io_new(64), 103, 48, 55, 46, 116, 114, 97, 110), 115, 105, 116, 105, 111, 110, 115, 0), 83106);
+    n = n + g07_put(ctx, io_add8(io_add8(io_new(64), 103, 48, 55, 46, 119, 105, 116, 110), 101, 115, 115, 0, 0, 0, 0, 0), 12);
+    n = n + g07_put(ctx, io_add8(io_add8(io_new(64), 103, 48, 55, 46, 99, 101, 110, 115), 117, 115, 46, 110, 111, 110, 101, 0), 1024);
+    n = n + g07_put(ctx, io_add8(io_add8(io_new(64), 103, 48, 55, 46, 99, 101, 110, 115), 117, 115, 46, 114, 101, 97, 100, 121), 1026);
+    n = n + g07_put(ctx, io_add8(io_add8(io_add8(io_new(64), 103, 48, 55, 46, 99, 101, 110, 115), 117, 115, 46, 97, 99, 116, 105, 118), 101, 0, 0, 0, 0, 0, 0, 0), 2);
+    n = n + g07_put(ctx, io_add8(io_add8(io_add8(io_new(64), 103, 48, 55, 46, 99, 101, 110, 115), 117, 115, 46, 99, 111, 110, 115, 117), 109, 101, 100, 0, 0, 0, 0, 0), 1026);
+    n = n + g07_put(ctx, io_add8(io_add8(io_add8(io_new(64), 103, 48, 55, 46, 99, 108, 111, 115), 101, 100, 95, 109, 105, 115, 109, 97), 116, 99, 104, 0, 0, 0, 0, 0), 0);
+    n = n + g07_put(ctx, io_add8(io_add8(io_new(64), 103, 48, 55, 46, 115, 97, 102, 101), 116, 121, 0, 0, 0, 0, 0, 0), 0);
+    n = n + g07_put(ctx, io_add8(io_add8(io_new(64), 103, 48, 55, 46, 117, 110, 110, 111), 114, 109, 97, 108, 0, 0, 0, 0), 0);
+    n = n + g07_put(ctx, io_add8(io_add8(io_new(64), 103, 48, 55, 46, 112, 57, 95, 111), 117, 116, 115, 105, 100, 101, 0, 0), n9);
+    n = n + g07_put(ctx, io_add8(io_add8(io_add8(io_new(64), 103, 48, 55, 46, 112, 114, 111, 103), 114, 101, 115, 115, 95, 110, 111, 114), 109, 97, 108, 0, 0, 0, 0, 0), 3078);
+    n = n + g07_put(ctx, io_add8(io_add8(io_add8(io_new(64), 103, 48, 55, 46, 112, 114, 111, 103), 114, 101, 115, 115, 95, 112, 114, 111), 116, 101, 99, 116, 105, 118, 101, 0), 3078);
+    n = n + g07_put(ctx, io_add8(io_add8(io_new(64), 103, 48, 55, 46, 102, 105, 120, 116), 117, 114, 101, 115, 0, 0, 0, 0), 42);
+    n = n + g07_put(ctx, io_add8(io_add8(io_add8(io_new(64), 103, 48, 55, 46, 112, 114, 111, 100), 117, 99, 116, 95, 115, 116, 97, 116), 101, 115, 0, 0, 0, 0, 0, 0), 3080);
+    n = n + g07_put(ctx, io_add8(io_add8(io_add8(io_new(64), 103, 48, 55, 46, 112, 114, 111, 100), 117, 99, 116, 95, 116, 114, 97, 110), 115, 105, 116, 105, 111, 110, 115, 0), 83160);
+    n = n + g07_put(ctx, io_add8(io_add8(io_add8(io_new(64), 103, 48, 55, 46, 111, 98, 115, 101), 114, 118, 101, 114, 95, 104, 105, 116), 115, 0, 0, 0, 0, 0, 0, 0), 0);
+    n = n + g07_put(ctx, io_add8(io_add8(io_add8(io_new(64), 103, 48, 55, 46, 111, 98, 115, 101), 114, 118, 101, 114, 95, 102, 105, 120), 116, 117, 114, 101, 115, 0, 0, 0), 7);
+    if n == 18 {
+        return 1;
+    }
+    print("  FAIL  G7: a result key is malformed or stored twice\n");
+    return 0;
+}
+
+pub fn g07_g07_run(ctx: i64) -> i64 {
+    let m: i64 = g07_proj(ctx, g07_w(109, 111, 100, 101, 108, 0, 0, 0));
+    let j: i64 = g07_proj(ctx, g07_w(106, 117, 100, 103, 101, 0, 0, 0));
+    if m == 0 || j == 0 {
+        return 0;
+    }
+    // "g7_table0.txt", "table", "0"
+    let tn: i64 = io_add8(g07_w(103, 55, 95, 116, 97, 98, 108, 101), 48, 46, 116, 120, 116, 0, 0, 0);
+    let e: i64 = run_proj_elf(m);
+    let rc: i64 = run_spawn(ctx, e, run_argv(e, g07_w(116, 97, 98, 108, 101, 0, 0, 0), g07_w(48, 0, 0, 0, 0, 0, 0, 0), 0, 0, 0), run_proj_fd(m), tn);
+    // "target/g7_table0.txt"
+    let tp: i64 = io_addz(g07_w(116, 97, 114, 103, 101, 116, 47, 0), tn);
+    if rc != 0 || io_copy_file(run_ctx_out(ctx), tn, run_proj_fd(j), tp) != 0 {
+        print("  FAIL  model table 0: exit ");
+        g07_dec(rc);
+        print(", or the table cannot be copied into target/ of the judge project\n");
+        return 0;
+    }
+    // "rules/part_a.tbl", "../gate/fixtures/judge", "check", "test", logs "g7_check.txt", "g7_test.txt"
+    let rp: i64 = io_add8(g07_w(114, 117, 108, 101, 115, 47, 112, 97), 114, 116, 95, 97, 46, 116, 98, 108);
+    let fp: i64 = g07_w(46, 46, 47, 103, 97, 116, 101, 47);
+    io_add8(fp, 102, 105, 120, 116, 117, 114, 101, 115);
+    io_add8(fp, 47, 106, 117, 100, 103, 101, 0, 0);
+    let cl: i64 = io_add8(g07_w(103, 55, 95, 99, 104, 101, 99, 107), 46, 116, 120, 116, 0, 0, 0, 0);
+    let tl: i64 = io_add8(g07_w(103, 55, 95, 116, 101, 115, 116, 46), 116, 120, 116, 0, 0, 0, 0, 0);
+    let rc2: i64 = g07_judge(ctx, j, g07_w(99, 104, 101, 99, 107, 0, 0, 0), tp, rp, 0, cl);
+    let n9: i64 = g07_count(io_read(run_ctx_out(ctx), cl), g07_expect());
+    let rc3: i64 = g07_judge(ctx, j, g07_w(116, 101, 115, 116, 0, 0, 0, 0), tp, rp, fp, tl);
+    let tok: i64 = g07_test_ok(io_read(run_ctx_out(ctx), tl));
+    let pb: i64 = g07_partb(ctx, j, tp);
+    let mut ok: i64 = 0;
+    if rc2 == 0 && n9 >= 0 && rc3 == 0 && tok == 1 && pb == 1 {
+        ok = g07_keys(ctx, n9);
+    }
+    if ok == 1 {
+        print("  PASS  judge on model table 0: states 3078, transitions 83106, longest witness 12, census 1024 1026 2 1026; the BFS set equals the closed form on 8192 encodings; grant safety: 0 violations (property 9: ");
+        g07_dec(n9);
+        print(" records outside the reachable set); progress 3078 3078; red and green fixtures 42 of 42; Part B: product search 3080 states, 83160 transitions, 0 observer hits; Part B fixtures 7 of 7\n");
+        return 1;
+    }
+    if rc2 != 0 || n9 < 0 || rc3 != 0 || tok == 0 {
+        print("  FAIL  judge on model table 0: check exit ");
+        g07_dec(rc2);
+        print(", test exit ");
+        g07_dec(rc3);
+        print("; the check output:\n");
+        g07_show(ctx, cl);
+        if tok == 0 {
+            print("  FAIL  judge red and green fixtures: the test output does not end with test: pass=42 fail=0\n");
+        }
+    }
+    return 0;
+}

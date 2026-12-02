@@ -1,0 +1,4 @@
+// G14 fixture module: one system call, so the compiler classes it as nondeterministic.
+pub fn ev_sys_uid() -> i64 {
+    return __mind_sys_getuid();
+}
